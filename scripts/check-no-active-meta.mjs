@@ -22,7 +22,9 @@ async function scan(directory) {
       continue;
     }
     if (!extensions.has(extname(entry.name))) continue;
-    const content = (await readFile(absolute, 'utf8')).toLowerCase();
+    // CapiNeca uses a public contact number for its ordinary storefront WhatsApp link.
+    // Keep that setting out of the retired Meta integration scan.
+    const content = (await readFile(absolute, 'utf8')).toLowerCase().replace(/capineca_whatsapp_number/g, '');
     for (const token of forbidden) {
       if (content.includes(token.toLowerCase())) {
         violations.push(`${relative(root, absolute)} contains retired Meta token: ${token}`);
