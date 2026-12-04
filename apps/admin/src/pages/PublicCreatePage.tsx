@@ -1,8 +1,11 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import './PublicCreatePage.css';
 
 type MugTheme = 'Pet' | 'Família' | 'Amigo';
+type PublicArtModelCategory = { id: string; theme: MugTheme; name: string; imageCount: number };
+type PublicArtModel = { id: string; categoryId: string; url: string; createdAt: string };
+type PublicArtModelListing = { categories: PublicArtModelCategory[]; models: PublicArtModel[] };
 type ArtVersion = {
   version: number;
   variantIndex?: number;
@@ -103,6 +106,13 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
   const [theme, setTheme] = useState<MugTheme | ''>('');
   const [mugName, setMugName] = useState('');
   const [mugPhrase, setMugPhrase] = useState('');
+  const [styleModelId, setStyleModelId] = useState('');
+  const [modelCategories, setModelCategories] = useState<PublicArtModelCategory[]>([]);
+  const [activeModelCategoryId, setActiveModelCategoryId] = useState('');
+  const [artModels, setArtModels] = useState<PublicArtModel[]>([]);
+  const [modelCategoriesLoading, setModelCategoriesLoading] = useState(false);
+  const [modelImagesLoading, setModelImagesLoading] = useState(false);
+  const modelLoadRequest = useRef(0);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState('');
   const [job, setJob] = useState<Creation | null>(null);
@@ -113,6 +123,54 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  useEffect(() => {
+    let active = true;
+    const requestId = ++modelLoadRequest.current;
+    setModelCategories([]);
+    setArtModels([]);
+    if (!theme) {
+      setActiveModelCategoryId('');
+      setModelCategoriesLoading(false);
+      setModelImagesLoading(false);
+      return () => { active = false; };
+    }
+    setModelCategoriesLoading(true);
+    void (async () => {
+      const result = await studio(client, { action: 'public_models_list', theme }) as PublicArtModelListing;
+      if (!active || requestId !== modelLoadRequest.current) return;
+      const categories = result.categories || [];
+      setModelCategories(categories);
+      const categoryId = categories.some((category) => category.id === activeModelCategoryId)
+        ? activeModelCategoryId
+        : categories[0]?.id || '';
+      setActiveModelCategoryId(categoryId);
+      setModelCategoriesLoading(false);
+      if (!categoryId) {
+        setArtModels([]);
+        setStyleModelId('');
+        return;
+      }
+      setModelImagesLoading(true);
+      const modelsResult = await studio(client, {
+        action: 'public_models_list',
+        theme,
+        categoryId,
+      }) as PublicArtModelListing;
+      if (!active || requestId !== modelLoadRequest.current) return;
+      const models = modelsResult.models || [];
+      setArtModels(models);
+      setStyleModelId((current) => models.some((model) => model.id === current) ? current : '');
+      setModelImagesLoading(false);
+    })().catch(() => {
+      if (active && requestId === modelLoadRequest.current) setError('Não foi possível carregar as categorias e imagens deste tema.');
+    }).finally(() => {
+      if (active && requestId === modelLoadRequest.current) {
+        setModelCategoriesLoading(false);
+        setModelImagesLoading(false);
+      }
+    });
+    return () => { active = false; };
+  }, [client, theme]);
 
   useEffect(() => {
     try {
@@ -139,6 +197,8 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
   const savedMugName = job?.publicRequest?.name || job?.publicRequest?.mugName || '';
   const savedMugPhrase = job?.publicRequest?.phrase || '';
   const currentTheme = job?.publicRequest?.theme || '';
+  const currentStyleModel = job?.publicRequest?.styleModelCategory || job?.publicRequest?.styleModelName || '';
+  const selectedModelCategory = modelCategories.find((item) => item.id === activeModelCategoryId) ?? null;
 
   function updateContact(field: 'name' | 'email' | 'whatsapp', value: string) {
     setContact((current) => ({ ...current, [field]: value }));
@@ -151,6 +211,8 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
     setTheme(themes.includes(next.publicRequest?.theme as MugTheme) ? next.publicRequest?.theme as MugTheme : '');
     setMugName(next.publicRequest?.name || next.publicRequest?.mugName || '');
     setMugPhrase(next.publicRequest?.phrase || '');
+    setStyleModelId(next.publicRequest?.styleModelId || '');
+    setActiveModelCategoryId(next.publicRequest?.styleModelCategoryId || '');
     setImageFile(null);
     setBusy(!ready(next));
   }
@@ -199,6 +261,23 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
     return () => { active = false; window.clearTimeout(timer); };
   }, [client, job?.projectId, job?.status, busy]);
 
+  async function selectModelCategory(categoryId: string) {
+    if (!theme || !categoryId) return;
+    const requestId = ++modelLoadRequest.current;
+    setActiveModelCategoryId(categoryId);
+    setStyleModelId('');
+    setArtModels([]);
+    setModelImagesLoading(true);
+    try {
+      const result = await studio(client, { action: 'public_models_list', theme, categoryId }) as PublicArtModelListing;
+      if (requestId === modelLoadRequest.current) setArtModels(result.models || []);
+    } catch {
+      if (requestId === modelLoadRequest.current) setError('Não foi possível carregar as imagens desta categoria.');
+    } finally {
+      if (requestId === modelLoadRequest.current) setModelImagesLoading(false);
+    }
+  }
+
   async function refreshHistory() {
     try {
       const result = await studio(client, { action: 'history' }) as { jobs?: HistoryItem[] };
@@ -244,12 +323,17 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
     const customerEmail = contact.email.trim();
     const printName = mugName.trim();
     const phrase = mugPhrase.trim();
+    const selectedModel = artModels.find((item) => item.id === styleModelId);
     if (!themes.includes(theme as MugTheme)) {
       setError('Escolha o tema da caneca.');
       return;
     }
     if (!imageFile) {
       setError('Envie a imagem que será transformada em desenho.');
+      return;
+    }
+    if (!selectedModel) {
+      setError('Escolha um modelo de arte para orientar o estilo da ilustração.');
       return;
     }
     if (!printName && !phrase) {
@@ -282,8 +366,11 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
         phrase,
         text: exactText.join(' · '),
         kind: printName ? 'name' : 'phrase',
+        styleModelId: selectedModel.id,
+        styleModelCategory: selectedModelCategory?.name || '',
+        styleModelCategoryId: selectedModel.categoryId,
       }));
-      form.set('artDescription', 'Arte original para caneca. Tema informado: ' + theme + '. Foto pessoal do cliente como referência do assunto. Texto exato na metade esquerda: ' + exactText.join(' · ') + '. Ilustração baseada na foto do cliente na metade direita.');
+      form.set('artDescription', 'Arte original para caneca. Tema informado: ' + theme + '. Foto pessoal do cliente como referência do assunto. Categoria visual escolhida: ' + (selectedModelCategory?.name || '') + '. Texto exato na metade esquerda: ' + exactText.join(' · ') + '. Ilustração baseada na foto do cliente na metade direita.');
       form.set('mandatoryText', exactText.join('\n'));
       form.set('reference', imageFile);
       const created = await studio(client, form) as Creation;
@@ -334,6 +421,7 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
     setTheme('');
     setMugName('');
     setMugPhrase('');
+    setStyleModelId('');
     setImageFile(null);
     setContact((current) => ({ ...current, whatsapp: '' }));
     setError('');
@@ -442,8 +530,8 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
               </article>
               <article className="public-step-card">
                 <span className="public-step-number">02</span>
-                <h3>Envie a sua foto</h3>
-                <p>A automação apresenta a mesma ideia em três técnicas visuais.</p>
+                <h3>Envie a foto e escolha o estilo</h3>
+                <p>A foto define quem será ilustrado; o modelo escolhido orienta a linguagem visual.</p>
               </article>
               <article className="public-step-card">
                 <span className="public-step-number">03</span>
@@ -457,7 +545,7 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
             <div className="public-form-heading">
               <p className="public-kicker">VAMOS CRIAR A SUA</p>
               <h2>Personalize sua caneca</h2>
-              <p>A foto define o assunto; você recebe três estilos com nome e frase na arte.</p>
+              <p>A foto define o assunto, o modelo define o estilo e nome e frase ficam no lado esquerdo.</p>
             </div>
 
             <fieldset className="public-theme-fieldset">
@@ -465,7 +553,7 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
               <div className="public-theme-options">
                 {themes.map((item) => (
                   <label className={'public-theme-option' + (theme === item ? ' is-selected' : '')} key={item}>
-                    <input type="radio" name="theme" value={item} required checked={theme === item} onChange={() => setTheme(item)} />
+                    <input type="radio" name="theme" value={item} required checked={theme === item} onChange={() => { setTheme(item); setStyleModelId(''); setActiveModelCategoryId(''); }} />
                     <span className="public-theme-symbol" aria-hidden="true">{themeDetails[item].symbol}</span>
                     <span className="public-theme-copy"><strong>{item}</strong><small>{themeDetails[item].description}</small></span>
                     <span className="public-theme-check" aria-hidden="true">✓</span>
@@ -484,14 +572,34 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
 
             <section className="public-style-section" aria-labelledby="art-model-title">
               <div className="public-style-heading">
-                <span className="public-field-title"><span className="public-form-step">3</span> Três estilos para comparar</span>
-                <p id="art-model-title">A automação cria uma opção em cada técnica abaixo. Você escolhe a que mais gostar depois de ver as artes e os mockups.</p>
+                <span className="public-field-title"><span className="public-form-step">3</span> Escolha uma imagem para inspirar o desenho</span>
+                <p id="art-model-title">As imagens são organizadas por tema e categoria. A escolhida orienta o estilo; a sua foto define quem será ilustrado.</p>
               </div>
-              <div className="public-style-presets">
-                <article><strong>Aquarela delicada</strong><span>cores suaves e contornos orgânicos</span></article>
-                <article><strong>Cartoon de traço limpo</strong><span>linhas definidas e expressão marcante</span></article>
-                <article><strong>Lápis de cor texturizado</strong><span>traços desenhados e textura artesanal</span></article>
-              </div>
+              {!theme ? <p className="public-model-empty">Escolha Pet, Família ou Amigo para ver as categorias disponíveis.</p> : null}
+              {theme && modelCategoriesLoading ? <p className="public-model-empty">Carregando categorias…</p> : null}
+              {theme && !modelCategoriesLoading && !modelCategories.length
+                ? <p className="public-model-empty">Ainda não há categorias com imagens para este tema.</p> : null}
+              {modelCategories.length ? <div className="public-model-categories" aria-label={'Categorias de ' + theme}>
+                {modelCategories.map((category) => (
+                  <button type="button" className={'public-model-category' + (activeModelCategoryId === category.id ? ' is-active' : '')}
+                    key={category.id} aria-pressed={activeModelCategoryId === category.id}
+                    onClick={() => void selectModelCategory(category.id)}>
+                    <span>{category.name}</span><small>{category.imageCount}</small>
+                  </button>
+                ))}
+              </div> : null}
+              {modelImagesLoading ? <p className="public-model-empty">Carregando imagens…</p> : null}
+              {!modelImagesLoading && artModels.length ? <div className="public-model-carousel" role="radiogroup"
+                aria-label={'Imagens de inspiração: ' + (selectedModelCategory?.name || '')}>
+                {artModels.map((model, index) => (
+                  <label className={'public-style-option' + (styleModelId === model.id ? ' is-selected' : '')} key={model.id}>
+                    <input type="radio" name="styleModel" value={model.id} required aria-label={'Imagem de inspiração ' + (index + 1)}
+                      checked={styleModelId === model.id} onChange={() => setStyleModelId(model.id)} />
+                    <img src={model.url} alt={'Imagem de inspiração ' + (index + 1)} loading="lazy" />
+                    <b className="public-style-check" aria-hidden="true">✓</b>
+                  </label>
+                ))}
+              </div> : null}
             </section>
 
             <div className="public-personal-text">
@@ -585,7 +693,7 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
 
           {selectedArt ? <div className="public-selected-art">
             <div className="public-selected-copy">
-              <span>OPÇÃO SELECIONADA · {currentTheme}</span>
+              <span>OPÇÃO SELECIONADA · {currentTheme}{currentStyleModel ? ' · ' + currentStyleModel : ''}</span>
               <h3>{savedMugName || savedMugPhrase || 'Arte personalizada'}</h3>
               {savedMugName ? <p>Nome: “{savedMugName}”</p> : null}
               {savedMugPhrase ? <p>Frase: “{savedMugPhrase}”</p> : null}
