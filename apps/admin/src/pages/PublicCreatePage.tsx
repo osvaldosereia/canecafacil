@@ -332,7 +332,7 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
       setError('Envie a imagem que será transformada em desenho.');
       return;
     }
-    if (!selectedModel) {
+    if (artModels.length > 0 && !selectedModel) {
       setError('Escolha um modelo de arte para orientar o estilo da ilustração.');
       return;
     }
@@ -366,9 +366,11 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
         phrase,
         text: exactText.join(' · '),
         kind: printName ? 'name' : 'phrase',
-        styleModelId: selectedModel.id,
-        styleModelCategory: selectedModelCategory?.name || '',
-        styleModelCategoryId: selectedModel.categoryId,
+        ...(selectedModel ? {
+          styleModelId: selectedModel.id,
+          styleModelCategory: selectedModelCategory?.name || '',
+          styleModelCategoryId: selectedModel.categoryId,
+        } : {}),
       }));
       form.set('artDescription', 'Arte original para caneca. Tema informado: ' + theme + '. Foto pessoal do cliente como referência do assunto. Categoria visual escolhida: ' + (selectedModelCategory?.name || '') + '. Texto exato na metade esquerda: ' + exactText.join(' · ') + '. Ilustração baseada na foto do cliente na metade direita.');
       form.set('mandatoryText', exactText.join('\n'));
@@ -578,7 +580,7 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
               {!theme ? <p className="public-model-empty">Escolha Pet, Família ou Amigo para ver as categorias disponíveis.</p> : null}
               {theme && modelCategoriesLoading ? <p className="public-model-empty">Carregando categorias…</p> : null}
               {theme && !modelCategoriesLoading && !modelCategories.length
-                ? <p className="public-model-empty">Ainda não há categorias com imagens para este tema.</p> : null}
+                ? <p className="public-model-empty">Ainda não há modelos de referência cadastrados para este tema. Você pode continuar: a automação cria três estilos de ilustração e mostra as opções antes da decisão.</p> : null}
               {modelCategories.length ? <div className="public-model-categories" aria-label={'Categorias de ' + theme}>
                 {modelCategories.map((category) => (
                   <button type="button" className={'public-model-category' + (activeModelCategoryId === category.id ? ' is-active' : '')}
