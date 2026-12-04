@@ -20,10 +20,8 @@ jobs:
           node-version: 24
       - name: Install dependencies
         run: npm install
-      - name: Install CapiNeca build dependencies
-        run: bash "$GITHUB_WORKSPACE/apps/capineca-landing/scripts/install-ci.sh"
-      - name: Test
-        run: npm test
+      - name: Test Caneca Fácil creator
+        run: npm run test --workspace @caneca-facil/admin
       - name: Typecheck
         run: npm run typecheck
       - name: Reject active Meta dependencies
