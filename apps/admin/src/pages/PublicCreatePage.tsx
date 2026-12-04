@@ -139,7 +139,6 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
   const savedMugName = job?.publicRequest?.name || job?.publicRequest?.mugName || '';
   const savedMugPhrase = job?.publicRequest?.phrase || '';
   const currentTheme = job?.publicRequest?.theme || '';
-  const currentStyleModel = job?.publicRequest?.styleModelCategory || job?.publicRequest?.styleModelName || '';
 
   function updateContact(field: 'name' | 'email' | 'whatsapp', value: string) {
     setContact((current) => ({ ...current, [field]: value }));
@@ -152,7 +151,6 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
     setTheme(themes.includes(next.publicRequest?.theme as MugTheme) ? next.publicRequest?.theme as MugTheme : '');
     setMugName(next.publicRequest?.name || next.publicRequest?.mugName || '');
     setMugPhrase(next.publicRequest?.phrase || '');
-    setActiveModelCategoryId(next.publicRequest?.styleModelCategoryId || '');
     setImageFile(null);
     setBusy(!ready(next));
   }
@@ -444,8 +442,8 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
               </article>
               <article className="public-step-card">
                 <span className="public-step-number">02</span>
-                <h3>Envie a foto e escolha o estilo</h3>
-                <p>A foto define quem será ilustrado; o modelo escolhido orienta a linguagem visual.</p>
+                <h3>Envie a sua foto</h3>
+                <p>A automação apresenta a mesma ideia em três técnicas visuais.</p>
               </article>
               <article className="public-step-card">
                 <span className="public-step-number">03</span>
@@ -459,7 +457,7 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
             <div className="public-form-heading">
               <p className="public-kicker">VAMOS CRIAR A SUA</p>
               <h2>Personalize sua caneca</h2>
-              <p>A foto define o assunto, o modelo define o estilo e nome e frase ficam no lado esquerdo.</p>
+              <p>A foto define o assunto; você recebe três estilos com nome e frase na arte.</p>
             </div>
 
             <fieldset className="public-theme-fieldset">
@@ -467,7 +465,7 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
               <div className="public-theme-options">
                 {themes.map((item) => (
                   <label className={'public-theme-option' + (theme === item ? ' is-selected' : '')} key={item}>
-                    <input type="radio" name="theme" value={item} required checked={theme === item} onChange={() => { setTheme(item); setStyleModelId(''); setActiveModelCategoryId(''); }} />
+                    <input type="radio" name="theme" value={item} required checked={theme === item} onChange={() => setTheme(item)} />
                     <span className="public-theme-symbol" aria-hidden="true">{themeDetails[item].symbol}</span>
                     <span className="public-theme-copy"><strong>{item}</strong><small>{themeDetails[item].description}</small></span>
                     <span className="public-theme-check" aria-hidden="true">✓</span>
