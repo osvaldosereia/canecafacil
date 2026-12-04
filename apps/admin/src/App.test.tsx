@@ -18,15 +18,15 @@ describe('App', () => {
     expect(html).not.toContain('Painel operacional do atendimento');
   });
 
-  it('abre o site público de criação no GitHub Pages', () => {
+  it('abre o Caneca 360 pronto para impressão no GitHub Pages', () => {
     vi.stubEnv('VITE_STUDIO_ONLY', 'true');
     try {
       const client = {} as SupabaseClient;
       const html = renderToStaticMarkup(<App client={client} />);
 
-      expect(html).toContain('SUA IDEIA, SUA CANECA');
-      expect(html).toContain('Escolha uma imagem para inspirar o desenho');
-      expect(html).toContain('Criar 3 opções de arte');
+      expect(html).toContain('Caneca 360');
+      expect(html).toContain('Gerar arte para impressão');
+      expect(html).toContain('Comandos rápidos');
       expect(html).not.toContain('Entrar no Caneca Fácil');
       expect(html).not.toContain('type="password"');
     } finally {
