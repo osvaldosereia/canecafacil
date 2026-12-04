@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { AdminWorkspace } from './AdminWorkspace';
 import { AuthGate } from './auth/AuthGate';
 import { readAdminAccessToken } from './lib/admin-access';
-import { PublicCreatePage } from './pages/PublicCreatePage';
+import { StudioPage } from './pages/StudioPage';
 
 export interface AppProps {
   client?: SupabaseClient;
@@ -24,7 +24,7 @@ export function App({ client }: AppProps) {
   }, []);
 
   if (isPagesBuild && !adminAccessToken) {
-    if (client) return <PublicCreatePage client={client} />;
+    if (client) return <StudioPage client={client} />;
     return (
       <main className="setup-shell">
         <h1>CanecaFácil</h1>
