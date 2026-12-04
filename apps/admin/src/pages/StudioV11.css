@@ -1,0 +1,54 @@
+/* Restored warm Studio V11 visual language; generation remains on Supabase. */
+body{background:#f5f1eb;color:#2f2925}
+.studio-page{width:min(1560px,100%);padding:26px clamp(14px,2.5vw,36px) 44px;color:#2f2925}
+.studio-heading{align-items:center;margin-bottom:18px}
+.studio-heading h1{color:#38251d}
+.studio-heading p:not(.studio-eyebrow){color:#746b65}
+.studio-eyebrow{color:#a45b33}
+.studio-private{border-color:#ead7c9;color:#76533f;background:#fbf5ef}
+.studio-columns{grid-template-columns:minmax(310px,.82fr) minmax(480px,1.18fr);gap:16px}
+.studio-sidebar,.studio-results,.studio-form{gap:12px}
+.studio-card{border-color:#e6dbd1;border-radius:16px;box-shadow:0 10px 28px rgb(70 45 30 / 7%)}
+.studio-card-title h2{color:#39291f}
+.studio-card-title p,.studio-field small,.studio-field small{color:#746b65}
+.studio-step{background:#b85b2b}
+.studio-step.muted{color:#9e532d;background:#f6e8dc}
+.studio-field{color:#514033}
+.studio-field input:not([type=radio]):not([type=file]),.studio-field textarea,.studio-field select{border-color:#e4d7cc;color:#30251f}
+.studio-field input:focus,.studio-field textarea:focus,.studio-field select:focus{border-color:#d17b43;box-shadow:0 0 0 3px rgb(209 123 67 / 17%)}
+.studio-field input[type=file]{border-color:#e1c8b4;background:#fcf7f2}
+.studio-mode label{border-color:#e4d7cc;color:#6b5748}
+.studio-mode input{accent-color:#c46832}
+.studio-side-choice label:has(input:checked){border-color:#d18a59;color:#89431f;background:#fbefe5}
+.studio-submit{background:#b85b2b}
+.studio-submit:hover:not(:disabled){background:#98451f}
+.studio-secondary{background:#c16a36}
+.studio-secondary:hover:not(:disabled){background:#a45128}
+.studio-quiet-button{border-color:#ead6c7;color:#96512c;background:#fbf3ec}
+.studio-quiet-button:hover:not(:disabled){background:#f5e7db}
+.studio-success{color:#5d4a33;background:#f8eedc}
+.studio-status{color:#8d4b27;background:#fbefe5}
+.studio-status i{box-shadow:0 0 0 4px rgb(184 91 43 / 12%)}
+.studio-empty{color:#746b65}
+.studio-empty b{color:#a45b33;background:#f7eadf}
+.studio-option-card{border-color:#e7d8cb;color:#514033}
+.studio-option-card.is-selected{border-color:#ca7440;background:#fbefe5;box-shadow:0 0 0 2px rgb(202 116 64 / 14%)}
+.studio-art,.studio-mockups figure{border-color:#e6dbd1;background:#fcf8f4}
+.studio-art img,.studio-mockups img{background:#f7f2ed}
+.studio-art a,.studio-mockups a{color:#a45128}
+.studio-history-gallery{margin-top:16px;padding:19px 20px}
+.studio-history-gallery .studio-card-title{margin-bottom:14px}
+.studio-history-list{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.studio-history-item{display:grid;grid-template-columns:1fr;align-content:start;gap:8px;min-width:0;padding:8px;border:1px solid #e8dacf;border-radius:12px;background:#fffaf6}
+.studio-history-item:hover:not(:disabled){border-color:#cf8a60;background:#fff5ed}
+.studio-history-item.is-current{border-color:#c46832;background:#fbefe5}
+.studio-history-item>img{display:block;width:100%;aspect-ratio:2.5;object-fit:cover;border-radius:7px;background:#f5eee8}
+.studio-history-item>span:not(.studio-history-placeholder){min-height:39px}
+.studio-history-item strong{color:#493327;font-size:11px}
+.studio-history-item small{color:#807164}
+.studio-history-item b{display:none}
+.studio-history-placeholder{display:grid!important;min-height:74px;place-items:center;border-radius:7px;color:#a45b33;background:#f7eadf;font-size:22px}
+.studio-history-empty{color:#746b65}
+@media(max-width:1100px){.studio-columns{grid-template-columns:minmax(290px,.85fr) minmax(390px,1.15fr)}.studio-history-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:820px){.studio-columns{grid-template-columns:1fr}.studio-history-list{grid-template-columns:repeat(2,minmax(0,1fr))}.studio-heading{align-items:flex-start}}
+@media(max-width:520px){.studio-page{padding:18px 12px 30px}.studio-heading{flex-direction:column;gap:12px}.studio-heading-actions{width:100%;justify-content:space-between}.studio-history-gallery{padding:15px 12px}.studio-history-list{gap:7px}.studio-history-item{padding:6px}.studio-history-item>img{aspect-ratio:2.15}}
