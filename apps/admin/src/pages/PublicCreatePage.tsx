@@ -585,7 +585,7 @@ export function PublicCreatePage({ client }: { client: SupabaseClient }) {
 
           {selectedArt ? <div className="public-selected-art">
             <div className="public-selected-copy">
-              <span>OPÇÃO SELECIONADA · {currentTheme}{currentStyleModel ? ' · ' + currentStyleModel : ''}</span>
+              <span>OPÇÃO SELECIONADA · {currentTheme}</span>
               <h3>{savedMugName || savedMugPhrase || 'Arte personalizada'}</h3>
               {savedMugName ? <p>Nome: “{savedMugName}”</p> : null}
               {savedMugPhrase ? <p>Frase: “{savedMugPhrase}”</p> : null}
