@@ -11,6 +11,7 @@ on:
       - 'supabase/functions/caneca-studio/**'
       - 'package.json'
       - 'package-lock.json'
+      - 'legacy-creator/**'
   workflow_dispatch:
 
 permissions:
@@ -51,10 +52,10 @@ jobs:
         run: |
           npm run build:core
           npm run build --workspace @caneca-facil/admin -- --mode pages
-          # Publish the public photo-to-print creator at /criador without replacing the home page.
+          # Restore the archived A4 mug artwork creator at /criador.
+          rm -rf apps/admin/dist/criador
           mkdir -p apps/admin/dist/criador
-          cp apps/admin/dist/index.html apps/admin/dist/criador/index.html
-          sed -i 's#\./assets/#../assets/#g' apps/admin/dist/criador/index.html
+          cp -R legacy-creator/. apps/admin/dist/criador/
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
