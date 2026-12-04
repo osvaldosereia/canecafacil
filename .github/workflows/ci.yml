@@ -21,7 +21,7 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Install CapiNeca build dependencies
-        run: bash apps/capineca-landing/scripts/install-ci.sh
+        run: bash "$GITHUB_WORKSPACE/apps/capineca-landing/scripts/install-ci.sh"
       - name: Test
         run: npm test
       - name: Typecheck
