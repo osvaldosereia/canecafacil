@@ -4,6 +4,7 @@ import { PromptLibraryPanel } from '../components/PromptLibraryPanel';
 import { composeSideArtworks, createMockupSideReference, type MugArtSide } from '../lib/mug-artwork';
 import { composePromptNotes, type QuickPromptCommand } from '../lib/prompt-library';
 import './StudioPage.css';
+import './StudioV11.css';
 
 type GenerationSide = MugArtSide | 'both';
 type Asset = { version: number; url: string };
@@ -72,6 +73,7 @@ type HistoryItem = {
   createdAt: string;
   updatedAt: string;
   latestVersion: number | null;
+  latestArtUrl?: string | null;
 };
 interface StudioPageProps { client: SupabaseClient }
 
@@ -106,7 +108,7 @@ const statusText: Record<string, string> = {
 };
 const apiErrors: Record<string, string> = {
   studio_session_required: 'Atualize a página e entre novamente.',
-  studio_origin_not_allowed: 'Abra o Caneca 360 pelo site do Caneca Fácil.',
+  studio_origin_not_allowed: 'Abra o Criador de Canecas pelo site do Caneca Fácil.',
   studio_rate_limited: 'Você atingiu o limite de revisões visuais nas últimas 24 horas. Tente novamente mais tarde.',
   studio_rate_limit_unavailable: 'A proteção de uso está indisponível. Tente novamente em alguns minutos.',
   openai_provider_secret_unavailable: 'A conexão OpenAI existente não está disponível.',
@@ -794,9 +796,9 @@ export function StudioPage({ client }: StudioPageProps) {
     <div className="studio-page">
       <header className="studio-heading">
         <div>
-          <p className="studio-eyebrow">CANECAS PERSONALIZADAS · ESTÚDIO PRIVADO</p>
-          <h1>Caneca 360</h1>
-          <p>Criação, edição e impressão em um fluxo só: gere, ajuste, aprove e prepare cada cópia.</p>
+          <p className="studio-eyebrow">CRIADOR DE CANECAS · ARTE 2400 × 960 PX</p>
+          <h1>Criador de Canecas</h1>
+          <p>Monte a arte, edite cada lado da caneca e prepare o arquivo final para sublimação.</p>
         </div>
         <div className="studio-heading-actions">
           <button className="studio-submit studio-new-creation" type="button" disabled={busy || restoringReference}
@@ -914,23 +916,6 @@ export function StudioPage({ client }: StudioPageProps) {
             </section>
           </form>
 
-          <section className="studio-card studio-history-card">
-            <div className="studio-card-title compact-title">
-              <span className="studio-step muted">↺</span>
-              <div><h2>Projetos recentes</h2><p>Reabra criações anteriores.</p></div>
-            </div>
-            {history.length ? <div className="studio-history-list">
-              {history.map((item) => (
-                <button type="button" key={item.projectId}
-                  className={'studio-history-item' + (item.projectId === job?.projectId ? ' is-current' : '')}
-                  disabled={busy || item.projectId === job?.projectId}
-                  onClick={() => void chooseJob(item.projectId)}>
-                  <span><strong>{item.title || 'Sem nome'}</strong><small>{item.latestVersion ? `Versão ${item.latestVersion}` : 'Sem arte'} · {formatDate(item.updatedAt)}</small></span>
-                  <b aria-hidden="true">›</b>
-                </button>
-              ))}
-            </div> : <p className="studio-history-empty">Os projetos que você criar aparecerão aqui.</p>}
-          </section>
         </aside>
 
         <main className="studio-results" aria-live="polite">
@@ -1132,7 +1117,7 @@ export function StudioPage({ client }: StudioPageProps) {
                       onClick={() => void printCopy(true)}>Reimprimir uma cópia</button>
                   </div>
                   <p className="studio-print-help">Folha Epson: 106 × 247 mm · arte 235 × 106 mm. Use escala de 100% e deixe o espelhamento do driver desligado; o arquivo já sai espelhado e girado uma vez.</p>
-                  {queuedArt ? <p className="studio-print-help">Arquivo vinculado: Caneca 360 · v{queuedArt.version}.</p> : null}
+                  {queuedArt ? <p className="studio-print-help">Arquivo vinculado: Criador de Canecas · v{queuedArt.version}.</p> : null}
                   {job.printing.reprints.length ? <details className="studio-reprints"><summary>Reimpressões registradas ({job.printing.reprints.length})</summary>
                     <ul>{job.printing.reprints.map((item, index) => <li key={item.createdAt + index}>{formatDate(item.createdAt)} · {item.reason}</li>)}</ul>
                   </details> : null}
@@ -1149,6 +1134,24 @@ export function StudioPage({ client }: StudioPageProps) {
           </section>
         </main>
       </div>
+
+      <section className="studio-card studio-history-card studio-history-gallery" aria-label="Artes criadas recentemente">
+        <div className="studio-card-title compact-title">
+          <span className="studio-step muted">↺</span>
+          <div><h2>Artes criadas</h2><p>Abra uma criação anterior ou continue editando.</p></div>
+        </div>
+        {history.length ? <div className="studio-history-list">
+          {history.slice(0, 8).map((item) => (
+            <button type="button" key={item.projectId}
+              className={'studio-history-item' + (item.projectId === job?.projectId ? ' is-current' : '')}
+              disabled={busy || item.projectId === job?.projectId}
+              onClick={() => void chooseJob(item.projectId)}>
+              {item.latestArtUrl ? <img src={item.latestArtUrl} alt={`Arte ${item.title || 'sem nome'}`} loading="lazy" /> : <span className="studio-history-placeholder" aria-hidden="true">✳</span>}
+              <span><strong>{item.title || 'Sem nome'}</strong><small>{item.latestVersion ? `Versão ${item.latestVersion}` : 'Em criação'} · {formatDate(item.updatedAt)}</small></span>
+            </button>
+          ))}
+        </div> : <p className="studio-history-empty">As artes que você criar aparecerão aqui.</p>}
+      </section>
 
       <div className="studio-print-sheet" aria-hidden="true">
         {printUrl ? <div className="studio-print-art"><img ref={printImageRef} src={printUrl} alt="Arte aprovada para sublimação" /></div> : null}
