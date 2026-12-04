@@ -24,6 +24,7 @@ jobs:
       SUPABASE_URL: https://ssbesxgaijknwsjbsbcz.supabase.co
       SUPABASE_PUBLISHABLE_KEY: sb_publishable_tFXHtH0HCXZepVtwgKElIg_DxS76Gu8
       PUBLIC_BUCKET: caneca-studio-public-arts
+      LEGACY_BUCKET: caneca-studio-assets
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
@@ -91,6 +92,66 @@ jobs:
             fi
             offset=$((offset + page_size))
           done
+
+      - name: Backfill existing artwork and mockups
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$(curl --fail --silent --show-error --retry 3 --retry-all-errors \
+            --request POST \
+            --header "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+            --header "Authorization: Bearer ${SUPABASE_PUBLISHABLE_KEY}" \
+            --header "Content-Type: application/json" \
+            --data '{"prefix":"","limit":1000,"offset":0,"sortBy":{"column":"name","order":"asc"}}' \
+            "${SUPABASE_URL}/storage/v1/object/list/${LEGACY_BUCKET}")"
+
+          while IFS= read -r folder; do
+            [[ "${folder}" =~ ^[0-9a-fA-F-]{36}$ ]] || continue
+            response="$(curl --fail --silent --show-error --retry 3 --retry-all-errors \
+              --request POST \
+              --header "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+              --header "Authorization: Bearer ${SUPABASE_PUBLISHABLE_KEY}" \
+              --header "Content-Type: application/json" \
+              --data "{\"prefix\":\"\${folder}/\",\"limit\":1000,\"offset\":0,\"sortBy\":{\"column\":\"name\",\"order\":\"asc\"}}" \
+              "${SUPABASE_URL}/storage/v1/object/list/${LEGACY_BUCKET}")"
+
+            while IFS= read -r object; do
+              name="$(jq -r '.name // empty' <<<"${object}")"
+              object_id="$(jq -r '.id // empty' <<<"${object}")"
+              [[ -n "${object_id}" ]] || continue
+              [[ "${name}" =~ ^(art-v[0-9]+(-[0-9a-fA-F-]{36})?\.(webp|png|jpg|jpeg)|mockup-v[0-9]+(-[a-z0-9-]+)?\.webp)$ ]] || continue
+
+              destination="public/generated-arts/legacy__${folder}__${name}"
+              if [[ -f "${destination}" ]]; then
+                continue
+              fi
+
+              temporary="${destination}.partial"
+              curl --fail --silent --show-error --retry 3 --retry-all-errors \
+                --header "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+                --header "Authorization: Bearer ${SUPABASE_PUBLISHABLE_KEY}" \
+                --output "${temporary}" \
+                "${SUPABASE_URL}/storage/v1/object/${LEGACY_BUCKET}/${folder}/${name}"
+              byte_count="$(stat -c '%s' "${temporary}")"
+              if [[ "${byte_count}" -eq 0 || "${byte_count}" -gt 90000000 ]]; then
+                rm -f "${temporary}"
+                echo "::error::Existing generated image is empty or exceeds GitHub's safe per-file size."
+                exit 1
+              fi
+              mv "${temporary}" "${destination}"
+              git add -- "${destination}"
+              synced=$((synced + 1))
+              echo "Backfilled image ${synced}/${max_new_files}."
+
+              if [[ "${synced}" -ge "${max_new_files}" ]]; then
+                break
+              fi
+            done < <(jq -c '.[]' <<<"${response}")
+
+            if [[ "${synced}" -ge "${max_new_files}" ]]; then
+              break
+            fi
+          done < <(jq -r '.[] | select(.id == null) | .name' <<<"${root}")
 
           if [[ "${synced}" -eq 0 ]]; then
             echo "No new generated images to archive."
