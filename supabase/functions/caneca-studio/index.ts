@@ -3,6 +3,7 @@ import { corsHeaders as supabaseCorsHeaders } from "@supabase/supabase-js/cors";
 
 const TABLE = "caneca_studio_jobs";
 const BUCKET = "caneca-studio-assets";
+const PUBLIC_ART_BUCKET = "caneca-studio-public-arts";
 const IMAGE_MODEL = "gpt-image-2.5-flare";
 const IMAGE_QUALITY = "low";
 const REVIEW_MODEL = "gpt-6.1-terra";
@@ -935,6 +936,31 @@ async function uploadPrivate(
   if (error) throw new Error("studio_asset_upload_failed");
 }
 
+async function archivePublicArt(
+  adminClient: AdminClient,
+  jobId: string,
+  label: string,
+  bytes: Uint8Array,
+  mimeType: string,
+): Promise<void> {
+  if (!["image/webp", "image/png", "image/jpeg"].includes(mimeType)) {
+    throw new Error("studio_public_art_archive_failed");
+  }
+  const fileLabel = label.replace(/[^a-zA-Z0-9_.-]/g, "-").slice(0, 120);
+  const path = crypto.randomUUID() + "__" + jobId + "__" + fileLabel;
+  const { error } = await adminClient.storage.from(PUBLIC_ART_BUCKET).upload(path, bytes, {
+    contentType: mimeType,
+    upsert: false,
+  });
+  if (error) {
+    console.error("[caneca-studio] public art archive upload failed", {
+      jobId,
+      reason: error.message,
+    });
+    throw new Error("studio_public_art_archive_failed");
+  }
+}
+
 type StyleModelTheme = "Pet" | "Família" | "Amigo";
 type StyleModelCategory = { id: string; theme: StyleModelTheme; name: string; createdAt: string };
 type StyleModelAsset = { id: string; categoryId: string; path: string; createdAt: string };
@@ -1589,6 +1615,7 @@ async function advanceJob(
         const version = variantIndex;
         const path = job.id + "/art-v" + version + ".webp";
         await uploadPrivate(adminClient, path, generated, "image/webp");
+        await archivePublicArt(adminClient, job.id, path.split("/").at(-1) || "art.webp", generated, "image/webp");
         const artVersions = [
           ...(Array.isArray(job.art_versions) ? job.art_versions : []).filter((item) => item.version !== version),
           {
@@ -1643,6 +1670,7 @@ async function advanceJob(
           const version = index + 1;
           const path = job.id + "/art-v" + version + ".webp";
           await uploadPrivate(adminClient, path, generated[index], "image/webp");
+          await archivePublicArt(adminClient, job.id, path.split("/").at(-1) || "art.webp", generated[index], "image/webp");
           artVersions.push({
             version,
             variantIndex: index + 1,
@@ -1697,6 +1725,7 @@ async function advanceJob(
         });
         const path = job.id + "/art-v" + nextVersion + ".webp";
         await uploadPrivate(adminClient, path, bytes, "image/webp");
+        await archivePublicArt(adminClient, job.id, path.split("/").at(-1) || "art-edit.webp", bytes, "image/webp");
         const nextInput = { ...job.input, pendingEdit: null };
         const nextVersions = [...versions, {
           version: nextVersion,
@@ -1744,6 +1773,7 @@ async function advanceJob(
         const bytes = await openAIImage(apiKey, makePublicPairMockupPrompt(), "1024x1024", artReference);
         const path = job.id + "/mockup-v" + art.version + "-pair-" + Date.now() + ".webp";
         await uploadPrivate(adminClient, path, bytes, "image/webp");
+        await archivePublicArt(adminClient, job.id, path.split("/").at(-1) || "mockup.webp", bytes, "image/webp");
         const mockups = [
           ...(Array.isArray(job.mockups) ? job.mockups : [])
             .filter((asset) => asset.version !== art.version || asset.side !== "pair"),
@@ -1784,6 +1814,7 @@ async function advanceJob(
       ]);
       const path = job.id + "/mockup-v" + art.version + "-pair-" + Date.now() + ".webp";
       await uploadPrivate(adminClient, path, bytes, "image/webp");
+      await archivePublicArt(adminClient, job.id, path.split("/").at(-1) || "mockup.webp", bytes, "image/webp");
       const mockups = [
         ...(Array.isArray(job.mockups) ? job.mockups : []).filter((asset) => asset.version !== art.version),
         { version: art.version, side: "pair" as const, path, createdAt: new Date().toISOString() },
@@ -1819,6 +1850,7 @@ async function advanceJob(
       const version = art.version;
       const path = job.id + "/mockup-v" + version + "-" + side + "-" + Date.now() + ".webp";
       await uploadPrivate(adminClient, path, bytes, "image/webp");
+      await archivePublicArt(adminClient, job.id, path.split("/").at(-1) || "mockup.webp", bytes, "image/webp");
       const mockups = [...(Array.isArray(job.mockups) ? job.mockups : []), { version, side, path, createdAt: new Date().toISOString() }];
       const isLast = side === "right";
       const nextInput = isLast
@@ -2561,6 +2593,7 @@ async function handlePublicAction(
     let updated: JobRow;
     try {
       await uploadPrivate(adminClient, path, artwork.bytes, artwork.mimeType);
+      await archivePublicArt(adminClient, job.id, path.split("/").at(-1) || "art-upload.webp", artwork.bytes, artwork.mimeType);
       const generationSide: GenerationSide = selectedSides.length === 2 ? "both" : selectedSides[0];
       const baseConfiguration = base.configuration;
       const nextInput = archivePrintState({
