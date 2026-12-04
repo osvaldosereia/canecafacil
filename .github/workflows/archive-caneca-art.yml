@@ -92,11 +92,14 @@ jobs:
             fi
             offset=$((offset + page_size))
           done
+          echo "synced=${synced}" >> "${GITHUB_ENV}"
 
       - name: Backfill existing artwork and mockups
         shell: bash
         run: |
           set -euo pipefail
+          : "${synced:=0}"
+          max_new_files=500
           root="$(curl --fail --silent --show-error --retry 3 --retry-all-errors \
             --request POST \
             --header "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
