@@ -32,6 +32,18 @@ const ADMIN_LINK_TOKEN_SHA256 = "a6cca6fb0ba184203861554acea0ec1cc612508d554555d
 const OPEN_ADMIN_LINK_TOKEN_SHA256 = "b6aab65096d0a49fcad30062b3fbd6cdb8ede24999b1a1874c04cae5fccf7627";
 const SESSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type AdminClient = SupabaseClient<any, "public">;
+
+function serviceClients(): { url: string; adminClient: AdminClient } {
+  const url = Deno.env.get("SUPABASE_URL")?.trim() || "";
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() || "";
+  if (!url || !serviceRoleKey) throw new Error("studio_service_configuration_missing");
+  return {
+    url,
+    adminClient: createClient(url, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    }),
+  };
+}
 const corsHeaders = {
   ...supabaseCorsHeaders,
   "Access-Control-Allow-Origin": PUBLIC_APP_ORIGIN,
