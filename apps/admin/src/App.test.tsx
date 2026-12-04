@@ -24,7 +24,7 @@ describe('App', () => {
       const client = {} as SupabaseClient;
       const html = renderToStaticMarkup(<App client={client} />);
 
-      expect(html).toContain('Criador de Canecas');
+      expect(html).toContain('Caneca 360');
       expect(html).toContain('Gerar arte para impressão');
       expect(html).toContain('Comandos rápidos');
       expect(html).not.toContain('Entrar no Caneca Fácil');
