@@ -44,7 +44,7 @@ jobs:
       - name: Install dependencies
         # The monorepo lockfile currently trails newer workspaces; install only
         # the packages required by this Pages build without rewriting the lockfile.
-        run: npm install --no-package-lock --workspace @caneca-facil/admin --workspace @caneca-facil/core
+        run: npm install --no-package-lock --include-workspace-root
       # Pages must be configured to use GitHub Actions in repository settings.
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
