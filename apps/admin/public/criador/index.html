@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#70422f">
+  <title>Personalizador de Canecas — Produção</title>
+  <style>
+    :root{
+      --bg:#f5f1eb;--card:#fff;--ink:#2f2925;--muted:#746b65;--line:#e6dbd1;
+      --brand:#70422f;--brand2:#a66043;--ok:#18794e;--danger:#b42318;--soft:#f5ebe4;
+      --shadow:0 12px 32px rgba(70,45,30,.10);--radius:18px;
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+    button,input,select,textarea{font:inherit}
+    button{cursor:pointer}
+    .topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 20px;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+    .brand{display:flex;align-items:center;gap:11px;min-width:0}.mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,var(--brand),var(--brand2));display:grid;place-items:center;color:#fff;font-weight:900;box-shadow:0 8px 20px rgba(112,66,47,.25)}
+    .brand h1{font-size:18px;line-height:1.15;margin:0}.brand small{display:block;color:var(--muted);margin-top:2px}
+    .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+    .btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;padding:10px 14px;font-weight:780;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;transition:.16s}
+    .btn:hover{transform:translateY(-1px);box-shadow:0 7px 18px rgba(60,40,25,.09)}.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}.btn.secondary{background:var(--soft);border-color:#ead3c3;color:var(--brand)}.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}.btn.danger{color:var(--danger);background:#fff4f3;border-color:#f2c8c5}.btn.small{min-height:34px;padding:7px 10px;font-size:12px;border-radius:10px}.btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+    main{max-width:1780px;margin:0 auto;padding:20px}.workspace{display:grid;grid-template-columns:minmax(430px,.72fr) minmax(760px,1.28fr);gap:18px;align-items:start}.stack{display:grid;gap:18px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:17px 19px;border-bottom:1px solid var(--line)}.card-head h2{font-size:17px;margin:0}.card-head p{font-size:12px;color:var(--muted);margin:5px 0 0}.card-body{padding:18px}.step{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#f2e2d7;color:var(--brand);font-weight:900;flex:0 0 auto}.head-title{display:flex;gap:10px}.badge{display:inline-flex;align-items:center;border-radius:999px;padding:5px 9px;background:#efe4dc;color:var(--brand);font-size:11px;font-weight:800;white-space:nowrap}
+    .upload{border:1.5px dashed #c9b6a7;border-radius:15px;padding:18px;text-align:center;background:#fcfaf8}.upload.drag{border-color:var(--brand2);background:#fff5ee}.upload strong{display:block;font-size:15px;margin-bottom:4px}.upload p{margin:0 0 12px;color:var(--muted);font-size:12px}
+    .asset{display:grid;grid-template-columns:118px 1fr;gap:14px;margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff}.asset img{width:118px;aspect-ratio:1;object-fit:contain;border:1px solid var(--line);border-radius:11px;background:#fff;cursor:zoom-in}.asset h3{margin:4px 0;font-size:14px}.asset p{margin:3px 0;color:var(--muted);font-size:12px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:grid;gap:6px;font-size:13px;font-weight:750}.field.full{grid-column:1/-1}.help{font-size:11px;color:var(--muted);font-weight:500}input[type=text],input[type=url],input[type=password],input[type=search],select,textarea{width:100%;border:1px solid #dcd1c7;background:#fff;color:var(--ink);border-radius:11px;padding:10px 11px;outline:none}textarea{resize:vertical;min-height:70px}input:focus,select:focus,textarea:focus{border-color:#b88770;box-shadow:0 0 0 3px rgba(168,91,63,.12)}
+    .name-preview{margin-top:12px;border:1px solid var(--line);border-radius:13px;padding:13px;background:#fcfaf8;text-align:center}.name-preview span{display:block;font-size:32px;line-height:1.15;color:var(--brand);word-break:break-word}.font-script{font-family:"Brush Script MT","Segoe Script",cursive;font-style:italic}.font-romantic{font-family:Georgia,"Times New Roman",serif;font-style:italic}.font-serif{font-family:Georgia,"Times New Roman",serif;font-weight:800}.font-strong{font-family:Impact,"Arial Black",sans-serif;letter-spacing:.03em}.font-thin{font-family:"Trebuchet MS",Arial,sans-serif;font-weight:300;letter-spacing:.08em}.font-fun{font-family:"Comic Sans MS","Trebuchet MS",cursive;font-weight:800}.font-vintage{font-family:Georgia,serif;text-transform:uppercase;letter-spacing:.08em}.font-hand{font-family:"Segoe Print","Comic Sans MS",cursive}
+    .generated{display:grid;grid-template-columns:145px 1fr;gap:14px;margin-top:15px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fcfaf8}.art-box{width:145px;aspect-ratio:1;border-radius:12px;border:1px dashed #c9b6a7;background:#fff;display:grid;place-items:center;overflow:hidden;color:var(--muted);font-size:12px;text-align:center;cursor:zoom-in}.art-box img{width:100%;height:100%;object-fit:contain}.status{font-size:12px;font-weight:750;padding:8px 10px;border-radius:9px;background:#f1ece8;color:var(--muted);margin-bottom:8px}.status.loading{background:#fff4d9;color:#7d5200}.status.ok{background:#e6f5ed;color:var(--ok)}.status.error{background:#feeceb;color:var(--danger)}.button-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.notice{border:1px solid #ead6a9;background:#fff9e8;border-radius:12px;padding:11px 12px;color:#6f5220;font-size:12px;margin-top:12px}.notice strong{display:block;margin-bottom:3px}
+    .preview-card{position:sticky;top:86px}.preview-wrap{padding:16px;background:#dcd6d0}.paper-stage{position:relative;width:100%;aspect-ratio:248/98;background:#fff;box-shadow:0 12px 30px rgba(0,0,0,.14);overflow:hidden}.paper-stage canvas{display:block;width:100%;height:100%}.center-guide{position:absolute;left:50%;top:0;bottom:0;width:1px;background:#62b7e8;box-shadow:0 0 0 1px rgba(98,183,232,.16);pointer-events:none}.half-label{position:absolute;top:7px;padding:4px 7px;border-radius:999px;background:rgba(255,255,255,.88);border:1px solid #d9eaf4;color:#4988ad;font-size:10px;font-weight:800;pointer-events:none}.half-label.left{left:8px}.half-label.right{right:8px}.paper-info{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:11px;padding:10px 3px 0}.final-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px;border-top:1px solid var(--line)}
+    details.simple{border:1px solid var(--line);border-radius:12px;background:#fcfaf8;padding:10px 12px;margin-top:12px}details.simple summary{cursor:pointer;font-weight:800}.mini-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:9px;margin-top:12px;max-height:310px;overflow:auto}.mini-card{border:1px solid var(--line);border-radius:11px;padding:6px;background:#fff}.mini-card img{display:block;width:100%;aspect-ratio:1;object-fit:contain;border-radius:8px;background:#fff;cursor:zoom-in}.mini-card .title{font-size:10px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:5px}.mini-card .mini-actions{display:flex;gap:4px;margin-top:5px}.mini-card .mini-actions button{flex:1;border:0;border-radius:7px;padding:5px;font-size:10px;font-weight:800;background:#f2e6de;color:var(--brand)}
+    .archive{margin-top:20px}.archive-tools{display:grid;grid-template-columns:minmax(220px,1fr) auto;gap:10px;align-items:end}.archive-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:13px;margin-top:15px}.archive-item{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}.archive-item img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#fff;cursor:zoom-in}.archive-body{padding:10px}.archive-title{font-size:13px;font-weight:850;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:33px}.tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}.tag{font-size:9px;font-weight:800;background:#f0e8e2;color:var(--brand);border-radius:999px;padding:4px 6px}.archive-actions{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:8px}.empty{text-align:center;color:var(--muted);padding:28px 10px;border:1px dashed var(--line);border-radius:13px;margin-top:15px}.pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:14px;font-size:12px;font-weight:750}
+    .layout-editor{margin:0 16px 16px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#fff}.layout-editor-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.layout-editor-head strong{font-size:14px}.layout-editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.layout-control{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fcfaf8}.layout-control h3{font-size:13px;margin:0 0 10px}.size-control{display:grid;grid-template-columns:1fr 64px;gap:8px;align-items:center}.size-control input[type=range]{width:100%;accent-color:var(--brand)}.size-control input[type=number]{width:64px;padding:7px;text-align:center}.move-row{display:grid;grid-template-columns:repeat(3,38px);grid-template-rows:repeat(3,34px);gap:4px;justify-content:center;margin-top:10px}.move-row button{border:1px solid var(--line);background:#fff;border-radius:9px;font-weight:900}.move-row button:hover{background:var(--soft)}.move-row .up{grid-column:2}.move-row .left{grid-column:1;grid-row:2}.move-row .center{grid-column:2;grid-row:2}.move-row .right{grid-column:3;grid-row:2}.move-row .down{grid-column:2;grid-row:3}.position-readout{display:flex;justify-content:center;gap:10px;margin-top:8px;font-size:10px;color:var(--muted);font-weight:750}.github-save-state{margin-top:6px;font-size:11px;color:var(--muted)}
+    dialog{width:min(760px,calc(100vw - 26px));border:0;border-radius:18px;padding:0;box-shadow:0 28px 90px rgba(0,0,0,.25);color:var(--ink)}dialog::backdrop{background:rgba(31,24,20,.62);backdrop-filter:blur(3px)}.dialog-head{display:flex;align-items:center;justify-content:space-between;padding:16px 19px;border-bottom:1px solid var(--line)}.dialog-head h2{margin:0;font-size:18px}.dialog-body{padding:19px;max-height:76vh;overflow:auto}.dialog-foot{display:flex;justify-content:flex-end;gap:8px;padding:13px 19px;border-top:1px solid var(--line)}.close{border:0;background:#f2ece8;width:36px;height:36px;border-radius:50%;font-size:20px}.viewer{width:min(96vw,1100px);max-width:1100px}.viewer .dialog-body{padding:14px;background:#eee9e5;display:grid;place-items:center}.viewer img{display:block;max-width:100%;max-height:78vh;object-fit:contain;background:#fff;box-shadow:0 12px 34px rgba(0,0,0,.16)}
+    .toast-area{position:fixed;right:18px;bottom:18px;z-index:90;display:grid;gap:8px;max-width:min(390px,calc(100vw - 36px))}.toast{background:#282421;color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 14px 40px rgba(0,0,0,.24);font-weight:650;font-size:13px}.toast.ok{background:#176a47}.toast.error{background:#9f2520}.toast.warn{background:#805700}
+    #printRoot{display:none}.print-sheet{position:relative;width:248mm;height:98mm;background:#fff;overflow:hidden}.print-sheet img{position:absolute;display:block;object-fit:contain;background:#fff}
+    @media(max-width:1120px){.workspace{grid-template-columns:1fr}.preview-card{position:static}}
+    @media(max-width:680px){main{padding:11px}.topbar{padding:10px 11px;align-items:flex-start}.brand small{display:none}.actions .hide-mobile{display:none}.card-body{padding:14px}.card-head{padding:14px}.grid2{grid-template-columns:1fr}.field.full{grid-column:auto}.asset{grid-template-columns:88px 1fr}.asset img{width:88px}.generated{grid-template-columns:100px 1fr}.art-box{width:100px}.final-actions{grid-template-columns:1fr}.layout-editor-grid{grid-template-columns:1fr}.archive-tools{grid-template-columns:1fr}.archive-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.archive-actions{grid-template-columns:1fr}.paper-info{flex-direction:column;gap:2px}}
+    @media print{
+      @page{size:248mm 98mm;margin:0}
+      html,body{width:248mm;height:98mm;margin:0!important;padding:0!important;background:#fff!important}
+      body>*:not(#printRoot){display:none!important}
+      #printRoot{display:block!important;position:fixed;inset:0;width:248mm;height:98mm}
+    }
+  </style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="mark">98</div><div><h1>Personalizador de Canecas</h1><small>Folha única 248 × 98 mm • propaganda + nome personalizado</small></div></div>
+  <div class="actions">
+    <button class="btn" id="settingsBtn">⚙ <span class="hide-mobile">Integrações</span></button>
+    <button class="btn secondary" id="saveProjectBtn">💾 <span class="hide-mobile">Salvar projeto</span></button>
+    <button class="btn" id="loadProjectBtn">↥ <span class="hide-mobile">Abrir projeto</span></button>
+    <input id="projectFile" type="file" accept="application/json" hidden>
+  </div>
+</header>
+
+<main>
+  <div class="workspace">
+    <section class="stack">
+      <article class="card">
+        <div class="card-head"><div class="head-title"><div class="step">1</div><div><h2>Arte da esquerda</h2><p>Escolha a propaganda ou arte fixa que será impressa no lado esquerdo.</p></div></div><span class="badge">98 × 98 mm</span></div>
+        <div class="card-body">
+          <div class="upload" id="leftDrop">
+            <strong>Escolher propaganda</strong><p>JPG, PNG ou WebP. O sistema centraliza em um quadrado branco.</p>
+            <button class="btn secondary" id="chooseLeftBtn">Escolher imagem</button>
+            <input id="leftFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          </div>
+          <div id="leftCurrent"></div>
+          <details class="simple"><summary>Usar propaganda salva no GitHub</summary><div class="button-row"><button class="btn small" id="refreshAdsBtn" type="button">↻ Atualizar propagandas</button></div><div class="mini-grid" id="adsGrid"></div></details>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head"><div class="head-title"><div class="step">2</div><div><h2>Nome personalizado</h2><p>Informe o nome, escolha o tema e deixe a IA criar uma decoração original.</p></div></div><span class="badge">1 nome em destaque</span></div>
+        <div class="card-body">
+          <div class="grid2">
+            <label class="field full">Nome da pessoa
+              <input id="personName" type="text" maxlength="40" placeholder="Ex.: Mariana" autocomplete="off">
+              <span class="help">O nome será o elemento principal da arte e deve aparecer exatamente como digitado.</span>
+            </label>
+            <label class="field">Estilo da fonte do nome
+              <select id="fontStyle">
+                <option value="Script delicada">Script delicada</option>
+                <option value="Lettering romântico">Lettering romântico</option>
+                <option value="Serif elegante">Serif elegante</option>
+                <option value="Moderna forte">Moderna forte</option>
+                <option value="Minimalista fina">Minimalista fina</option>
+                <option value="Divertida decorativa">Divertida decorativa</option>
+                <option value="Clássica vintage">Clássica vintage</option>
+                <option value="Manuscrita leve">Manuscrita leve</option>
+              </select>
+            </label>
+            <label class="field">Tema da decoração
+              <select id="themeSelect"></select>
+            </label>
+            <label class="field">Ideia de decoração
+              <select id="decorationSelect"></select>
+            </label>
+            <label class="field">Estilo visual
+              <select id="visualStyle">
+                <option value="A IA escolhe o estilo mais bonito">IA escolher</option>
+                <option>Ilustração delicada em aquarela</option>
+                <option>Lettering artesanal decorado</option>
+                <option>Minimalista elegante</option>
+                <option>Desenho manual moderno</option>
+                <option>Vintage delicado</option>
+                <option>Cute contemporâneo</option>
+                <option>Ilustração editorial suave</option>
+                <option>Emblema premium</option>
+                <option>Colagem botânica</option>
+              </select>
+            </label>
+            <label class="field">Quantidade de decoração
+              <select id="decorationAmount"><option value="pouca">Pouca</option><option value="média" selected>Média</option><option value="rica">Rica</option></select>
+            </label>
+            <label class="field full">Observação opcional
+              <textarea id="extraPrompt" placeholder="Ex.: usar margaridas, evitar rosa, incluir uma coroa pequena..."></textarea>
+            </label>
+          </div>
+          <div class="name-preview"><span id="namePreview" class="font-script">Seu nome</span></div>
+          <div class="generated">
+            <button class="art-box" id="rightArtBox" type="button">Arte ainda não gerada</button>
+            <div>
+              <div class="status" id="generationStatus">Preencha o nome e gere a arte personalizada.</div>
+              <div class="button-row">
+                <button class="btn primary" id="generateBtn">✨ Gerar arte</button>
+                <button class="btn" id="importRightBtn">↥ Importar imagem</button>
+                <input id="rightFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+              </div>
+              <details class="simple"><summary>Ver prompt enviado à IA</summary><pre id="promptPreview" style="white-space:pre-wrap;word-break:break-word;font:11px/1.5 ui-monospace,monospace;background:#2a2725;color:#f7f2ee;border-radius:10px;padding:10px;max-height:190px;overflow:auto"></pre></details>
+            </div>
+          </div>
+          <div class="notice"><strong>Resultado esperado</strong>Uma arte quadrada com fundo branco, somente o nome em destaque e decoração coerente com o tema. Sem caneca, mockup ou cenário.</div>
+        </div>
+      </article>
+    </section>
+
+    <aside class="card preview-card">
+      <div class="card-head"><div class="head-title"><div class="step">3</div><div><h2>Folha pronta para impressão</h2><p>Uma única composição horizontal, sem marcas de corte.</p></div></div><span class="badge">248 × 98 mm</span></div>
+      <div class="preview-wrap">
+        <div class="paper-stage"><canvas id="sheetCanvas"></canvas><div class="center-guide" aria-hidden="true"></div><span class="half-label left">ESQUERDA</span><span class="half-label right">PERSONALIZADA</span></div>
+        <div class="paper-info"><span>Metade esquerda: 124 × 98 mm</span><span>Linha azul: somente guia visual</span><span>PDF no tamanho exato</span></div>
+      </div>
+      <div class="layout-editor">
+        <div class="layout-editor-head"><div><strong>Ajustar tamanho e posição</strong><div class="help">Cada seta move exatamente 1 mm. Os ajustes também vão para o PDF e para a impressão.</div></div><button class="btn small" id="resetLayoutBtn" type="button">↺ Centralizar</button></div>
+        <div class="layout-editor-grid">
+          <div class="layout-control" data-layout-side="left"><h3>Arte esquerda</h3><label class="field">Tamanho<div class="size-control"><input type="range" id="leftScale" min="40" max="160" step="1" value="100"><input type="number" id="leftScaleNumber" min="40" max="160" step="1" value="100"></div></label><div class="move-row"><button class="up" type="button" data-move-side="left" data-axis="y" data-delta="-1">↑</button><button class="left" type="button" data-move-side="left" data-axis="x" data-delta="-1">←</button><button class="center" type="button" data-center-side="left">•</button><button class="right" type="button" data-move-side="left" data-axis="x" data-delta="1">→</button><button class="down" type="button" data-move-side="left" data-axis="y" data-delta="1">↓</button></div><div class="position-readout"><span id="leftSizeReadout">98 × 98 mm</span><span id="leftPositionReadout">X 0 · Y 0 mm</span></div></div>
+          <div class="layout-control" data-layout-side="right"><h3>Arte personalizada</h3><label class="field">Tamanho<div class="size-control"><input type="range" id="rightScale" min="40" max="160" step="1" value="100"><input type="number" id="rightScaleNumber" min="40" max="160" step="1" value="100"></div></label><div class="move-row"><button class="up" type="button" data-move-side="right" data-axis="y" data-delta="-1">↑</button><button class="left" type="button" data-move-side="right" data-axis="x" data-delta="-1">←</button><button class="center" type="button" data-center-side="right">•</button><button class="right" type="button" data-move-side="right" data-axis="x" data-delta="1">→</button><button class="down" type="button" data-move-side="right" data-axis="y" data-delta="1">↓</button></div><div class="position-readout"><span id="rightSizeReadout">98 × 98 mm</span><span id="rightPositionReadout">X 0 · Y 0 mm</span></div></div>
+        </div>
+      </div>
+      <div class="card-body"><div class="status" id="readyStatus">Falta selecionar as duas artes.</div><div class="notice"><strong>Impressão</strong>Use escala 100%, sem margens e sem cabeçalhos/rodapés. A linha azul central não aparece no PDF nem na impressão.</div></div>
+      <div class="final-actions"><button class="btn ok" id="pdfBtn">⬇ Baixar PDF</button><button class="btn primary" id="printBtn">🖨 Imprimir</button></div>
+    </aside>
+  </div>
+
+  <section class="card archive">
+    <div class="card-head"><div class="head-title"><div class="step">4</div><div><h2>Artes personalizadas criadas</h2><p>As artes geradas pelo Supabase aparecem aqui e são arquivadas no GitHub.</p></div></div><button class="btn secondary" id="refreshArchiveBtn" type="button">↻ Atualizar artes</button></div>
+    <div class="card-body">
+      <div class="archive-tools"><label class="field">Pesquisar<input id="archiveSearch" type="search" placeholder="Nome, tema ou arquivo..."></label><span class="badge" id="archiveCount">0 artes</span></div>
+      <div class="archive-grid" id="archiveGrid"></div><div class="empty" id="archiveEmpty">Clique em “Atualizar artes” para carregar o catálogo.</div>
+      <div class="pagination" id="archivePagination" hidden><button class="btn small" id="archivePrev">← Anterior</button><span id="archivePageInfo"></span><button class="btn small" id="archiveNext">Próxima →</button></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="settingsDialog">
+  <div class="dialog-head"><div><h2>Integrações ativas</h2><div class="help">A criação usa a automação do Supabase. As artes são arquivadas publicamente no GitHub.</div></div><button class="close" data-close-settings>×</button></div>
+  <div class="dialog-body">
+    <p><strong>Gerador:</strong> Supabase Edge Function caneca-studio · arte quadrada para cada lado da caneca.</p>
+    <p><strong>Arquivo público:</strong> GitHub · osvaldosereia/canecafacil · public/generated-arts.</p>
+    <input id="webhookInput" type="hidden"><input id="githubOwner" type="hidden" value="osvaldosereia"><input id="githubRepo" type="hidden" value="canecafacil"><input id="githubBranch" type="hidden" value="main"><input id="githubFolder" type="hidden" value="public/generated-arts"><input id="githubToken" type="hidden">
+  </div>
+  <div class="dialog-foot"><button class="btn primary" id="saveSettingsBtn">Fechar</button></div>
+</dialog>
+
+<dialog id="viewerDialog" class="viewer"><div class="dialog-head"><h2 id="viewerTitle">Visualização</h2><button class="close" id="viewerClose">×</button></div><div class="dialog-body"><img id="viewerImage" alt="Arte ampliada"></div></dialog>
+<div id="printRoot"></div><div class="toast-area" id="toastArea"></div>
+
+<script>
+(() => {
+  'use strict';
+  const PAGE_W=248, PAGE_H=98, HALF_W=124, ART=98;
+  const BASE_BOXES={left:{cx:62,cy:49},right:{cx:186,cy:49}};
+  const ARCHIVE_PAGE=24, LAYOUT_KEY='canecasLayout248x98V1';
+  const $=(s,p=document)=>p.querySelector(s), $$=(s,p=document)=>[...p.querySelectorAll(s)];
+  function loadLayout(){try{const saved=JSON.parse(localStorage.getItem(LAYOUT_KEY)||'{}');return {left:{scale:Number(saved?.left?.scale)||100,x:Number(saved?.left?.x)||0,y:Number(saved?.left?.y)||0},right:{scale:Number(saved?.right?.scale)||100,x:Number(saved?.right?.x)||0,y:Number(saved?.right?.y)||0}}}catch{return {left:{scale:100,x:0,y:0},right:{scale:100,x:0,y:0}}}}
+  const SUPABASE_URL='https://ssbesxgaijknwsjbsbcz.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY='sb_publishable_tFXHtH0HCXZepVtwgKElIg_DxS76Gu8';
+  const STUDIO_SESSION_KEY='canecas-criador-supabase-session-v1';
+  const state={left:null,right:null,archive:[],archivePage:1,busy:false,layout:loadLayout(),settings:{owner:'osvaldosereia',repo:'canecafacil',branch:'main',folder:'public/generated-arts'}};
+
+  const THEMES={
+    'IA criar livremente':['IA decidir toda a decoração','ornamentos criativos e originais','composição surpresa elegante','elementos escolhidos pela IA','moldura criativa personalizada','ícones delicados e modernos','decoração minimalista livre','decoração rica e equilibrada','emblema personalizado','aquarela livre','lettering decorado livre'],
+    'Fé católica':['IA criar livremente','Nossa Senhora e flores','terço e rosas','Sagrado Coração de Jesus','cálice, hóstia e trigo','cruz católica e oliveira','igreja e vitral','anjos e estrelas','medalha devocional','lírios e manto azul','vela, Bíblia e terço'],
+    'Fé cristã':['IA criar livremente','Bíblia aberta e luz','cruz e ramo de oliveira','céu e promessa','mãos em oração','pomba branca','cordeiro e luz','farol e esperança','montanhas e caminho','flores e pequenos símbolos de fé','coração com cruz'],
+    'Santos':['IA criar livremente','retrato devocional do santo','vitral do santo','medalha e flores','símbolos do santo','auréola e lírios','santo em oração','manto e elementos da missão','igreja e nicho delicado','gravura vintage devocional','silhueta reverente'],
+    'Flores':['IA criar livremente','flores do campo','rosas em aquarela','margaridas e borboletas','girassóis','lavanda','peônias','orquídeas','tulipas','flores tropicais','guirlanda botânica'],
+    'Pássaros':['IA criar livremente','passarinhos em galho florido','beija-flor e flores tropicais','canário e folhas','andorinhas em voo','coruja e estrelas','pássaros vintage','tucano tropical','bem-te-vi','casal de pássaros','penas e céu suave'],
+    'Gatos':['IA criar livremente','gatinho fofo e corações','gato e café','gato entre flores','gato minimalista','gato sobre livros','gato e lua','gato com novelo','gato de óculos','gato preto elegante','dois gatos e coração'],
+    'Cachorros':['IA criar livremente','cachorrinho e patinhas','cachorro entre flores','cachorro com bandana','contorno minimalista','cachorro dormindo','cachorro com bolinha','cachorro de óculos','cachorro e café','dois cachorros amigos','nome do pet e focinho'],
+    'Amor':['IA criar livremente','coração e flores','mãos entrelaçadas','casal em abraço','fitas e corações','corações conectados','carta de amor','pássaros apaixonados','constelação de coração','cadeado e chave','palavra amor botânica'],
+    'Namorados':['IA criar livremente','casal e flores','iniciais do casal','personagens de mãos dadas','alianças e ramos','memórias românticas','casal sob estrelas','café para dois','duas metades de coração','bicicleta para dois','data especial'],
+    'Professor':['IA criar livremente','livros, lápis e flores','quadro e rabiscos','livro e luz','maçã e caderno','lápis formando coração','óculos, livros e café','régua e esquadro','pilha de livros','mãos ensinando','emblema escolar'],
+    'Mãe':['IA criar livremente','flores e coração','mãe e filha','mãe e filho em linha contínua','café e rotina de mãe','mãos de mãe e criança','palavra mãe e ramos','silhueta com filhos','coroa e flores','casa e abraço','nome em moldura floral'],
+    'Esposa':['IA criar livremente','rosas e aliança','casal caminhando','corações e café','alianças e ramo','silhueta em abraço','carta de amor','flores e palavra esposa','duas xícaras','casa e parceria','iniciais premium'],
+    'Avó':['IA criar livremente','chá, flores vintage e renda','flores e tricô','óculos, bolo e corações','palavra vó e flores','cadeira de balanço','receita de família','mãos de avó e neta','casa da vó','novelo e flores','moldura vintage'],
+    'Avô':['IA criar livremente','chapéu, relógio e café','avô e netos','óculos e ferramentas','bigode e coração','poltrona e livro','caixa de ferramentas','pesca e pôr do sol','rádio antigo','mãos de avô e neto','emblema clássico'],
+    'Café':['IA criar livremente','xícara, vapor e grãos','cafeteira italiana','café com flores','duas xícaras','grãos formando coração','café divertido','café da manhã','coador de pano','latte art','saco de café e folhas'],
+    'Motivacional':['IA criar livremente','sol e estrelas','montanha e caminho','setas e brilhos','flores entre pedras','degraus e horizonte','asas e estrelas','bússola','fênix abstrata','coração forte','lettering de impacto'],
+    'Otimismo':['IA criar livremente','arco-íris e flores','céu e nuvens','sol e estrelas','flores e borboletas','janela aberta','balões e brilhos','pássaros e manhã','caminho florido','coração e confetes','lettering colorido'],
+    'Humor leve':['IA criar livremente','café com expressão divertida','bateria fraca e almofada','preguiça e sofá','agenda e café','carinha cansada','gato dormindo','despertador e café','modo avião','lanchinho e coração','ícones cotidianos'],
+    'Autocuidado':['IA criar livremente','folhagens e coração','mãos segurando flor','sol e chá','vela, livro e manta','rosto e flores','lua e descanso','coração protegido','ondas de respiração','espelho positivo','florescer por dentro'],
+    'Família':['IA criar livremente','casa, coração e ramos','família em abraço','mãos de gerações','árvore genealógica','mesa de família','lar com flores','silhuetas familiares','porta-retrato e flores','chaves e coração','nome da família'],
+    'Amizade':['IA criar livremente','duas xícaras e flores','duas amigas rindo','pulseiras e estrelas','mãos unidas','telefone e café','cadeiras e pôr do sol','lettering e corações','flores no mesmo vaso','mapa e conexão','iniciais das amigas'],
+    'Gratidão':['IA criar livremente','ramos e brilhos','mãos e coração','sol entre flores','caderno de gratidão','pássaros e manhã','palavra obrigada','flores em círculo','estrelas delicadas','janela e luz','guirlanda de folhas'],
+    'Aniversário':['IA criar livremente','flores e confetes','bolo e velas','balões e fitas','idade em destaque','estrelas e flores','presente com laço','novo ciclo e sol','coroa e brilhos','data com flores','emblema de aniversário']
+  };
+  const FONT_CLASSES={'Script delicada':'font-script','Lettering romântico':'font-romantic','Serif elegante':'font-serif','Moderna forte':'font-strong','Minimalista fina':'font-thin','Divertida decorativa':'font-fun','Clássica vintage':'font-vintage','Manuscrita leve':'font-hand'};
+
+  function toast(message,type=''){const el=document.createElement('div');el.className=`toast ${type}`;el.textContent=message;$('#toastArea').appendChild(el);setTimeout(()=>el.remove(),4200)}
+  function cleanPath(v=''){return String(v).replace(/^\/+|\/+$/g,'').replace(/\/{2,}/g,'/')}
+  function clamp(v,min,max){return Math.min(max,Math.max(min,Number(v)||0))}
+  function saveLayout(){localStorage.setItem(LAYOUT_KEY,JSON.stringify(state.layout))}
+  function layoutBox(side){const cfg=state.layout[side],center=BASE_BOXES[side],size=ART*clamp(cfg.scale,40,160)/100;return {x:center.cx-size/2+cfg.x,y:center.cy-size/2+cfg.y,w:size,h:size}}
+  function updateLayoutControls(){for(const side of ['left','right']){const cfg=state.layout[side],size=ART*cfg.scale/100;const range=$(`#${side}Scale`),number=$(`#${side}ScaleNumber`);if(range)range.value=cfg.scale;if(number)number.value=cfg.scale;const sr=$(`#${side}SizeReadout`),pr=$(`#${side}PositionReadout`);if(sr)sr.textContent=`${size.toFixed(size%1?1:0)} × ${size.toFixed(size%1?1:0)} mm`;if(pr)pr.textContent=`X ${cfg.x>0?'+':''}${cfg.x} · Y ${cfg.y>0?'+':''}${cfg.y} mm`}}
+  function setScale(side,value){state.layout[side].scale=clamp(value,40,160);saveLayout();updateLayoutControls();drawPreview()}
+  function moveArt(side,axis,delta){state.layout[side][axis]=clamp(state.layout[side][axis]+Number(delta),-60,60);saveLayout();updateLayoutControls();drawPreview()}
+  function centerArt(side){state.layout[side].x=0;state.layout[side].y=0;saveLayout();updateLayoutControls();drawPreview()}
+  function slug(v='arte'){return String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,70)||'arte'}
+  function escapeHtml(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+  function fileToDataURL(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(file)})}
+  function blobToDataURL(blob){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)})}
+  function loadImage(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Não foi possível abrir a imagem.'));i.crossOrigin='anonymous';i.src=src})}
+  async function normalizeSquare(dataUrl,target=2048){const img=await loadImage(dataUrl);const c=document.createElement('canvas');c.width=target;c.height=target;const x=c.getContext('2d',{alpha:false});x.fillStyle='#fff';x.fillRect(0,0,target,target);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';const s=Math.min(target/img.naturalWidth,target/img.naturalHeight);const w=img.naturalWidth*s,h=img.naturalHeight*s;x.drawImage(img,(target-w)/2,(target-h)/2,w,h);return {dataUrl:c.toDataURL('image/jpeg',.97),width:img.naturalWidth,height:img.naturalHeight}}
+
+  function initThemes(){const t=$('#themeSelect');t.innerHTML=Object.keys(THEMES).map(v=>`<option>${escapeHtml(v)}</option>`).join('');t.value='Flores';refreshDecorations()}
+  function refreshDecorations(){const theme=$('#themeSelect').value;$('#decorationSelect').innerHTML=(THEMES[theme]||THEMES['IA criar livremente']).map(v=>`<option>${escapeHtml(v)}</option>`).join('');refreshPrompt()}
+  function updateNamePreview(){const name=$('#personName').value.trim()||'Seu nome';const p=$('#namePreview');p.textContent=name;p.className=FONT_CLASSES[$('#fontStyle').value]||'font-script';refreshPrompt()}
+  function buildPrompt(){const name=$('#personName').value.trim(),theme=$('#themeSelect').value,dec=$('#decorationSelect').value,style=$('#visualStyle').value,font=$('#fontStyle').value,amount=$('#decorationAmount').value,extra=$('#extraPrompt').value.trim();return [
+    'Crie UMA ARTE GRÁFICA QUADRADA para sublimação em caneca branca.',
+    'Entregue somente a arte plana 1:1, com fundo branco puro e opaco, sem caneca, mockup, mãos, cenário ou apresentação de produto.',
+    `O único texto obrigatório é o nome: “${name||'NOME DA PESSOA'}”.`,
+    'Escreva o nome exatamente como fornecido, sem acrescentar sobrenome, frase, legenda, assinatura ou outras palavras.',
+    `O nome deve ser grande, muito destacado, central, decorado e perfeitamente legível. Estilo tipográfico solicitado: ${font}.`,
+    `Tema da decoração: ${theme}. Conceito decorativo: ${dec}. Estilo visual: ${style}. Quantidade de decoração: ${amount}.`,
+    'A IA pode usar criatividade para organizar os elementos ao redor, atrás ou integrados ao nome, mas nunca deve esconder ou reduzir o destaque do nome.',
+    'Crie composição original, bonita, presenteável, equilibrada e com margem de segurança. Não encoste o nome nas bordas.',
+    'Alta resolução, contornos limpos, cores adequadas para impressão e sem transparência.',
+    extra?`Observação adicional: ${extra}`:''
+  ].filter(Boolean).join('\n')}
+  function refreshPrompt(){$('#promptPreview').textContent=buildPrompt()}
+
+  async function acceptFile(file,side){if(!file||!/^image\/(png|jpeg|webp)$/.test(file.type)){toast('Escolha uma imagem JPG, PNG ou WebP.','error');return}const raw=await fileToDataURL(file),norm=await normalizeSquare(raw);const asset={name:file.name.replace(/\.[^.]+$/,''),dataUrl:norm.dataUrl,width:norm.width,height:norm.height,createdAt:new Date().toISOString()};if(side==='left'){state.left=asset;renderLeft()}else{state.right=asset;renderRight();saveLocalMeta(asset)}await drawPreview();updateReady()}
+  function renderLeft(){const box=$('#leftCurrent');if(!state.left){box.innerHTML='';return}box.innerHTML=`<div class="asset"><img src="${state.left.dataUrl}" alt="Arte esquerda"><div><h3>${escapeHtml(state.left.name)}</h3><p>${state.left.width} × ${state.left.height} px</p><div class="button-row"><button class="btn small" id="replaceLeft">Trocar</button><button class="btn small danger" id="removeLeft">Remover</button></div></div></div>`;box.querySelector('img').onclick=()=>openViewer(state.left.dataUrl,state.left.name);$('#replaceLeft').onclick=()=>$('#leftFile').click();$('#removeLeft').onclick=()=>{state.left=null;renderLeft();drawPreview();updateReady()}}
+  function renderRight(){const b=$('#rightArtBox');if(state.right){b.innerHTML=`<img src="${state.right.dataUrl}" alt="Arte personalizada">`;b.onclick=()=>openViewer(state.right.dataUrl,state.right.name||'Arte personalizada')}else{b.textContent='Arte ainda não gerada';b.onclick=null}}
+  function setStatus(text,type=''){const s=$('#generationStatus');s.className=`status ${type}`;s.textContent=text}
+  function updateReady(){const miss=[];if(!state.left)miss.push('arte esquerda');if(!state.right)miss.push('arte personalizada');const s=$('#readyStatus');if(miss.length){s.className='status';s.textContent='Falta: '+miss.join(' e ')+'.'}else{s.className='status ok';s.textContent='Folha pronta para baixar ou imprimir.'}}
+
+  async function renderSheet(canvas,dpi=120){const px=dpi/25.4;canvas.width=Math.round(PAGE_W*px);canvas.height=Math.round(PAGE_H*px);const x=canvas.getContext('2d',{alpha:false});x.fillStyle='#fff';x.fillRect(0,0,canvas.width,canvas.height);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';for(const [side,asset,label] of [['left',state.left,'ARTE ESQUERDA'],['right',state.right,'NOME PERSONALIZADO']]){const b=layoutBox(side);if(asset?.dataUrl){const img=await loadImage(asset.dataUrl);x.drawImage(img,b.x*px,b.y*px,b.w*px,b.h*px)}else{x.save();x.strokeStyle='#d4c6bb';x.setLineDash([8,6]);x.strokeRect(b.x*px,b.y*px,b.w*px,b.h*px);x.fillStyle='#9a8c82';x.font=`700 ${Math.max(14,4*px)}px system-ui`;x.textAlign='center';x.textBaseline='middle';x.fillText(label,(b.x+b.w/2)*px,(b.y+b.h/2)*px);x.restore()}}}
+  async function drawPreview(){await renderSheet($('#sheetCanvas'),120)}
+  async function ensureReady(){if(!state.left||!state.right)throw new Error('Selecione a arte esquerda e gere a arte personalizada.')}
+  async function downloadPDF(){await ensureReady();toast('Criando PDF 248 × 98 mm...');const c=document.createElement('canvas');await renderSheet(c,300);const blob=await canvasToPdf(c);const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`caneca-${slug($('#personName').value||'personalizada')}-248x98mm.pdf`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);toast('PDF criado.','ok')}
+  async function canvasToPdf(canvas){const jpeg=canvas.toDataURL('image/jpeg',.985),bytes=new Uint8Array(await(await fetch(jpeg)).arrayBuffer()),pw=PAGE_W*72/25.4,ph=PAGE_H*72/25.4,enc=new TextEncoder(),chunks=[],off=[0];let len=0;const push=b=>{if(typeof b==='string')b=enc.encode(b);chunks.push(b);len+=b.length},obj=(n,c)=>{off[n]=len;push(`${n} 0 obj\n${c}\nendobj\n`)};push('%PDF-1.4\n%CANECAS\n');obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);off[4]=len;push(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Interpolate true /Length ${bytes.length} >>\nstream\n`);push(bytes);push('\nendstream\nendobj\n');const content=`q\n${pw} 0 0 ${ph} 0 0 cm\n/Im0 Do\nQ\n`;off[5]=len;push(`5 0 obj\n<< /Length ${enc.encode(content).length} >>\nstream\n${content}endstream\nendobj\n`);const xr=len;push('xref\n0 6\n0000000000 65535 f \n');for(let i=1;i<=5;i++)push(String(off[i]).padStart(10,'0')+' 00000 n \n');push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);const out=new Uint8Array(len);let at=0;for(const c of chunks){out.set(c,at);at+=c.length}return new Blob([out],{type:'application/pdf'})}
+  async function printSheet(){await ensureReady();const root=$('#printRoot');root.innerHTML='';const sheet=document.createElement('div');sheet.className='print-sheet';for(const [side,asset] of [['left',state.left],['right',state.right]]){const b=layoutBox(side),img=document.createElement('img');img.src=asset.dataUrl;Object.assign(img.style,{left:b.x+'mm',top:b.y+'mm',width:b.w+'mm',height:b.h+'mm'});sheet.appendChild(img)}root.appendChild(sheet);setTimeout(()=>window.print(),150)}
+
+  function studioSession(){try{let id=localStorage.getItem(STUDIO_SESSION_KEY);if(!/^[0-9a-f-]{36}$/i.test(id||'')){id=crypto.randomUUID();localStorage.setItem(STUDIO_SESSION_KEY,id)}return id}catch{return crypto.randomUUID()}}
+  async function invokeStudio(body){const isForm=body instanceof FormData;const response=await fetch(SUPABASE_URL+'/functions/v1/caneca-studio',{method:'POST',headers:{'apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+SUPABASE_PUBLISHABLE_KEY,'x-studio-session':studioSession(),...(isForm?{}:{'Content-Type':'application/json'})},body:isForm?body:JSON.stringify(body)});let data={};try{data=await response.json()}catch{}if(!response.ok||data.error)throw new Error(data.error||('Supabase respondeu HTTP '+response.status));return data}
+  const wait=(ms)=>new Promise(resolve=>setTimeout(resolve,ms));
+  async function generate(){const name=$('#personName').value.trim();if(!name)throw new Error('Digite o nome da pessoa.');state.busy=true;$('#generateBtn').disabled=true;setStatus('Enviando a arte para o gerador do Supabase...','loading');try{const prompt=buildPrompt();const form=new FormData();form.set('action','start');form.set('title',('Caneca '+name+' — '+$('#themeSelect').value).slice(0,100));form.set('creationMode','from_scratch');form.set('artFormat','square_98mm');form.set('generationSide','right');form.set('artDescription',prompt.slice(0,1200));form.set('mandatoryText',name);let job=await invokeStudio(form);for(let attempt=0;attempt<90&&job.status!=='needs_review'&&job.status!=='failed';attempt++){if(!job.projectId)throw new Error('Supabase não retornou o identificador da criação.');if(attempt)await wait(900);job=await invokeStudio({action:'advance',jobId:job.projectId});const progress=job.status==='art_pending'?'Criando a arte quadrada para impressão…':job.status==='review_pending'?'Conferindo texto e qualidade da arte…':'Processando a arte no Supabase…';setStatus(progress,'loading')}if(job.status==='failed')throw new Error(job.errorCode||'A geração não foi concluída. Tente novamente.');if(job.status!=='needs_review')throw new Error('O gerador ainda está processando. Atualize a biblioteca em instantes.');const versions=Array.isArray(job.artVersions)?job.artVersions.filter(v=>!v.deletedAt&&v.url):[];const latest=versions.at(-1);const imageUrl=job.art?.url||latest?.url;if(!imageUrl)throw new Error('O Supabase concluiu a criação, mas não retornou a imagem.');const imageResponse=await fetch(imageUrl,{cache:'no-store'});if(!imageResponse.ok)throw new Error('Não foi possível carregar a arte gerada.');const norm=await normalizeSquare(await blobToDataURL(await imageResponse.blob()));const projectId=job.projectId;const temporaryPath='pending-'+projectId;state.right={name:name+' — '+$('#themeSelect').value,dataUrl:norm.dataUrl,width:norm.width,height:norm.height,createdAt:new Date().toISOString(),githubPath:'',meta:{name,theme:$('#themeSelect').value,font:$('#fontStyle').value},projectId,version:latest?.version||job.art?.version||1};renderRight();saveLocalMeta(state.right);state.archive=state.archive.filter(item=>item.projectId!==projectId);state.archive.unshift({path:temporaryPath,url:imageUrl,title:state.right.name,theme:$('#themeSelect').value,projectId,temporary:true});state.archivePage=1;renderArchive();await drawPreview();updateReady();setStatus('Arte pronta. O arquivo público será salvo no GitHub automaticamente.','ok');toast('Arte criada pelo Supabase.','ok')}finally{state.busy=false;$('#generateBtn').disabled=false}}
+
+  async function extractImage(text){let data;try{data=JSON.parse(text)}catch{data=text}const seen=new Set();function scanPath(v){if(!v||typeof v!=='object'||seen.has(v))return '';seen.add(v);for(const key of ['github_path','githubPath','storage_path','path']){const value=v[key];if(typeof value==='string'&&/artes-geradas\//i.test(value))return cleanPath(value)}for(const value of Object.values(v)){const found=scanPath(value);if(found)return found}return ''}window.__lastGithubPath=scanPath(data)||'';seen.clear();function find(v){if(v==null)return null;if(typeof v==='string'){const s=v.trim();if(/^data:image\//i.test(s)||/^https?:\/\//i.test(s))return s;if(s.length>500&&/^[A-Za-z0-9+/=\r\n]+$/.test(s))return 'data:image/webp;base64,'+s.replace(/\s/g,'');return null}if(typeof v!=='object'||seen.has(v))return null;seen.add(v);for(const k of ['image_base64','dataUrl','data_url','b64_json','image_url','url','image'])if(k in v){const f=find(v[k]);if(f)return f}for(const val of Object.values(v)){const f=find(val);if(f)return f}return null}const f=find(data);if(!f)throw new Error('A resposta do Make não contém uma imagem.');if(f.startsWith('http')){const r=await fetch(f,{cache:'no-store'});if(!r.ok)throw new Error('Não foi possível baixar a imagem retornada.');return blobToDataURL(await r.blob())}return f}
+
+  function metaStore(){try{return JSON.parse(localStorage.getItem('canecasNameArtMetaV1')||'{}')}catch{return {}}}
+  function saveLocalMeta(asset){const path=asset.githubPath||window.__lastGithubPath||'';if(!path)return;const m=metaStore();m[path]={name:$('#personName').value.trim(),theme:$('#themeSelect').value,font:$('#fontStyle').value,createdAt:new Date().toISOString()};localStorage.setItem('canecasNameArtMetaV1',JSON.stringify(m))}
+  function settingsHeaders(){return {'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}}
+  function rawUrl(path){return `https://raw.githubusercontent.com/${encodeURIComponent(state.settings.owner)}/${encodeURIComponent(state.settings.repo)}/${encodeURIComponent(state.settings.branch)}/${path.split('/').map(encodeURIComponent).join('/')}`}
+  function githubContentsUrl(path){const encoded=cleanPath(path).split('/').filter(Boolean).map(encodeURIComponent).join('/');return `https://api.github.com/repos/${encodeURIComponent(state.settings.owner)}/${encodeURIComponent(state.settings.repo)}/contents/${encoded}?ref=${encodeURIComponent(state.settings.branch)}&per_page=100`}
+  async function listGithubFolder(path){const r=await fetch(githubContentsUrl(path),{headers:settingsHeaders(),cache:'no-store'});if(r.status===404)return [];if(!r.ok)throw new Error(`GitHub respondeu HTTP ${r.status}`);const data=await r.json();return Array.isArray(data)?data:[]}
+  async function collectGeneratedArts(){const first=await listGithubFolder('public/generated-arts');return first.filter(item=>item.type==='file'&&/\.(png|jpe?g|webp)$/i.test(item.name)).map(item=>({path:item.path,sha:item.sha,title:item.name.replace(/\.[^.]+$/,'').replace(/[-_]+/g,' '),projectId:item.name.split('__')[1]||''})).sort((a,b)=>b.path.localeCompare(a.path))}
+  function upsertArchive(path){if(!path)return;const clean=cleanPath(path);if(!state.archive.some(item=>item.path===clean))state.archive.unshift({path:clean});state.archive.sort((a,b)=>b.path.localeCompare(a.path));state.archivePage=1;renderArchive()}
+  async function refreshArchive(){const btn=$('#refreshArchiveBtn');btn.disabled=true;btn.textContent='Atualizando...';try{const files=await collectGeneratedArts();const committedIds=new Set(files.map(item=>item.projectId).filter(Boolean));const pending=state.archive.filter(item=>item.temporary&&!committedIds.has(item.projectId));state.archive=[...pending,...files];state.archivePage=1;renderArchive();toast(state.archive.length+' arte(s) carregada(s) do GitHub.','ok')}finally{btn.disabled=false;btn.textContent='↻ Atualizar artes'}}
+  function filteredArchive(){const q=$('#archiveSearch').value.trim().toLowerCase(),meta=metaStore();return state.archive.filter(i=>{const m=meta[i.path]||{};return !q||`${i.path} ${m.name||''} ${m.theme||''} ${m.font||''}`.toLowerCase().includes(q)})}
+  function renderArchive(){const all=filteredArchive(),pages=Math.max(1,Math.ceil(all.length/ARCHIVE_PAGE));state.archivePage=Math.min(Math.max(1,state.archivePage),pages);const current=all.slice((state.archivePage-1)*ARCHIVE_PAGE,state.archivePage*ARCHIVE_PAGE),meta=metaStore();$('#archiveCount').textContent=`${all.length} artes`;$('#archiveEmpty').hidden=all.length>0;$('#archiveGrid').innerHTML=current.map(i=>{const m=meta[i.path]||{},title=i.title|| (m.name?`${m.name}${m.theme?' — '+m.theme:''}`:i.path.split('/').pop().replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ');return `<article class="archive-item" data-archive-path="${escapeHtml(i.path)}"><img loading="lazy" decoding="async" src="${rawUrl(i.path)}" alt="${escapeHtml(title)}" data-archive-action="open"><div class="archive-body"><div class="archive-title">${escapeHtml(title)}</div><div class="tags"><span class="tag">${escapeHtml(m.theme||'GitHub')}</span>${m.font?`<span class="tag">${escapeHtml(m.font)}</span>`:''}</div><div class="archive-actions"><button type="button" class="btn small" data-archive-action="use">Usar esta arte</button></div></div></article>`}).join('');$('#archivePagination').hidden=all.length<=ARCHIVE_PAGE;$('#archivePageInfo').textContent=`Página ${state.archivePage} de ${pages}`;$('#archivePrev').disabled=state.archivePage<=1;$('#archiveNext').disabled=state.archivePage>=pages}
+
+  async function useArchive(item){const r=await fetch(item.url||rawUrl(item.path),{cache:'no-store'});if(!r.ok)throw new Error('Não foi possível carregar a arte.');const norm=await normalizeSquare(await blobToDataURL(await r.blob()));const meta=metaStore()[item.path]||{};state.right={name:meta.name||item.path.split('/').pop(),dataUrl:norm.dataUrl,width:norm.width,height:norm.height,githubPath:item.path,meta};renderRight();await drawPreview();updateReady();toast('Arte aplicada.','ok')}
+  async function deleteArchive(item){if(!confirm('Apagar definitivamente esta arte do catálogo e do GitHub?'))return;const token=sessionStorage.getItem('canecasGithubToken')||'';if(!token)throw new Error('Informe o token do GitHub em Integrações para apagar arquivos.');const api=`https://api.github.com/repos/${encodeURIComponent(state.settings.owner)}/${encodeURIComponent(state.settings.repo)}/contents/${item.path.split('/').map(encodeURIComponent).join('/')}`;const h={...settingsHeaders(),'Content-Type':'application/json'};const g=await fetch(`${api}?ref=${encodeURIComponent(state.settings.branch)}`,{headers:h});if(!g.ok)throw new Error(`Não foi possível consultar o arquivo: HTTP ${g.status}`);const file=await g.json();const d=await fetch(api,{method:'DELETE',headers:h,body:JSON.stringify({message:`canecas: apagar ${item.path.split('/').pop()}`,sha:file.sha,branch:state.settings.branch})});if(!d.ok)throw new Error(`GitHub respondeu HTTP ${d.status}`);state.archive=state.archive.filter(x=>x.path!==item.path);const m=metaStore();delete m[item.path];localStorage.setItem('canecasNameArtMetaV1',JSON.stringify(m));renderArchive();toast('Arte apagada.','ok')}
+  async function refreshAds(){const prefix=`${cleanPath(state.settings.folder)}/propagandas/`,endpoint=`https://api.github.com/repos/${encodeURIComponent(state.settings.owner)}/${encodeURIComponent(state.settings.repo)}/git/trees/${encodeURIComponent(state.settings.branch)}?recursive=1`;const r=await fetch(endpoint,{headers:settingsHeaders(),cache:'no-store'});if(!r.ok)throw new Error(`GitHub respondeu HTTP ${r.status}`);const data=await r.json(),items=(data.tree||[]).filter(e=>e.type==='blob'&&e.path.startsWith(prefix)&&/\.(png|jpe?g|webp)$/i.test(e.path)).sort((a,b)=>b.path.localeCompare(a.path)).slice(0,60);$('#adsGrid').innerHTML=items.map((i,idx)=>`<div class="mini-card"><img loading="lazy" src="${rawUrl(i.path)}" data-ad-open="${idx}"><div class="title">${escapeHtml(i.path.split('/').pop())}</div><div class="mini-actions"><button data-ad-use="${idx}">Usar</button></div></div>`).join('')||'<div class="help">Nenhuma propaganda encontrada.</div>';$$('[data-ad-open]').forEach(b=>b.onclick=()=>openViewer(rawUrl(items[Number(b.dataset.adOpen)].path),'Propaganda'));$$('[data-ad-use]').forEach(b=>b.onclick=()=>useAd(items[Number(b.dataset.adUse)]).catch(e=>toast(e.message,'error')))}
+  async function useAd(item){const r=await fetch(rawUrl(item.path),{cache:'no-store'});if(!r.ok)throw new Error('Não foi possível carregar a propaganda.');const norm=await normalizeSquare(await blobToDataURL(await r.blob()));state.left={name:item.path.split('/').pop(),dataUrl:norm.dataUrl,width:norm.width,height:norm.height,githubPath:item.path};renderLeft();await drawPreview();updateReady();toast('Propaganda aplicada.','ok')}
+  async function saveLeftToGitHub(){if(!state.left)throw new Error('Escolha uma propaganda.');const token=sessionStorage.getItem('canecasGithubToken')||'';if(!token)throw new Error('Informe o token do GitHub em Integrações.');const path=`${cleanPath(state.settings.folder)}/propagandas/${slug(state.left.name)}.jpg`,api=`https://api.github.com/repos/${encodeURIComponent(state.settings.owner)}/${encodeURIComponent(state.settings.repo)}/contents/${path.split('/').map(encodeURIComponent).join('/')}`,h={...settingsHeaders(),'Content-Type':'application/json'};let sha;const g=await fetch(`${api}?ref=${encodeURIComponent(state.settings.branch)}`,{headers:h});if(g.ok)sha=(await g.json()).sha;const r=await fetch(api,{method:'PUT',headers:h,body:JSON.stringify({message:`canecas: salvar propaganda ${state.left.name}`,content:state.left.dataUrl.split(',')[1],branch:state.settings.branch,...(sha?{sha}:{})})});if(!r.ok)throw new Error(`GitHub respondeu HTTP ${r.status}`);toast('Propaganda salva no GitHub.','ok')}
+
+  function openViewer(src,title){$('#viewerImage').src=src;$('#viewerTitle').textContent=title||'Visualização';$('#viewerDialog').showModal()}
+  function loadSettings(){$('#githubOwner').value='osvaldosereia';$('#githubRepo').value='canecafacil';$('#githubBranch').value='main';$('#githubFolder').value='public/generated-arts'}
+  function saveSettings(){$('#settingsDialog').close()}
+  function saveProject(){const data={version:3,paper:{width:248,height:98},layout:state.layout,left:state.left,right:state.right,form:{name:$('#personName').value,font:$('#fontStyle').value,theme:$('#themeSelect').value,decoration:$('#decorationSelect').value,style:$('#visualStyle').value,amount:$('#decorationAmount').value,extra:$('#extraPrompt').value}};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=`projeto-caneca-${slug(data.form.name||'personalizada')}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+  async function loadProject(file){const d=JSON.parse(await file.text());state.left=d.left||null;state.right=d.right||null;if(d.layout){state.layout.left={...state.layout.left,...d.layout.left};state.layout.right={...state.layout.right,...d.layout.right};saveLayout();updateLayoutControls()}const f=d.form||{};$('#personName').value=f.name||'';$('#fontStyle').value=f.font||'Script delicada';$('#themeSelect').value=THEMES[f.theme]?f.theme:'Flores';refreshDecorations();if([...$('#decorationSelect').options].some(o=>o.value===f.decoration))$('#decorationSelect').value=f.decoration;$('#visualStyle').value=f.style||'A IA escolhe o estilo mais bonito';$('#decorationAmount').value=f.amount||'média';$('#extraPrompt').value=f.extra||'';renderLeft();renderRight();updateNamePreview();await drawPreview();updateReady();toast('Projeto aberto.','ok')}
+
+  function bind(){
+    for(const side of ['left','right']){const range=$(`#${side}Scale`),number=$(`#${side}ScaleNumber`);range.addEventListener('input',()=>setScale(side,range.value));number.addEventListener('change',()=>setScale(side,number.value))}
+    $$('[data-move-side]').forEach(button=>button.addEventListener('click',()=>moveArt(button.dataset.moveSide,button.dataset.axis,button.dataset.delta)));$$('[data-center-side]').forEach(button=>button.addEventListener('click',()=>centerArt(button.dataset.centerSide)));$('#resetLayoutBtn').onclick=()=>{state.layout={left:{scale:100,x:0,y:0},right:{scale:100,x:0,y:0}};saveLayout();updateLayoutControls();drawPreview()};
+    $('#archiveGrid').addEventListener('click',event=>{const action=event.target.closest('[data-archive-action]');if(!action)return;event.preventDefault();event.stopPropagation();const card=action.closest('[data-archive-path]');const path=card?.dataset.archivePath,item=state.archive.find(value=>value.path===path);if(!item)return;if(action.dataset.archiveAction==='open')openViewer(item.url||rawUrl(item.path),'Arte personalizada');else if(action.dataset.archiveAction==='use')useArchive(item).catch(error=>toast(error.message,'error'));});
+    $('#chooseLeftBtn').onclick=()=>$('#leftFile').click();$('#leftFile').onchange=e=>acceptFile(e.target.files[0],'left').catch(x=>toast(x.message,'error'));const drop=$('#leftDrop');['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('drag')}));['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('drag')}));drop.addEventListener('drop',e=>acceptFile(e.dataTransfer.files[0],'left').catch(x=>toast(x.message,'error')));
+    $('#rightFile').onchange=e=>acceptFile(e.target.files[0],'right').catch(x=>toast(x.message,'error'));$('#importRightBtn').onclick=()=>$('#rightFile').click();
+    $('#personName').addEventListener('input',updateNamePreview);$('#fontStyle').addEventListener('change',updateNamePreview);$('#themeSelect').addEventListener('change',refreshDecorations);['decorationSelect','visualStyle','decorationAmount','extraPrompt'].forEach(id=>$(`#${id}`).addEventListener('input',refreshPrompt));
+    $('#generateBtn').onclick=()=>generate().catch(e=>{setStatus(e.message,'error');toast(e.message,'error')});$('#pdfBtn').onclick=()=>downloadPDF().catch(e=>toast(e.message,'error'));$('#printBtn').onclick=()=>printSheet().catch(e=>toast(e.message,'error'));
+    $('#settingsBtn').onclick=()=>{loadSettings();$('#settingsDialog').showModal()};$$('[data-close-settings]').forEach(b=>b.onclick=()=>$('#settingsDialog').close());$('#saveSettingsBtn').onclick=saveSettings;
+    $('#viewerClose').onclick=()=>$('#viewerDialog').close();$('#refreshArchiveBtn').onclick=()=>refreshArchive().catch(e=>toast(e.message,'error'));$('#archiveSearch').oninput=()=>{state.archivePage=1;renderArchive()};$('#archivePrev').onclick=()=>{if(state.archivePage>1){state.archivePage--;renderArchive()}};$('#archiveNext').onclick=()=>{state.archivePage++;renderArchive()};$('#refreshAdsBtn').onclick=()=>refreshAds().catch(e=>toast(e.message,'error'));
+    $('#saveProjectBtn').onclick=saveProject;$('#loadProjectBtn').onclick=()=>$('#projectFile').click();$('#projectFile').onchange=e=>loadProject(e.target.files[0]).catch(x=>toast(x.message,'error'));
+  }
+
+  function init(){loadSettings();initThemes();bind();updateLayoutControls();updateNamePreview();drawPreview();updateReady();renderArchive()}
+  init();
+})();
+</script>
+</body>
+</html>
