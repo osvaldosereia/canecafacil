@@ -25,7 +25,11 @@ describe('App', () => {
       const html = renderToStaticMarkup(<App client={client} />);
 
       expect(html).toContain('SUA IDEIA, SUA CANECA');
-      expect(html).toContain('Escolha uma imagem para inspirar o desenho');
+      expect(html).toContain('Três estilos para comparar');
+      expect(html).toContain('Aquarela delicada');
+      expect(html).toContain('Cartoon de traço limpo');
+      expect(html).toContain('Lápis de cor texturizado');
+      expect(html).not.toContain('Escolha uma imagem para inspirar o desenho');
       expect(html).toContain('Criar 3 opções de arte');
       expect(html).not.toContain('Entrar no Caneca Fácil');
       expect(html).not.toContain('type="password"');
