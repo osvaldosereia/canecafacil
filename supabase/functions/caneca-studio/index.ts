@@ -455,12 +455,15 @@ async function parseInput(form: FormData): Promise<{ input: StudioInput; referen
         const modelId = typeof value.styleModelId === "string" ? value.styleModelId.trim() : "";
         const modelCategory = typeof value.styleModelCategory === "string" ? value.styleModelCategory.trim() : "";
         const modelCategoryId = typeof value.styleModelCategoryId === "string" ? value.styleModelCategoryId.trim() : "";
+        const hasStyleModel = Boolean(modelId || modelCategory || modelCategoryId);
         if ((value.name !== undefined && typeof value.name !== "string") ||
           (value.phrase !== undefined && typeof value.phrase !== "string") ||
           (value.mugName !== undefined && typeof value.mugName !== "string") ||
+          (value.styleModelId !== undefined && typeof value.styleModelId !== "string") ||
           (value.styleModelCategory !== undefined && typeof value.styleModelCategory !== "string") ||
-          !/^[a-f0-9-]{36}$/i.test(modelCategoryId) ||
-          !/^[a-f0-9-]{36}$/i.test(modelId) || modelCategory.length > 80 ||
+          (value.styleModelCategoryId !== undefined && typeof value.styleModelCategoryId !== "string") ||
+          (hasStyleModel && (!/^[a-f0-9-]{36}$/i.test(modelCategoryId) || !/^[a-f0-9-]{36}$/i.test(modelId))) ||
+          modelCategory.length > 80 ||
           !["Pet", "Família", "Amigo"].includes(theme) || (!name && !phrase) ||
           name.length > 80 || phrase.length > 120) {
           throw new Error("invalid_studio_input");
@@ -472,9 +475,9 @@ async function parseInput(form: FormData): Promise<{ input: StudioInput; referen
           phrase: phrase || undefined,
           text: [name, phrase].filter(Boolean).join(" · "),
           kind: name ? "name" : "phrase",
-          styleModelId: modelId,
-          styleModelCategory: modelCategory || undefined,
-          styleModelCategoryId: modelCategoryId || undefined,
+          ...(modelId ? { styleModelId: modelId } : {}),
+          ...(modelCategory ? { styleModelCategory: modelCategory } : {}),
+          ...(modelCategoryId ? { styleModelCategoryId: modelCategoryId } : {}),
         };
       } else {
         const text = typeof value.text === "string" ? value.text.trim() : "";
@@ -638,12 +641,14 @@ function makePublicArtPrompt(input: StudioInput, variantIndex: number): string {
   const exactText = [name, phrase].filter(Boolean);
   const style = PUBLIC_ART_STYLES[Math.max(0, Math.min(PUBLIC_VARIANT_COUNT - 1, variantIndex - 1))];
   const modelCategory = request?.styleModelCategory || "";
-  if (!request?.theme || !exactText.length || !request.styleModelId) throw new Error("invalid_studio_input");
+  if (!request?.theme || !exactText.length) throw new Error("invalid_studio_input");
   const lines = [
     "You are an expert professional illustrator who creates original, print-ready mug artwork.",
     "Image 1 is the customer's uploaded personal photo. Analyze its subject, recognizable features, pose, mood, and relevant context. Use this photo as the source of the person or pet being illustrated.",
     "Draw a newly composed illustration based on the customer's photo. Do not paste the photo into the result, trace it, recreate its pixels, or copy its exact composition. The result must clearly look like an original drawing, not a photograph.",
-    "Image 2 is the artwork model selected by the customer. Use this image only as a visual reference for drawing technique, line character, texture, color treatment, and finish. Keep the subject from image 1. Do not copy the model image's person, animal, objects, identity, pose, or composition.",
+    request?.styleModelId
+      ? "Image 2 is an optional artwork style model. Use it only as a visual reference for technique, line character, texture, color treatment, and finish. Keep the subject from image 1. Do not copy the model image's person, animal, objects, identity, pose, or composition."
+      : "No second style-reference image was supplied. Use only the selected variation direction in the prompt to choose the drawing technique.",
     modelCategory ? "Artwork model category: " + modelCategory + ". Treat this as context only, not text to include in the design." : "",
     "Gift theme selected by the customer: " + request.theme + ". Let this theme guide the mood and only add supporting details that fit the customer's photo.",
     "Distinct drawing strategy for this variation: " + style.direction,
@@ -1389,9 +1394,6 @@ async function startJob(
     } catch {
       return json({ error: "style_model_catalog_lookup_failed" }, 503);
     }
-  }
-  if (publicRequest?.theme && !styleReference) {
-    return json({ error: "style_model_not_found" }, 404);
   }
   if (input.publicRequest) {
     let customerName = "";
