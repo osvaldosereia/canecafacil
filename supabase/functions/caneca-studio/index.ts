@@ -6,6 +6,7 @@ const BUCKET = "caneca-studio-assets";
 const PUBLIC_ART_BUCKET = "caneca-studio-public-arts";
 const IMAGE_MODEL = "gpt-image-2.5-flare";
 const IMAGE_QUALITY = "low";
+const MOCKUP_SIZE = "1536x1024";
 const REVIEW_MODEL = "gpt-6.1-terra";
 const ART_SIZE = "2400x960";
 const SQUARE_ART_SIZE = "1024x1024";
@@ -722,12 +723,18 @@ function makeMockupPrompt(side: Side): string {
 
 function makePairMockupPrompt(): string {
   return [
-    "Create exactly one square 1024 x 1024 realistic product image containing two separate views of the same white ceramic mug, arranged vertically: one view in the TOP half and one view in the BOTTOM half. The combined result is one square image, not two separate files.",
-    "The first supplied print image is the LEFT HALF of the wrap. In the TOP view, show one mug with its handle clearly pointing LEFT and print only that first image on the visible side, in its original left-side position and orientation.",
-    "The second supplied print image is the RIGHT HALF of the wrap. In the BOTTOM view, show one mug with its handle clearly pointing RIGHT and print only that second image on the visible side, in its original right-side position and orientation.",
-    "Keep both printed designs faithful to their supplied artwork: do not mirror, flip, rotate, swap, rewrite text, replace symbols, or move the design to the wrong side. Show the full mug clearly in each half, with a small clean separation between the two views and no overlap.",
-    "Use a simple light neutral studio background and soft natural lighting. Add no labels, captions, logos, watermarks, extra mugs, hands, props, or decorative borders.",
-  ].join(" ");
+    "SCENE: One single photorealistic commercial product photograph, shot by a professional studio product photographer, in 3:2 landscape format. It shows the SAME white glossy ceramic mug (11 oz, classic straight cylinder with a C-shaped handle) TWICE, side by side, so the customer can see both printed sides of one wrap-around design.",
+    "INPUTS: Image 1 is the exact print file for the LEFT side of the mug (1200 x 960 px). Image 2 is the exact print file for the RIGHT side (1200 x 960 px). They are the ONLY graphics that may appear on the mugs.",
+    "LAYOUT: Two mugs of identical size, same height and same camera distance, standing upright on the same surface, centered in the frame with a clear gap between them (no overlap, nothing cropped, comfortable margin around both).",
+    "LEFT MUG (in the left half of the image): the handle points clearly to the LEFT. The visible body carries Image 1, unchanged.",
+    "RIGHT MUG (in the right half of the image): the handle points clearly to the RIGHT. The visible body carries Image 2, unchanged.",
+    "ARTWORK PLACEMENT (most important): print each image on the visible face of its mug as sublimation print, centered horizontally between the handle side and the far edge of the visible face, and centered vertically in the print band between a small margin below the rim and a small margin above the base. Keep each image's full composition visible with its original proportions, scaled uniformly to fit the print band; never crop, stretch, rotate, mirror, recolor, redraw, simplify or reinterpret it. Every letter, symbol, ornament and element stays exactly where the print file has it. Wrap it around the cylinder with natural, subtle curvature: slight foreshortening toward the left and right edges of the visible face, following the camera perspective. The print is ink fused into the glaze, not a sticker: no visible rectangular edge, no paper, no film. Where the print file background is white, it merges seamlessly with the white ceramic.",
+    "CAMERA: 85mm lens equivalent, aperture around f/8 for crisp focus across both mugs, camera at about mid-height of the mugs, tilted slightly down (5 to 10 degrees), straight on, no wide-angle distortion. Tack sharp, clean, high resolution, no motion blur, no noise.",
+    "LIGHTING: large soft box key light from upper left at about 45 degrees, white bounce card on the right for gentle fill, a thin strip light behind for a crisp rim along the mug edges and handle. The glossy glaze shows one long soft specular highlight following the cylinder and subtle reflections of the softbox, placed so they never wash out the artwork. Colors must remain true to the print file: accurate whites, natural contrast, no color cast on the artwork.",
+    "MATERIAL DETAIL: realistic glazed ceramic with a very fine surface texture, slightly thicker rounded rim, natural handle thickness and inner-curve shadow, a few millimeters of visible interior at the rim, fine true-to-file print detail with the faint sheen of printed glaze.",
+    "BACKGROUND AND SHADOWS: seamless warm light-gray studio backdrop with a very gentle gradient, soft natural contact shadows and faint reflection under each mug on the same surface.",
+    "CONSTRAINTS: no text, captions, labels, logos, watermarks, borders, hands, props, steam, drinks, extra mugs or extra graphics. Do not add, remove, translate or rewrite any text or symbol from the print files. Do not swap the sides: Image 1 is always on the mug with the handle on the left, Image 2 always on the mug with the handle on the right.",
+  ].join("\n");
 }
 
 function makePublicPairMockupPrompt(): string {
@@ -815,6 +822,7 @@ async function openAIImages(
   size: string,
   image?: ReferenceImage | ReferenceImage[],
   count = 1,
+  quality: string = IMAGE_QUALITY,
 ): Promise<Uint8Array[]> {
   const references = image ? Array.isArray(image) ? image : [image] : [];
   let response: Response;
@@ -823,7 +831,7 @@ async function openAIImages(
     form.set("model", IMAGE_MODEL);
     form.set("prompt", prompt);
     form.set("size", size);
-    form.set("quality", IMAGE_QUALITY);
+    form.set("quality", quality);
     form.set("output_format", "webp");
     form.set("background", "opaque");
     form.set("n", String(count));
@@ -845,7 +853,7 @@ async function openAIImages(
         model: IMAGE_MODEL,
         prompt,
         size,
-        quality: IMAGE_QUALITY,
+        quality,
         output_format: "webp",
         background: "opaque",
         n: count,
@@ -871,8 +879,9 @@ async function openAIImage(
   prompt: string,
   size: string,
   image?: ReferenceImage | ReferenceImage[],
+  quality: string = IMAGE_QUALITY,
 ): Promise<Uint8Array> {
-  const results = await openAIImages(apiKey, prompt, size, image, 1);
+  const results = await openAIImages(apiKey, prompt, size, image, 1, quality);
   return results[0];
 }
 
@@ -1844,7 +1853,7 @@ async function advanceJob(
         : references.leftPath.endsWith(".webp") ? "image/webp" : "image/png";
       const rightMime = references.rightPath.endsWith(".jpg") ? "image/jpeg"
         : references.rightPath.endsWith(".webp") ? "image/webp" : "image/png";
-      const bytes = await openAIImage(apiKey, makePairMockupPrompt(), "1024x1024", [
+      const bytes = await openAIImage(apiKey, makePairMockupPrompt(), MOCKUP_SIZE, [
         { bytes: leftBytes, fileName: "arte-lado-esquerdo." + safeExtension(leftMime), mimeType: leftMime },
         { bytes: rightBytes, fileName: "arte-lado-direito." + safeExtension(rightMime), mimeType: rightMime },
       ]);
@@ -1998,6 +2007,242 @@ async function getAdminPublicJobs(adminClient: AdminClient, maxRows = 500): Prom
 
 function savedPublicJobs(jobs: JobRow[]): JobRow[] {
   return jobs.filter((job) => Number.isInteger(job.input?.customerSavedVersion) && Number(job.input?.customerSavedVersion) > 0);
+}
+
+// ---------------------------------------------------------------------------
+// Acervo permanente: mockup + arte aberta para impressão, com busca e contador.
+// ---------------------------------------------------------------------------
+const ACERVO_TABLE = "caneca_acervo";
+const ACERVO_BUCKET = "caneca-acervo";
+const ACERVO_STATUSES = ["rascunho", "aprovada", "arquivada"] as const;
+const ACERVO_PAGE_SIZE = 48;
+const ACERVO_URL_TTL = 3600;
+
+type AcervoRow = {
+  id: string;
+  job_id: string | null;
+  job_version: number | null;
+  title: string;
+  theme: string;
+  tags: string[];
+  status: string;
+  favorite: boolean;
+  notes: string;
+  art_path: string;
+  mockup_path: string | null;
+  print_count: number;
+  last_printed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+function cleanAcervoText(value: unknown, max: number): string {
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
+}
+
+function cleanAcervoTags(value: unknown): string[] {
+  const list = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
+  const seen = new Set<string>();
+  for (const item of list) {
+    const tag = cleanAcervoText(item, 30).toLowerCase();
+    if (tag) seen.add(tag);
+    if (seen.size >= 12) break;
+  }
+  return [...seen];
+}
+
+async function acervoSign(adminClient: AdminClient, url: string, rows: AcervoRow[]) {
+  const paths = rows.flatMap((row) => [row.art_path, row.mockup_path]).filter((path): path is string => Boolean(path));
+  const signed = new Map<string, string>();
+  if (paths.length) {
+    const { data } = await adminClient.storage.from(ACERVO_BUCKET).createSignedUrls(paths, ACERVO_URL_TTL);
+    for (const entry of data || []) {
+      if (entry.path && entry.signedUrl) signed.set(entry.path, normalizeSignedUrl(url, entry.signedUrl));
+    }
+  }
+  return rows.map((row) => ({
+    id: row.id,
+    jobId: row.job_id,
+    jobVersion: row.job_version,
+    title: row.title,
+    theme: row.theme,
+    tags: row.tags,
+    status: row.status,
+    favorite: row.favorite,
+    notes: row.notes,
+    printCount: row.print_count,
+    lastPrintedAt: row.last_printed_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    artUrl: signed.get(row.art_path) ?? null,
+    mockupUrl: row.mockup_path ? signed.get(row.mockup_path) ?? null : null,
+  }));
+}
+
+async function copyToAcervo(adminClient: AdminClient, from: string, to: string): Promise<void> {
+  const bytes = await downloadPrivate(adminClient, from);
+  const mime = detectImageMime(bytes);
+  if (!mime) throw new Error("studio_asset_lookup_failed");
+  const { error } = await adminClient.storage.from(ACERVO_BUCKET).upload(to, bytes, { contentType: mime, upsert: true });
+  if (error) throw new Error("studio_asset_upload_failed");
+}
+
+async function handleAcervoAction(
+  adminClient: AdminClient,
+  url: string,
+  action: string,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  const id = typeof body.id === "string" && SESSION_ID_PATTERN.test(body.id) ? body.id : "";
+
+  try {
+    if (action === "admin_acervo_candidates") {
+      const jobs = (await getAdminPublicJobs(adminClient, 120))
+        .filter((job) => job.status === "needs_review" && Array.isArray(job.art_versions) && job.art_versions.length)
+        .slice(0, 60);
+      if (!jobs.length) return json({ candidates: [] });
+      const { data: saved } = await adminClient.from(ACERVO_TABLE).select("job_id, job_version")
+        .in("job_id", jobs.map((job) => job.id));
+      const savedKeys = new Set((saved || []).map((row) => row.job_id + ":" + row.job_version));
+      const paths = jobs.flatMap((job) => [
+        ...job.art_versions.filter((art) => !art.deletedAt).map((art) => art.path),
+        ...(Array.isArray(job.mockups) ? job.mockups : []).filter((asset) => !asset.deletedAt).map((asset) => asset.path),
+      ]);
+      const signed = new Map<string, string>();
+      if (paths.length) {
+        const { data } = await adminClient.storage.from(BUCKET).createSignedUrls(paths, SIGNED_URL_TTL);
+        for (const entry of data || []) if (entry.path && entry.signedUrl) signed.set(entry.path, normalizeSignedUrl(url, entry.signedUrl));
+      }
+      return json({
+        candidates: jobs.map((job) => ({
+          jobId: job.id,
+          title: job.title,
+          createdAt: job.created_at,
+          versions: job.art_versions.filter((art) => !art.deletedAt).map((art) => ({
+            version: art.version,
+            artUrl: signed.get(art.path) ?? null,
+            mockupUrl: signed.get((job.mockups || []).find((asset) => asset.version === art.version && !asset.deletedAt)?.path || "") ?? null,
+            saved: savedKeys.has(job.id + ":" + art.version),
+          })),
+        })),
+      });
+    }
+
+    if (action === "admin_acervo_save") {
+      const jobId = typeof body.jobId === "string" ? body.jobId : "";
+      const version = Number(body.version);
+      const job = isValidJobId(jobId) ? await getAdminJob(adminClient, jobId) : null;
+      const art = job?.art_versions.find((item) => item.version === version && !item.deletedAt);
+      if (!job || !art) return json({ error: "studio_job_not_found" }, 404);
+      const mockup = (Array.isArray(job.mockups) ? job.mockups : []).find((asset) => asset.version === version && !asset.deletedAt);
+      const { data: existing } = await adminClient.from(ACERVO_TABLE).select("*")
+        .eq("job_id", job.id).eq("job_version", version).maybeSingle();
+      const itemId = (existing as AcervoRow | null)?.id || crypto.randomUUID();
+      const artPath = itemId + "/arte-" + Date.now() + ".webp";
+      await copyToAcervo(adminClient, art.path, artPath);
+      let mockupPath: string | null = (existing as AcervoRow | null)?.mockup_path ?? null;
+      if (mockup) {
+        mockupPath = itemId + "/mockup-" + Date.now() + ".webp";
+        await copyToAcervo(adminClient, mockup.path, mockupPath);
+      }
+      const fields = {
+        title: cleanAcervoText(body.title, 120) || (existing as AcervoRow | null)?.title || job.title.slice(0, 120),
+        theme: body.theme === undefined ? (existing as AcervoRow | null)?.theme ?? "" : cleanAcervoText(body.theme, 60),
+        tags: body.tags === undefined ? (existing as AcervoRow | null)?.tags ?? [] : cleanAcervoTags(body.tags),
+        art_path: artPath,
+        mockup_path: mockupPath,
+        updated_at: new Date().toISOString(),
+      };
+      const { data, error } = existing
+        ? await adminClient.from(ACERVO_TABLE).update(fields).eq("id", itemId).select("*").single()
+        : await adminClient.from(ACERVO_TABLE).insert({ id: itemId, job_id: job.id, job_version: version, ...fields }).select("*").single();
+      if (error || !data) throw new Error("acervo_save_failed");
+      if (existing) {
+        const old = [(existing as AcervoRow).art_path, (existing as AcervoRow).mockup_path === mockupPath ? null : (existing as AcervoRow).mockup_path]
+          .filter((path): path is string => Boolean(path));
+        if (old.length) await adminClient.storage.from(ACERVO_BUCKET).remove(old);
+      }
+      return json({ item: (await acervoSign(adminClient, url, [data as AcervoRow]))[0] });
+    }
+
+    if (action === "admin_acervo_list") {
+      const page = Math.max(0, Math.min(1000, Number(body.page) || 0));
+      let query = adminClient.from(ACERVO_TABLE).select("*", { count: "exact" });
+      const q = cleanAcervoText(body.q, 80).replace(/[%,()]/g, " ").trim();
+      if (q) query = query.or("title.ilike.%" + q + "%,theme.ilike.%" + q + "%,notes.ilike.%" + q + "%");
+      const theme = cleanAcervoText(body.theme, 60);
+      if (theme) query = query.eq("theme", theme);
+      const tag = cleanAcervoText(body.tag, 30).toLowerCase();
+      if (tag) query = query.contains("tags", [tag]);
+      const status = typeof body.status === "string" && (ACERVO_STATUSES as readonly string[]).includes(body.status) ? body.status : "";
+      if (status) query = query.eq("status", status);
+      if (body.favorite === true) query = query.eq("favorite", true);
+      const sort = body.sort === "printed" ? "print_count" : body.sort === "title" ? "title" : "created_at";
+      query = query.order(sort, { ascending: sort === "title" }).order("created_at", { ascending: false })
+        .range(page * ACERVO_PAGE_SIZE, page * ACERVO_PAGE_SIZE + ACERVO_PAGE_SIZE - 1);
+      const { data, error, count } = await query;
+      if (error) throw new Error("acervo_list_failed");
+      const { data: facets } = await adminClient.from(ACERVO_TABLE).select("theme, tags").limit(5000);
+      const themes = [...new Set((facets || []).map((row) => row.theme).filter(Boolean))].sort();
+      const tags = [...new Set((facets || []).flatMap((row) => row.tags || []))].sort();
+      return json({
+        items: await acervoSign(adminClient, url, (data || []) as AcervoRow[]),
+        total: count ?? 0,
+        pageSize: ACERVO_PAGE_SIZE,
+        themes,
+        tags,
+      });
+    }
+
+    if (!id) return json({ error: "invalid_studio_input" }, 400);
+
+    if (action === "admin_acervo_update") {
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (body.title !== undefined) {
+        const title = cleanAcervoText(body.title, 120);
+        if (!title) return json({ error: "invalid_studio_input" }, 400);
+        patch.title = title;
+      }
+      if (body.theme !== undefined) patch.theme = cleanAcervoText(body.theme, 60);
+      if (body.tags !== undefined) patch.tags = cleanAcervoTags(body.tags);
+      if (body.notes !== undefined) patch.notes = cleanAcervoText(body.notes, 1000);
+      if (typeof body.favorite === "boolean") patch.favorite = body.favorite;
+      if (body.status !== undefined) {
+        if (typeof body.status !== "string" || !(ACERVO_STATUSES as readonly string[]).includes(body.status)) {
+          return json({ error: "invalid_studio_input" }, 400);
+        }
+        patch.status = body.status;
+      }
+      const { data, error } = await adminClient.from(ACERVO_TABLE).update(patch).eq("id", id).select("*").maybeSingle();
+      if (error || !data) return json({ error: "acervo_item_not_found" }, 404);
+      return json({ item: (await acervoSign(adminClient, url, [data as AcervoRow]))[0] });
+    }
+
+    if (action === "admin_acervo_delete") {
+      const { data } = await adminClient.from(ACERVO_TABLE).select("art_path, mockup_path").eq("id", id).maybeSingle();
+      if (!data) return json({ error: "acervo_item_not_found" }, 404);
+      const { error } = await adminClient.from(ACERVO_TABLE).delete().eq("id", id);
+      if (error) throw new Error("acervo_delete_failed");
+      const paths = [data.art_path, data.mockup_path].filter((path): path is string => Boolean(path));
+      if (paths.length) await adminClient.storage.from(ACERVO_BUCKET).remove(paths);
+      return json({ ok: true });
+    }
+
+    if (action === "admin_acervo_record_print") {
+      const { data, error } = await adminClient.rpc("caneca_acervo_record_print", {
+        p_id: id,
+        p_reprint: body.reprint === true,
+        p_reason: cleanAcervoText(body.reason, 300),
+      });
+      if (error || !data || !data.id) return json({ error: "acervo_item_not_found" }, 404);
+      return json({ item: (await acervoSign(adminClient, url, [data as AcervoRow]))[0] });
+    }
+  } catch (error) {
+    console.error("[caneca-studio] acervo action failed", { action, reason: error instanceof Error ? error.message : "unknown" });
+    return json({ error: "acervo_request_failed" }, 500);
+  }
+
+  return json({ error: "invalid_studio_input" }, 400);
 }
 
 async function handleAdminAction(
@@ -2390,6 +2635,8 @@ async function handleAdminAction(
     } catch { return json({ error: "studio_job_conflict" }, 409); }
   }
 
+  if (action.startsWith("admin_acervo_")) return await handleAcervoAction(adminClient, url, action, body);
+
 
   return json({ error: "invalid_studio_input" }, 400);
 }
@@ -2737,15 +2984,17 @@ async function handlePublicAction(
     if (!form) return json({ error: "invalid_studio_input" }, 400);
     const jobId = readActionText(form, "jobId", 36) || "";
     const version = Number(readActionText(form, "version", 12) || "");
+    // The realistic mug photo needs no sign-up. Contact data is optional and only stored when sent.
     const customerName = readActionText(form, "customerName", 120) || "";
     const customerEmail = readActionText(form, "customerEmail", 254) || "";
     const customerWhatsappInput = readActionText(form, "customerWhatsapp", 40) || "";
     const customerWhatsapp = customerWhatsappInput.replace(/\D/g, "");
+    const hasContact = Boolean(customerName || customerEmail || customerWhatsapp);
     if (!isValidJobId(jobId) || !Number.isInteger(version) || version < 1) {
       return json({ error: "invalid_studio_input" }, 400);
     }
-    if (!customerName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail) ||
-      customerWhatsapp.length < 10 || customerWhatsapp.length > 15) {
+    if (hasContact && (!customerName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail) ||
+      customerWhatsapp.length < 10 || customerWhatsapp.length > 15)) {
       return json({ error: "invalid_studio_input" }, 400);
     }
     let job = await getJob(adminClient, jobId, sessionId);
@@ -2759,7 +3008,9 @@ async function handlePublicAction(
     if (!hasVersion(job)) return json({ error: "studio_art_version_not_found" }, 409);
     if (alreadyQueued(job)) return json(await jobSnapshot(adminClient, url, job), 202);
     if (job.status !== "needs_review") return json({ error: "studio_job_conflict" }, 409);
-    const customerId = await registerPublicCustomer(adminClient, customerName, customerEmail, customerWhatsapp);
+    const customerId = hasContact
+      ? await registerPublicCustomer(adminClient, customerName, customerEmail, customerWhatsapp)
+      : null;
     // A request already finishing the old terminal-state poll can briefly mark
     // this completed job as processing. Let it settle before rejecting mockups.
     for (let attempt = 0; job.processing && attempt < 6; attempt++) {
@@ -2837,7 +3088,9 @@ async function handlePublicAction(
           updated = await writeJob(adminClient, job.id, sessionId, {
             input: {
               ...currentJob.input,
-              customerContact: { name: customerName, email: customerEmail, whatsapp: customerWhatsapp, customerId },
+              customerContact: hasContact
+                ? { name: customerName, email: customerEmail, whatsapp: customerWhatsapp, customerId }
+                : currentJob.input.customerContact ?? null,
               mockupTargetVersion: version,
               mockupReferencePaths: { version, leftPath, rightPath, createdAt: new Date().toISOString() },
             },
