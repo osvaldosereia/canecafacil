@@ -9,6 +9,7 @@ const IMAGE_QUALITY = "low";
 const MOCKUP_SIZE = "1536x1024";
 const REVIEW_MODEL = "gpt-6.1-terra";
 const ART_SIZE = "2400x960";
+const SQUARE_ART_SIZE = "1024x1024";
 const ARTWORK_RETENTION_DAYS = 15;
 const ARTWORK_RETENTION_MS = ARTWORK_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 const SIGNED_URL_TTL = 900;
@@ -75,6 +76,7 @@ type SavedCreationConfiguration = {
 };
 type StudioInput = {
   title: string;
+  artFormat?: "wrap_2400x960" | "square_98mm";
   creationMode: CreationMode;
   artDescription?: string;
   generationSide?: GenerationSide;
@@ -283,6 +285,10 @@ function validSizeBySide(value: unknown): value is SideSize {
   return isValidSideSize(sizes.left) && isValidSideSize(sizes.right);
 }
 
+function artSizeFor(input: StudioInput): string {
+  return input.artFormat === "square_98mm" ? SQUARE_ART_SIZE : ART_SIZE;
+}
+
 function creationConfiguration(
   input: StudioInput,
   compiledPrompt: string,
@@ -301,7 +307,7 @@ function creationConfiguration(
     referenceUsed,
     imageModel: IMAGE_MODEL,
     imageQuality: IMAGE_QUALITY,
-    imageSize: ART_SIZE,
+    imageSize: artSizeFor(input),
     compiledPrompt,
   };
 }
@@ -409,6 +415,8 @@ async function parseInput(form: FormData): Promise<{ input: StudioInput; referen
   const legacyMainTheme = readText(form, "mainTheme", 500);
   const artDescription = readText(form, "artDescription", 1200) || legacyMainTheme;
   const generationSide = readText(form, "generationSide", 8) || "both";
+  const artFormat = readText(form, "artFormat", 32) || "wrap_2400x960";
+  if (artFormat !== "wrap_2400x960" && artFormat !== "square_98mm") throw new Error("invalid_studio_input");
   if (!artDescription || (creationMode !== "reference" && creationMode !== "from_scratch") ||
     (generationSide !== "left" && generationSide !== "right" && generationSide !== "both")) {
     throw new Error("invalid_studio_input");
@@ -515,6 +523,7 @@ async function parseInput(form: FormData): Promise<{ input: StudioInput; referen
       title,
       creationMode,
       artDescription,
+      artFormat,
       generationSide,
       mandatoryText: readList(form, "mandatoryText"),
       publicRequest,
@@ -573,7 +582,34 @@ function safeExtension(mimeType: string): string {
   return "png";
 }
 
+function makeSquareArtPrompt(input: StudioInput): string {
+  const description = input.artDescription?.trim() || input.mainTheme?.trim() || "Arte personalizada para caneca.";
+  const lines = [
+    "Crie somente uma arte plana quadrada para um painel de caneca de porcelana.",
+    "Arquivo quadrado " + SQUARE_ART_SIZE + " px, destinado a uma área física de 98 × 98 mm.",
+    "Não desenhe caneca, mockup, mãos, mesa, embalagem, cenário ou moldura de produto.",
+    "Fundo branco puro, opaco. Composição centralizada, equilibrada, legível e completa dentro do quadrado, com margem segura para sublimação.",
+    "A arte deve funcionar como um único lado da caneca, sem panoramas, divisões, faixas ou painéis múltiplos.",
+    "Descrição: " + description,
+    input.desiredStyle ? "Estilo visual: " + input.desiredStyle : "",
+    input.colorPreferences?.length ? "Paleta: " + input.colorPreferences.join(", ") : "",
+    input.mandatoryElements?.length ? "Elementos obrigatórios: " + input.mandatoryElements.join("; ") : "",
+    input.forbiddenElements?.length ? "Evitar: " + input.forbiddenElements.join("; ") : "",
+    input.compositionNotes ? "Composição: " + input.compositionNotes : "",
+    input.latestEditInstruction ? "Ajuste solicitado: " + input.latestEditInstruction : "",
+    input.mandatoryText?.length
+      ? "Escreva exatamente este texto, respeitando grafia, acentos e pontuação: " + input.mandatoryText.map((item) => JSON.stringify(item)).join("; ") + ". Não acrescente nenhuma outra palavra."
+      : "Não invente nomes, frases, letras, datas, marcas ou assinaturas.",
+    input.creationMode === "reference"
+      ? "Use a referência apenas como inspiração geral; crie composição original, sem copiar, traçar ou reproduzir marcas d'água, assinaturas, logotipos ou atribuições."
+      : "",
+    "Qualidade profissional para impressão por sublimação. Preserve todos os elementos dentro dos limites do quadrado e mantenha o texto nítido.",
+  ];
+  return lines.filter(Boolean).join("\n");
+}
+
 function makeArtPrompt(input: StudioInput): string {
+  if (input.artFormat === "square_98mm") return makeSquareArtPrompt(input);
   const generationSide = input.pendingEdit?.side || input.generationSide || "both";
   const description = input.artDescription?.trim() || input.mainTheme?.trim() || "Arte decorativa personalizada para uma caneca.";
   const sideInstruction = input.pendingEdit && generationSide !== "both"
@@ -590,7 +626,7 @@ function makeArtPrompt(input: StudioInput): string {
     : "For this single-side design, make the selected 1200 x 960 half look complete on its own. Carry its matching background cleanly to both vertical boundaries of that half and taper decorative forms naturally before those boundaries. Do not cut off subjects, letters, leaves, or other important elements. Keep the opposite half exactly as instructed, plain white.";
   const lines = [
     "Create only the flat 2D artwork for printing as a wrap on a ceramic mug. Never draw a mug, product mockup, hands, table, or room.",
-    "Final landscape canvas: " + ART_SIZE + " pixels; physical target approximately 24 x 9.5 cm.",
+    "Final landscape canvas: " + artSizeFor(input) + " pixels; physical target approximately 24 x 9.5 cm.",
     "The center split is exactly x=1200 px: left-side artwork is the first half of the file; right-side artwork is the second half. Do not mirror or swap the halves.",
     "For each side being newly created or revised, center its complete composition in its own 1200 x 960 px half. Target artwork occupying about 80% of that half's area, roughly a centered 1080 x 864 px box (90% of each dimension), leaving about 5% margin on all sides. Keep key subjects and lettering inside that area; do not cross x=1200 or touch the outer canvas edge. Preserve any opposite half exactly when instructed.",
     "Use a clean plain-white background. Keep the outer corners at both ends clear, preserve safe space around important content, and never let text or key motifs touch or cross a canvas edge.",
@@ -606,7 +642,7 @@ function makeArtPrompt(input: StudioInput): string {
       "Do not reproduce or retain any signature, artist name, watermark, logo, brand, copyright notice, website name, URL, social handle, QR code, or other source attribution visible in the reference. Omit those marks completely from the new artwork. Do not edit or present the reference itself as the result.",
     );
     lines.push(
-      "This request returns exactly one standalone print-art file: one complete 2400 x 960 design, never a contact sheet, three-panel sheet, collage, or alternate-options layout.",
+      "This request returns exactly one standalone print-art file: one complete " + artSizeFor(input) + " design, never a contact sheet, three-panel sheet, collage, or alternate-options layout.",
     );
   }
   if (!input.pendingEdit && generationSide === "both" && input.creationMode === "reference" && input.mandatoryText?.length) {
@@ -864,7 +900,7 @@ async function reviewArtwork(apiKey: string, bytes: Uint8Array, input: StudioInp
     requested_side: input.generationSide || "both",
     exact_text: input.mandatoryText || [],
     latest_edit_instruction: input.latestEditInstruction || null,
-    canvas: ART_SIZE,
+    canvas: artSizeFor(input),
     reference_image_supplied: input.creationMode === "reference",
   };
 
@@ -1671,7 +1707,7 @@ async function advanceJob(
             : job.reference_path.endsWith(".webp") ? "image/webp" : "image/png",
         };
       }
-      const generated = await openAIImages(apiKey, imagePrompt, ART_SIZE, reference, 1);
+      const generated = await openAIImages(apiKey, imagePrompt, artSizeFor(job.input), reference, 1);
       const createdAt = new Date().toISOString();
       const artVersions: ArtVersion[] = [];
       try {
@@ -1727,7 +1763,7 @@ async function advanceJob(
         const generationSide = pendingEdit.side || job.input?.generationSide || "both";
         const prompt = makeArtPrompt(job.input) +
           "\nApply only the requested change. Keep all other artwork, spelling, proportions, and placement from the reference unchanged.";
-        const bytes = await openAIImage(apiKey, prompt, ART_SIZE, {
+        const bytes = await openAIImage(apiKey, prompt, artSizeFor(job.input), {
           bytes: previous,
           fileName: "caneca-facil-arte-v" + base.version + ".webp",
           mimeType: "image/webp",
