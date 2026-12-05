@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PromptLibraryPanel } from '../components/PromptLibraryPanel';
-import { composeSideArtworks, createMockupSideReference, type MugArtSide } from '../lib/mug-artwork';
+import { composeSideArtworks, createMockupSideReference, MUG_OFFSET_LIMIT, type MugArtSide } from '../lib/mug-artwork';
 import { composePromptNotes, type QuickPromptCommand } from '../lib/prompt-library';
 import './StudioPage.css';
 
@@ -79,7 +79,7 @@ const STUDIO_SESSION_KEY = 'caneca-facil-studio-session-v1';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let fallbackSessionId: string | null = null;
 
-function getStudioSessionId(): string {
+export function getStudioSessionId(): string {
   try {
     const existing = window.localStorage.getItem(STUDIO_SESSION_KEY);
     if (existing && UUID_PATTERN.test(existing)) return existing;
@@ -187,6 +187,12 @@ function usesPreviousArtAsReference(version: ArtVersion): boolean {
   return (version.source === 'operator_edit' || version.source === 'quality_gate') && version.parentVersion !== null && version.parentVersion !== undefined;
 }
 
+const OFFSET_STEP = 2;
+
+function emptyOffsets(): Record<MugArtSide, { x: number; y: number }> {
+  return { left: { x: 0, y: 0 }, right: { x: 0, y: 0 } };
+}
+
 export function StudioPage({ client }: StudioPageProps) {
   const [mode, setMode] = useState<'from_scratch' | 'reference'>('from_scratch');
   const [generationSide, setGenerationSide] = useState<GenerationSide>('both');
@@ -196,6 +202,7 @@ export function StudioPage({ client }: StudioPageProps) {
   const [reference, setReference] = useState<File | null>(null);
   const [sideArtworkFiles, setSideArtworkFiles] = useState<Record<MugArtSide, File | null>>({ left: null, right: null });
   const [sideScales, setSideScales] = useState<Record<MugArtSide, number>>({ left: 100, right: 100 });
+  const [sideOffsets, setSideOffsets] = useState<Record<MugArtSide, { x: number; y: number }>>(emptyOffsets());
   const [reusedConfiguration, setReusedConfiguration] = useState<ReusedConfiguration | null>(null);
   const [excludedReusedCommandIds, setExcludedReusedCommandIds] = useState<string[]>([]);
   const [job, setJob] = useState<Job | null>(null);
@@ -392,6 +399,12 @@ export function StudioPage({ client }: StudioPageProps) {
     let artDescription: string;
     try {
       artDescription = composePromptNotes(String(form.get('artDescription') ?? ''), commands);
+      if (!artDescription.trim()) {
+        // A descrição é opcional: sem ela, a IA cria livremente a partir do título e do texto exato.
+        const title = String(form.get('title') ?? '').trim();
+        artDescription = (title ? `Tema: ${title}. ` : '') +
+          'Crie uma arte original, criativa e harmoniosa para caneca, com composição equilibrada, cores agradáveis e acabamento profissional para sublimação.';
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Reduza as instruções antes de gerar a arte.');
       setNotice(null);
@@ -555,12 +568,6 @@ export function StudioPage({ client }: StudioPageProps) {
 
   async function generateMockups() {
     if (!job || !chosenArt || selectedVersion === null || job.status !== 'needs_review' || mockupRequestRef.current) return;
-    const normalizedWhatsapp = customerWhatsapp.replace(/\D/g, '');
-    if (customerName.trim().length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim()) ||
-      normalizedWhatsapp.length < 10 || normalizedWhatsapp.length > 15) {
-      setError('Informe seu nome, um e-mail válido e um WhatsApp com DDD para gerar a prévia da caneca.');
-      return;
-    }
     mockupRequestRef.current = true;
     setBusy(true);
     setError(null);
@@ -574,9 +581,6 @@ export function StudioPage({ client }: StudioPageProps) {
       form.set('action', 'mockups');
       form.set('jobId', job.projectId);
       form.set('version', String(selectedVersion));
-      form.set('customerName', customerName.trim());
-      form.set('customerEmail', customerEmail.trim());
-      form.set('customerWhatsapp', normalizedWhatsapp);
       form.set('leftReference', leftReference);
       form.set('rightReference', rightReference);
       let updated: Job;
@@ -595,7 +599,7 @@ export function StudioPage({ client }: StudioPageProps) {
         updated = await callStudio(client, form) as Job;
       }
       acceptJob(updated);
-      setNotice('Prévia iniciada: alça à esquerda na parte superior e alça à direita na parte inferior, cada uma com seu lado correto da arte.');
+      setNotice('Gerando a foto realista da caneca com o lado esquerdo e o lado direito da arte. Isso leva alguns instantes.');
     } catch (cause) {
       setError(errorMessage(cause, 'Não foi possível gerar as prévias.'));
     } finally {
@@ -608,15 +612,16 @@ export function StudioPage({ client }: StudioPageProps) {
     if (!job || !chosenArt || selectedVersion === null || job.status !== 'needs_review') return;
     const currentSize = chosenArt.configuration?.sizeBySide ?? { left: 100, right: 100 };
     const changedSides = (['left', 'right'] as const).filter((side) =>
-      Boolean(sideArtworkFiles[side]) || sideScales[side] !== currentSize[side]);
+      Boolean(sideArtworkFiles[side]) || sideScales[side] !== currentSize[side] ||
+      sideOffsets[side].x !== 0 || sideOffsets[side].y !== 0);
     if (!changedSides.length) return;
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       const artwork = await composeSideArtworks(chosenArt.url, {
-        left: { file: sideArtworkFiles.left, size: sideScales.left, currentSize: currentSize.left },
-        right: { file: sideArtworkFiles.right, size: sideScales.right, currentSize: currentSize.right },
+        left: { file: sideArtworkFiles.left, size: sideScales.left, currentSize: currentSize.left, offsetX: sideOffsets.left.x, offsetY: sideOffsets.left.y },
+        right: { file: sideArtworkFiles.right, size: sideScales.right, currentSize: currentSize.right, offsetX: sideOffsets.right.x, offsetY: sideOffsets.right.y },
       });
       const form = new FormData();
       form.set('action', 'upload_art');
@@ -629,6 +634,7 @@ export function StudioPage({ client }: StudioPageProps) {
       setLatestVersionSeen(null);
       acceptJob(updated, true);
       setSideArtworkFiles({ left: null, right: null });
+      setSideOffsets(emptyOffsets());
       setNotice(changedSides.length === 2
         ? 'Arte e tamanho atualizados nos dois lados. A versão anterior foi preservada.'
         : `Arte e tamanho atualizados no lado ${changedSides[0] === 'left' ? 'esquerdo' : 'direito'}. O outro lado foi preservado.`);
@@ -640,6 +646,13 @@ export function StudioPage({ client }: StudioPageProps) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function nudgeSide(side: MugArtSide, dx: number, dy: number) {
+    setSideOffsets((current) => {
+      const clamp = (value: number) => Math.max(-MUG_OFFSET_LIMIT, Math.min(MUG_OFFSET_LIMIT, value));
+      return { ...current, [side]: { x: clamp(current[side].x + dx * OFFSET_STEP), y: clamp(current[side].y + dy * OFFSET_STEP) } };
+    });
   }
 
   function handleSideFile(side: MugArtSide, event: ChangeEvent<HTMLInputElement>) {
@@ -736,7 +749,8 @@ export function StudioPage({ client }: StudioPageProps) {
   const restoredConfiguration = job?.artVersions.find((version) => version.version === restoredVersion)?.configuration ?? null;
   const currentSideScales = chosenArt?.configuration?.sizeBySide ?? { left: 100, right: 100 };
   const changedArtSides = (['left', 'right'] as const).filter((side) =>
-    Boolean(sideArtworkFiles[side]) || sideScales[side] !== currentSideScales[side]);
+    Boolean(sideArtworkFiles[side]) || sideScales[side] !== currentSideScales[side] ||
+    sideOffsets[side].x !== 0 || sideOffsets[side].y !== 0);
   const reuseSides: MugArtSide[] = chosenArt?.updatedSides?.length === 1
     ? [chosenArt.updatedSides[0] === 'left' ? 'right' : 'left']
     : chosenArt?.generationSide === 'left' ? ['right']
@@ -744,6 +758,7 @@ export function StudioPage({ client }: StudioPageProps) {
 
   useEffect(() => {
     setSideArtworkFiles({ left: null, right: null });
+    setSideOffsets(emptyOffsets());
     setSideScales(chosenArt?.configuration?.sizeBySide ?? { left: 100, right: 100 });
   }, [job?.projectId, selectedVersion, chosenArt?.configuration?.sizeBySide?.left, chosenArt?.configuration?.sizeBySide?.right]);
 
@@ -855,10 +870,10 @@ export function StudioPage({ client }: StudioPageProps) {
               ) : null}
 
               <label className="studio-field">
-                <span>Descreva a arte</span>
-                <textarea name="artDescription" maxLength={1200} required rows={4} value={artDescription}
+                <span>Descreva a arte (opcional)</span>
+                <textarea name="artDescription" maxLength={1200} rows={4} value={artDescription}
                   onChange={(event) => setArtDescription(event.currentTarget.value)}
-                  placeholder="Escreva com suas palavras o que você quer ver na caneca. Ex.: flores amarelas e folhas verdes, com aparência delicada." />
+                  placeholder="Opcional. Escreva o que você quer ver na caneca. Ex.: flores amarelas e folhas verdes, com aparência delicada. Se deixar em branco, a IA cria uma arte livre." />
               </label>
 
               <label className="studio-field"><span>Texto exato (opcional)</span>
@@ -940,7 +955,7 @@ export function StudioPage({ client }: StudioPageProps) {
               <div><h2>Arte e versões</h2><p>{job?.title || 'Acompanhe a criação e faça ajustes.'}</p></div>
             </div>
 
-            {!job ? <div className="studio-empty"><b aria-hidden="true">✳</b><p>Descreva a arte para começar.</p></div> : <>
+            {!job ? <div className="studio-empty"><b aria-hidden="true">✳</b><p>Crie uma arte para começar.</p></div> : <>
               <div className={'studio-status' + (job.status === 'failed' ? ' failed' : '')}>
                 <i />{statusText[job.status] ?? 'Processamento em andamento…'}
               </div>
@@ -1009,7 +1024,7 @@ export function StudioPage({ client }: StudioPageProps) {
 
                 {chosenArt && job.status === 'needs_review' ? <section className="studio-side-upload" aria-label="Subir arte pronta por lado">
                   <div className="studio-section-heading">
-                    <div><h3>Subir arte ou ajustar tamanho</h3><p>Escolha uma arte pronta e ajuste cada lado separadamente. O outro lado permanece igual.</p></div>
+                    <div><h3>Subir arte, ajustar tamanho ou posição</h3><p>Escolha uma arte pronta, mude o tamanho e mova cada lado separadamente (esquerda, direita, cima, baixo). O outro lado permanece igual.</p></div>
                   </div>
                   <div className="studio-side-upload-grid">
                     <div className="studio-side-upload-control">
@@ -1025,6 +1040,15 @@ export function StudioPage({ client }: StudioPageProps) {
                         <span>{sideScales.left}%</span>
                         <button type="button" aria-label="Aumentar tamanho do lado esquerdo" disabled={busy || sideScales.left >= 150} onClick={() => setSideScales((current) => ({ ...current, left: Math.min(150, current.left + 5) }))}>+</button>
                       </span>
+                      <span className="studio-scale-label">Posição da arte</span>
+                      <span className="studio-move-pad" role="group" aria-label="Mover a arte do lado esquerdo">
+                        <button type="button" className="studio-move-up" aria-label="Mover a arte para cima no lado esquerdo" disabled={busy} onClick={() => nudgeSide('left', 0, -1)}>↑</button>
+                        <button type="button" className="studio-move-left" aria-label="Mover a arte para a esquerda no lado esquerdo" disabled={busy} onClick={() => nudgeSide('left', -1, 0)}>←</button>
+                        <button type="button" className="studio-move-reset" aria-label="Voltar a posição original do lado esquerdo" disabled={busy || (sideOffsets.left.x === 0 && sideOffsets.left.y === 0)} onClick={() => setSideOffsets((current) => ({ ...current, left: { x: 0, y: 0 } }))}>●</button>
+                        <button type="button" className="studio-move-right" aria-label="Mover a arte para a direita no lado esquerdo" disabled={busy} onClick={() => nudgeSide('left', 1, 0)}>→</button>
+                        <button type="button" className="studio-move-down" aria-label="Mover a arte para baixo no lado esquerdo" disabled={busy} onClick={() => nudgeSide('left', 0, 1)}>↓</button>
+                      </span>
+                      <small>{sideOffsets.left.x === 0 && sideOffsets.left.y === 0 ? 'Sem deslocamento.' : `Deslocamento: ${sideOffsets.left.x > 0 ? '→' : sideOffsets.left.x < 0 ? '←' : ''} ${Math.abs(sideOffsets.left.x)}% · ${sideOffsets.left.y > 0 ? '↓' : sideOffsets.left.y < 0 ? '↑' : ''} ${Math.abs(sideOffsets.left.y)}%`}</small>
                     </div>
                     <div className="studio-side-upload-control">
                       <span>Arte do lado direito · alça à direita</span>
@@ -1039,11 +1063,20 @@ export function StudioPage({ client }: StudioPageProps) {
                         <span>{sideScales.right}%</span>
                         <button type="button" aria-label="Aumentar tamanho do lado direito" disabled={busy || sideScales.right >= 150} onClick={() => setSideScales((current) => ({ ...current, right: Math.min(150, current.right + 5) }))}>+</button>
                       </span>
+                      <span className="studio-scale-label">Posição da arte</span>
+                      <span className="studio-move-pad" role="group" aria-label="Mover a arte do lado direito">
+                        <button type="button" className="studio-move-up" aria-label="Mover a arte para cima no lado direito" disabled={busy} onClick={() => nudgeSide('right', 0, -1)}>↑</button>
+                        <button type="button" className="studio-move-left" aria-label="Mover a arte para a esquerda no lado direito" disabled={busy} onClick={() => nudgeSide('right', -1, 0)}>←</button>
+                        <button type="button" className="studio-move-reset" aria-label="Voltar a posição original do lado direito" disabled={busy || (sideOffsets.right.x === 0 && sideOffsets.right.y === 0)} onClick={() => setSideOffsets((current) => ({ ...current, right: { x: 0, y: 0 } }))}>●</button>
+                        <button type="button" className="studio-move-right" aria-label="Mover a arte para a direita no lado direito" disabled={busy} onClick={() => nudgeSide('right', 1, 0)}>→</button>
+                        <button type="button" className="studio-move-down" aria-label="Mover a arte para baixo no lado direito" disabled={busy} onClick={() => nudgeSide('right', 0, 1)}>↓</button>
+                      </span>
+                      <small>{sideOffsets.right.x === 0 && sideOffsets.right.y === 0 ? 'Sem deslocamento.' : `Deslocamento: ${sideOffsets.right.x > 0 ? '→' : sideOffsets.right.x < 0 ? '←' : ''} ${Math.abs(sideOffsets.right.x)}% · ${sideOffsets.right.y > 0 ? '↓' : sideOffsets.right.y < 0 ? '↑' : ''} ${Math.abs(sideOffsets.right.y)}%`}</small>
                     </div>
                   </div>
-                  <p className="studio-side-upload-note">Escala de 50% a 150%. Com arquivo novo, 100% ajusta a imagem para caber na metade sem deformar. A alteração é salva como nova versão e não consome geração da OpenAI.</p>
+                  <p className="studio-side-upload-note">Escala de 50% a 150%. Cada toque nas setas move a arte 2% da área do lado (até 50%); o espaço que sobrar fica branco. Com arquivo novo, 100% ajusta a imagem para caber na metade sem deformar. A alteração é salva como nova versão e não consome geração da OpenAI.</p>
                   <button className="studio-secondary" type="button" disabled={busy || !changedArtSides.length} onClick={() => void applySideArtChanges()}>
-                    {busy ? 'Aplicando…' : changedArtSides.length === 2 ? 'Aplicar os dois lados e tamanhos' : 'Aplicar arte e tamanho'}
+                    {busy ? 'Aplicando…' : changedArtSides.length === 2 ? 'Aplicar os dois lados' : 'Aplicar arte, tamanho e posição'}
                   </button>
                 </section> : null}
 
@@ -1091,18 +1124,13 @@ export function StudioPage({ client }: StudioPageProps) {
                   </section>
 
                   <section className="studio-action-card studio-optional-card">
-                    <div className="studio-section-heading"><div><h3>Ver a arte na caneca</h3><p>Uma imagem quadrada: alça à esquerda em cima e alça à direita embaixo, cada vista com o lado correto da arte.</p></div></div>
-                    <div className="studio-contact-grid">
-                      <label className="studio-field"><span>Seu nome</span><input autoComplete="name" value={customerName} onChange={(event) => setCustomerName(event.currentTarget.value)} maxLength={120} /></label>
-                      <label className="studio-field"><span>E-mail</span><input type="email" autoComplete="email" value={customerEmail} onChange={(event) => setCustomerEmail(event.currentTarget.value)} maxLength={254} /></label>
-                      <label className="studio-field"><span>WhatsApp</span><input type="tel" inputMode="tel" autoComplete="tel" value={customerWhatsapp} onChange={(event) => setCustomerWhatsapp(event.currentTarget.value)} maxLength={40} placeholder="(65) 99999-9999" /></label>
-                    </div>
+                    <div className="studio-section-heading"><div><h3>Ver a arte na caneca</h3><p>Gera uma única foto realista com o lado esquerdo e o lado direito da caneca, cada um com a arte posicionada. Sem cadastro.</p></div></div>
                     <button className="studio-quiet-button" type="button" disabled={busy || job.status !== 'needs_review'}
-                      onClick={() => void generateMockups()}>Gerar prévia quadrada da caneca</button>
+                      onClick={() => void generateMockups()}>Gerar foto realista da caneca</button>
                     {selectedMockups.length ? <div className="studio-mockups">
                       {selectedMockups.map((asset) => <figure key={`${asset.version}-${asset.side}`} className={asset.side === 'pair' ? 'studio-mockup-pair' : ''}>
-                        <img src={asset.url} alt={asset.side === 'pair' ? 'Imagem quadrada com a caneca de alça à esquerda em cima e de alça à direita embaixo' : `Mockup de caneca com a alça à ${asset.side === 'left' ? 'esquerda' : 'direita'}`} />
-                        <figcaption><span>{asset.side === 'pair' ? 'Duas vistas · imagem quadrada' : `Alça à ${asset.side === 'left' ? 'esquerda' : 'direita'}`}</span>
+                        <img src={asset.url} alt={asset.side === 'pair' ? 'Foto realista com os dois lados da caneca: alça à esquerda e alça à direita' : `Mockup de caneca com a alça à ${asset.side === 'left' ? 'esquerda' : 'direita'}`} />
+                        <figcaption><span>{asset.side === 'pair' ? 'Os dois lados da caneca · foto realista' : `Alça à ${asset.side === 'left' ? 'esquerda' : 'direita'}`}</span>
                           <a href={asset.url} target="_blank" rel="noreferrer" download>Abrir</a></figcaption>
                       </figure>)}
                     </div> : null}
