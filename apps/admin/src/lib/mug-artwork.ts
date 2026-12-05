@@ -51,7 +51,13 @@ export type MugArtAdjustment = {
   file: File | null;
   size: number;
   currentSize: number;
+  /** Horizontal shift in % of the side panel width (positive = right). */
+  offsetX?: number;
+  /** Vertical shift in % of the panel height (positive = down). */
+  offsetY?: number;
 };
+
+export const MUG_OFFSET_LIMIT = 50;
 
 /** Replaces and/or scales either print half while preserving the other half exactly. */
 export async function composeSideArtworks(
@@ -76,7 +82,13 @@ export async function composeSideArtworks(
         !Number.isInteger(adjustment.currentSize) || adjustment.currentSize < 50 || adjustment.currentSize > 150 || adjustment.currentSize % 5 !== 0) {
         throw new Error('invalid_studio_input');
       }
-      if (!adjustment.file && adjustment.size === adjustment.currentSize) continue;
+      const offsetX = adjustment.offsetX ?? 0;
+      const offsetY = adjustment.offsetY ?? 0;
+      if (!Number.isFinite(offsetX) || !Number.isFinite(offsetY) ||
+        Math.abs(offsetX) > MUG_OFFSET_LIMIT || Math.abs(offsetY) > MUG_OFFSET_LIMIT) {
+        throw new Error('invalid_studio_input');
+      }
+      if (!adjustment.file && adjustment.size === adjustment.currentSize && !offsetX && !offsetY) continue;
       if (adjustment.file) validateSourceFile(adjustment.file);
 
       const source = adjustment.file ? await createImageBitmap(adjustment.file) : existing;
@@ -93,8 +105,8 @@ export async function composeSideArtworks(
       const fit = Math.min(MUG_SIDE_WIDTH / sourceWidth, MUG_ART_HEIGHT / sourceHeight);
       const width = Math.max(1, Math.round(sourceWidth * fit * relativeScale));
       const height = Math.max(1, Math.round(sourceHeight * fit * relativeScale));
-      const drawX = sideX + Math.round((MUG_SIDE_WIDTH - width) / 2);
-      const drawY = Math.round((MUG_ART_HEIGHT - height) / 2);
+      const drawX = sideX + Math.round((MUG_SIDE_WIDTH - width) / 2) + Math.round(MUG_SIDE_WIDTH * offsetX / 100);
+      const drawY = Math.round((MUG_ART_HEIGHT - height) / 2) + Math.round(MUG_ART_HEIGHT * offsetY / 100);
 
       context.save();
       context.beginPath();
