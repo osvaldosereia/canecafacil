@@ -1,0 +1,42 @@
+// Prompts enviados ao gerador. Os comandos marcados entram como instruções do dono.
+
+import { formatarCm } from "./medidas.js";
+
+export function montarPromptArte({ comandos = [], extra = "", arte, pixels, inspiracoes = 0 }) {
+  const instrucoes = [...comandos, extra]
+    .map((t) => String(t || "").trim())
+    .filter(Boolean);
+  const partes = [
+    "Create ONE flat, print-ready artwork for sublimation printing on a white ceramic 350 ml (11 oz) mug.",
+    `FORMAT: a single horizontal wrap-around band, ${pixels.largura} x ${pixels.altura} px, printed at ${formatarCm(arte.largura)} x ${formatarCm(arte.altura)} cm. The design fills the whole canvas edge to edge: no border, no frame, no margins painted in, no rounded corners.`,
+    "OUTPUT IS ONLY THE ARTWORK: never draw a mug, mockup, hands, table, room, paper sheet, shadows of a product or a preview scene. Never make a collage, contact sheet or several alternative versions.",
+    "HOW THE MUG SHOWS IT: the band wraps around the mug. The left half is seen on one side, the right half on the other side, and both short ends meet behind the handle. Compose it so each half looks complete and attractive on its own, and the left and right ends join smoothly (continuous background, nothing cut in half at the ends).",
+    "SAFE AREA: keep faces, main subjects and every letter at least 10 mm away from the left and right ends and 6 mm away from the top and bottom edges. Backgrounds and decorative patterns may run to the edges (bleed).",
+    "PRINT QUALITY: crisp clean shapes, rich but printable colors, strong contrast, no tiny details that disappear when printed, no noise, no watermark, no signature, no UI elements.",
+    "TEXT: write only the text explicitly requested in the instructions below, spelled exactly as given (Brazilian Portuguese, with accents). If no text is requested, the art has no text at all.",
+  ];
+  if (inspiracoes > 0) {
+    partes.push(
+      `INSPIRATION: the ${inspiracoes > 1 ? `${inspiracoes} attached images are` : "attached image is"} the reference. Follow its theme, subject, style, color palette and mood closely, but recompose it as a new artwork shaped for this horizontal mug band.`,
+    );
+  }
+  if (instrucoes.length) {
+    partes.push("OWNER INSTRUCTIONS (highest priority, Portuguese):\n" + instrucoes.map((t) => `- ${t}`).join("\n"));
+  }
+  return partes.join("\n\n");
+}
+
+export function montarPromptMockup() {
+  return [
+    "One single photorealistic commercial product photograph in SQUARE 1:1 format, as shot by a professional studio product photographer for an e-commerce listing.",
+    "SUBJECT: the SAME white glossy ceramic mug (350 ml / 11 oz, classic straight cylinder, C-shaped handle) shown TWICE side by side, so both printed sides of one wrap-around design are visible.",
+    "INPUTS: Image 1 is the exact print for the LEFT side of the mug. Image 2 is the exact print for the RIGHT side. They are the ONLY graphics allowed on the mugs.",
+    "LAYOUT: two mugs of identical size and height, standing on the same surface, centered with a small gap between them, nothing cropped, comfortable margin around both. LEFT mug: handle pointing to the LEFT, its visible body shows Image 1. RIGHT mug: handle pointing to the RIGHT, its visible body shows Image 2.",
+    "PRINT PLACEMENT (most important): each image covers the visible face of its mug as a sublimation print, between a small margin under the rim and above the base. Keep the full composition and original proportions; never crop, stretch, mirror, recolor, redraw or reinterpret it. Every letter and element stays exactly as in the print file. Follow the cylinder with natural subtle curvature and foreshortening toward the edges. Ink is fused into the glaze: no sticker edge, no paper, no film. White areas of the print merge with the white ceramic.",
+    "CAMERA: 85 mm lens equivalent, f/8, camera at mid-mug height tilted slightly down (5-10 degrees), straight on, no wide-angle distortion, tack sharp, high detail, no noise.",
+    "LIGHT: large softbox key light from upper left at 45 degrees, white bounce fill on the right, thin rim light behind. One long soft specular highlight along each glossy cylinder that never washes out the print. True-to-file colors, accurate whites.",
+    "MATERIAL: real glazed ceramic with very fine surface texture, rounded rim, visible interior at the rim, natural handle thickness and inner shadow.",
+    "BACKGROUND: seamless warm light-gray studio backdrop with a gentle gradient, soft contact shadows and a faint reflection under each mug.",
+    "NEVER: extra text, captions, logos, watermarks, borders, hands, props, drinks, steam, extra mugs or extra graphics. Do not swap sides.",
+  ].join("\n\n");
+}

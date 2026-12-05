@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Caneca Fácil — Criador de artes</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topo">
+    <strong class="marca">☕ Caneca Fácil</strong>
+    <nav class="abas" role="tablist">
+      <button role="tab" data-aba="criar" aria-selected="true">Criar</button>
+      <button role="tab" data-aba="vitrine">Vitrine</button>
+      <button role="tab" data-aba="ajustes">Ajustes</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- CRIAR -->
+    <section id="aba-criar" class="aba">
+      <div id="aviso-token" class="aviso" hidden>
+        Para gerar e salvar, cole seu token do GitHub em <a href="#ajustes" data-ir="ajustes">Ajustes</a>.
+      </div>
+
+      <div class="criar">
+        <div class="coluna">
+          <div class="cartao">
+            <h2>1. Inspiração</h2>
+            <label id="soltar" class="soltar" tabindex="0">
+              <input id="arquivo" type="file" accept="image/*" multiple hidden>
+              <span>Arraste, cole (Ctrl+V) ou <u>escolha</u> a imagem de inspiração</span>
+            </label>
+            <div id="inspiracoes" class="miniaturas"></div>
+          </div>
+
+          <div class="cartao">
+            <div class="titulo-linha">
+              <h2>2. Comandos</h2>
+              <span class="mini"><span id="qtd-marcados">0</span> marcados ·
+                <button class="link" id="marcar-nenhum">desmarcar todos</button></span>
+            </div>
+            <ul id="comandos" class="comandos"></ul>
+            <form id="novo-comando" class="linha">
+              <input id="texto-comando" placeholder="Novo comando, ex.: Estilo vintage anos 70" maxlength="300">
+              <button>Salvar</button>
+            </form>
+            <label class="campo">Instrução só desta vez (opcional)
+              <textarea id="extra" rows="2" maxlength="1500" placeholder='Ex.: escrever "Feliz Dia dos Pais, Zé!"'></textarea>
+            </label>
+            <details class="mini"><summary>Ver prompt que será enviado</summary><pre id="previa-prompt"></pre></details>
+          </div>
+
+          <button id="gerar" class="primario grande">Gerar arte</button>
+          <p id="info-medidas" class="mini centro"></p>
+        </div>
+
+        <div class="coluna">
+          <div class="cartao" id="resultado">
+            <h2>3. Arte</h2>
+            <div id="arte-vazia" class="vazio">A arte horizontal aparece aqui.</div>
+            <div id="arte-area" hidden>
+              <div class="faixa"><img id="arte-img" alt="Arte gerada"></div>
+              <div id="variacoes" class="miniaturas"></div>
+              <div class="botoes">
+                <button id="aprovar" class="primario">Aprovar e gerar mockup</button>
+                <button id="outra">Gerar outra</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="cartao" id="mockup-cartao" hidden>
+            <h2>4. Mockup</h2>
+            <div id="mockup-espera" class="vazio">Gerando o mockup…</div>
+            <img id="mockup-img" class="mockup" alt="Mockup da caneca" hidden>
+            <form id="salvar" class="salvar" hidden>
+              <label class="campo">Título
+                <input id="titulo" required maxlength="120" placeholder="Ex.: Dia dos Pais — churrasqueiro">
+              </label>
+              <label class="campo">Categoria
+                <select id="categoria"></select>
+              </label>
+              <div class="botoes">
+                <button class="primario">Salvar no acervo</button>
+                <button type="button" id="refazer-mockup">Refazer mockup</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VITRINE -->
+    <section id="aba-vitrine" class="aba" hidden>
+      <div class="filtros">
+        <input id="busca" type="search" placeholder="Pesquisar por título, categoria ou comando…">
+        <div id="chips-categorias" class="chips"></div>
+      </div>
+      <p id="vitrine-info" class="mini"></p>
+      <div id="vitrine" class="grade"></div>
+    </section>
+
+    <!-- AJUSTES -->
+    <section id="aba-ajustes" class="aba" hidden>
+      <div class="ajustes">
+        <form id="form-medidas" class="cartao">
+          <h2>Papel e arte</h2>
+          <p class="mini">Caneca de 350 ml (cerâmica, ~9,5 cm de altura, ~8,2 cm de diâmetro). Área de impressão padrão: 21 × 9,5 cm.</p>
+          <div class="grade-campos">
+            <label class="campo">Largura da arte (mm)<input id="arte-l" type="number" step="0.5" min="20" max="1000" required></label>
+            <label class="campo">Altura da arte (mm)<input id="arte-a" type="number" step="0.5" min="20" max="1000" required></label>
+            <label class="campo">Largura do papel (mm)<input id="papel-l" type="number" step="0.1" min="20" max="1000" required></label>
+            <label class="campo">Altura do papel (mm)<input id="papel-a" type="number" step="0.1" min="20" max="1000" required></label>
+          </div>
+          <div class="chips" id="predefinicoes"></div>
+          <label class="marcar"><input id="espelhar" type="checkbox"> Espelhar na impressão (sublimação)</label>
+          <div class="previa-folha"><svg id="previa-folha"></svg><p id="previa-texto" class="mini"></p></div>
+          <button class="primario">Salvar medidas</button>
+        </form>
+
+        <div class="cartao">
+          <h2>Categorias</h2>
+          <ul id="lista-categorias" class="lista"></ul>
+          <form id="nova-categoria" class="linha">
+            <input id="texto-categoria" placeholder="Nova categoria" maxlength="40">
+            <button>Adicionar</button>
+          </form>
+        </div>
+
+        <form id="form-token" class="cartao">
+          <h2>Acesso (token do GitHub)</h2>
+          <p class="mini">Um token só seu libera gerar e salvar no acervo. Ele fica guardado só neste navegador.</p>
+          <ol class="mini">
+            <li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → novo token (fine-grained)</a>.</li>
+            <li>Validade: a que preferir. <b>Repository access</b>: Only select → <b>canecafacil</b>.</li>
+            <li><b>Permissions → Contents: Read and write</b>. Gere e cole aqui.</li>
+          </ol>
+          <div class="linha">
+            <input id="token" type="password" autocomplete="off" placeholder="github_pat_…">
+            <button>Salvar e testar</button>
+          </div>
+          <p id="token-status" class="mini"></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="detalhe" class="detalhe">
+    <form method="dialog"><button class="fechar" aria-label="Fechar">×</button></form>
+    <div id="detalhe-conteudo"></div>
+  </dialog>
+
+  <div id="ocupado" class="ocupado" hidden><div class="girando"></div><p id="ocupado-texto">Aguarde…</p></div>
+  <div id="aviso" class="toast" hidden></div>
+  <div id="folha-impressao" class="folha-impressao"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

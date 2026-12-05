@@ -1,0 +1,61 @@
+{
+  "papel": {
+    "largura": 210,
+    "altura": 297
+  },
+  "arte": {
+    "largura": 210,
+    "altura": 95
+  },
+  "espelhar": true,
+  "comandos": [
+    {
+      "id": "c1",
+      "texto": "Fundo branco limpo, deixando o branco da caneca aparecer"
+    },
+    {
+      "id": "c2",
+      "texto": "Fundo colorido cobrindo toda a faixa, de ponta a ponta"
+    },
+    {
+      "id": "c3",
+      "texto": "Cores vivas e saturadas, alto contraste"
+    },
+    {
+      "id": "c4",
+      "texto": "Estilo aquarela suave"
+    },
+    {
+      "id": "c5",
+      "texto": "Estilo cartoon fofo, traços limpos e contorno marcado"
+    },
+    {
+      "id": "c6",
+      "texto": "Ilustração realista e detalhada"
+    },
+    {
+      "id": "c7",
+      "texto": "Mesmo desenho principal nos dois lados da caneca"
+    },
+    {
+      "id": "c8",
+      "texto": "Desenho de um lado e frase do outro lado"
+    },
+    {
+      "id": "c9",
+      "texto": "Sem nenhum texto na arte"
+    },
+    {
+      "id": "c10",
+      "texto": "Composição minimalista, poucos elementos e muito respiro"
+    }
+  ],
+  "categorias": [
+    "Datas comemorativas",
+    "Profissões",
+    "Times e esportes",
+    "Frases",
+    "Infantil",
+    "Religiosas"
+  ]
+}
