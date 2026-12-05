@@ -79,7 +79,7 @@ const STUDIO_SESSION_KEY = 'caneca-facil-studio-session-v1';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let fallbackSessionId: string | null = null;
 
-function getStudioSessionId(): string {
+export function getStudioSessionId(): string {
   try {
     const existing = window.localStorage.getItem(STUDIO_SESSION_KEY);
     if (existing && UUID_PATTERN.test(existing)) return existing;
