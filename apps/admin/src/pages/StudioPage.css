@@ -132,8 +132,8 @@ body{margin:0;background:#f5f7f4;color:#202b26;font-family:Inter,ui-sans-serif,s
 .studio-optional-card{background:#fbfcfb}
 .studio-mockups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
 .studio-mockups img{aspect-ratio:1;object-fit:cover}
-.studio-mockups .studio-mockup-pair{grid-column:1/-1;width:100%;max-width:900px;margin:0 auto}
-.studio-mockups .studio-mockup-pair img{width:100%;max-height:none;aspect-ratio:3/2;object-fit:contain}
+.studio-mockups .studio-mockup-pair{grid-column:1/-1;width:100%;max-width:680px;margin:0 auto}
+.studio-mockups .studio-mockup-pair img{width:100%;max-height:none;aspect-ratio:1;object-fit:contain}
 .studio-approval-row{display:grid;grid-template-columns:minmax(100px,.45fr) minmax(170px,1fr);align-items:end;gap:12px}
 .studio-approval-row .studio-field{margin-bottom:0}
 .studio-approval-row .studio-submit{width:100%}

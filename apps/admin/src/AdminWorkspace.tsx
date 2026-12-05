@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StudioPage } from './pages/StudioPage';
-import { AcervoPage } from './pages/AcervoPage';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ProjectDetail, type ProjectDetailData } from './components/ProjectDetail';
 import {
@@ -21,7 +20,7 @@ import { createSupabaseProjectDataPort } from './services/supabase-projects';
 import type { ProjectListItem } from './components/ProjectList';
 import './AdminWorkspace.css';
 
-export type AdminSection = 'storefront' | 'users' | 'acervo' | 'projects' | 'template' | 'studio';
+export type AdminSection = 'storefront' | 'users' | 'projects' | 'template' | 'studio';
 
 export interface AdminWorkspaceViewProps {
   activeSection: AdminSection;
@@ -34,7 +33,6 @@ export interface AdminWorkspaceViewProps {
   templateMessage: string | null;
   storefrontContent?: ReactNode;
   usersContent?: ReactNode;
-  acervoContent?: ReactNode;
   studioContent?: ReactNode;
   adminAccessMode?: boolean;
   onNavigate(section: AdminSection): void;
@@ -54,7 +52,6 @@ export function AdminWorkspaceView({
   templateMessage,
   storefrontContent,
   usersContent,
-  acervoContent,
   studioContent,
   adminAccessMode = false,
   onNavigate,
@@ -83,13 +80,6 @@ export function AdminWorkspaceView({
             onClick={() => onNavigate('users')}
           >
             Usuários
-          </button>
-          <button
-            type="button"
-            aria-current={activeSection === 'acervo' ? 'page' : undefined}
-            onClick={() => onNavigate('acervo')}
-          >
-            Acervo
           </button>
           {!adminAccessMode ? (
             <>
@@ -129,8 +119,6 @@ export function AdminWorkspaceView({
         <main className="admin-page admin-page--storefront">{storefrontContent}</main>
       ) : activeSection === 'users' ? (
         <main className="admin-page admin-page--users">{usersContent}</main>
-      ) : activeSection === 'acervo' ? (
-        <main className="admin-page admin-page--acervo">{acervoContent}</main>
       ) : activeSection === 'projects' ? (
         <div className="workspace-grid">
           <ProjectsPage
@@ -288,7 +276,6 @@ export function AdminWorkspace({ client, adminAccessToken = null }: AdminWorkspa
       templateMessage={templateMessage}
       storefrontContent={<StorefrontAdminPage client={client} />}
       usersContent={<AdminUsersPage client={client} />}
-      acervoContent={<AcervoPage client={client} />}
       studioContent={<StudioPage client={client} />}
       adminAccessMode={Boolean(adminAccessToken)}
       onNavigate={handleNavigate}

@@ -23,11 +23,3 @@ O perfil Epson L1250 usa papel de 106 × 247 mm, área de arte de 235 × 106 mm,
 O workflow **Deploy Caneca Fácil Studio** compila `apps/admin` para o modo Pages e publica em `https://osvaldosereia.github.io/canecafacil/`. O deploy da função existente é feito separadamente e não executa migrações.
 
 O projeto Supabase atual já está no plano Pro; esta versão não cria nem contrata recursos adicionais. Chamadas de função, banco e Storage continuam usando as cotas desse projeto e podem contar como uso variável se excederem o que o plano inclui. Geração, edição, correção automática e mockups consomem créditos da API OpenAI. O limite é de cinco ações de geração por endereço IP em 24 horas; mockups podem gerar duas imagens em uma ação. Como o estúdio é público, esse limite não impede que alguém abra o site; ele limita os pedidos de geração.
-
-
-## Acervo permanente e foto realista (dez/2026)
-
-- **Acervo:** a aba **Acervo** do admin guarda cada caneca com o mockup e a arte aberta para impressão, com busca por nome/tema/etiqueta, situação, favoritas, contador de impressões, impressão única ou em sequência e geração em lote por tema. Os arquivos ficam no bucket privado `caneca-acervo` e **não** entram na limpeza de 15 dias. Tabelas: `caneca_acervo` e `caneca_acervo_prints` (migração `20261205120000_caneca_acervo.sql`, já aplicada no projeto Dona Antônia).
-- **Foto realista da caneca:** gera uma única imagem 1536 × 1024 com os dois lados (alça à esquerda e à direita), qualidade `low`, sem cadastro e sem limite por IP. A revisão visual (Quality Gate) mantém o limite diário por IP.
-- **Mover a arte:** setas ↑ ← → ↓ por lado, em passos de 2 % (até 50 %).
-- **Publicação da função:** a função `caneca-studio` no Supabase é publicada como um arquivo pequeno que importa o `index.ts` deste repositório fixado em um commit (sem token e sem CI). Para atualizar, publique de novo apontando para o commit desejado. A cópia da versão anterior (v51) está em `docs/rollback/caneca-studio-v51.ts` para voltar atrás. O arquivo do repositório inclui o formato `square_98mm` usado pelo `/criador`, que já estava em produção.

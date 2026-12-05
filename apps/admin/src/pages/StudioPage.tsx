@@ -79,7 +79,7 @@ const STUDIO_SESSION_KEY = 'caneca-facil-studio-session-v1';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let fallbackSessionId: string | null = null;
 
-export function getStudioSessionId(): string {
+function getStudioSessionId(): string {
   try {
     const existing = window.localStorage.getItem(STUDIO_SESSION_KEY);
     if (existing && UUID_PATTERN.test(existing)) return existing;
@@ -562,6 +562,12 @@ export function StudioPage({ client }: StudioPageProps) {
 
   async function generateMockups() {
     if (!job || !chosenArt || selectedVersion === null || job.status !== 'needs_review' || mockupRequestRef.current) return;
+    const normalizedWhatsapp = customerWhatsapp.replace(/\D/g, '');
+    if (customerName.trim().length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim()) ||
+      normalizedWhatsapp.length < 10 || normalizedWhatsapp.length > 15) {
+      setError('Informe seu nome, um e-mail válido e um WhatsApp com DDD para gerar a prévia da caneca.');
+      return;
+    }
     mockupRequestRef.current = true;
     setBusy(true);
     setError(null);
@@ -575,6 +581,9 @@ export function StudioPage({ client }: StudioPageProps) {
       form.set('action', 'mockups');
       form.set('jobId', job.projectId);
       form.set('version', String(selectedVersion));
+      form.set('customerName', customerName.trim());
+      form.set('customerEmail', customerEmail.trim());
+      form.set('customerWhatsapp', normalizedWhatsapp);
       form.set('leftReference', leftReference);
       form.set('rightReference', rightReference);
       let updated: Job;
@@ -593,7 +602,7 @@ export function StudioPage({ client }: StudioPageProps) {
         updated = await callStudio(client, form) as Job;
       }
       acceptJob(updated);
-      setNotice('Gerando a foto realista da caneca com o lado esquerdo e o lado direito da arte. Isso leva alguns instantes.');
+      setNotice('Prévia iniciada: alça à esquerda na parte superior e alça à direita na parte inferior, cada uma com seu lado correto da arte.');
     } catch (cause) {
       setError(errorMessage(cause, 'Não foi possível gerar as prévias.'));
     } finally {
@@ -1118,13 +1127,18 @@ export function StudioPage({ client }: StudioPageProps) {
                   </section>
 
                   <section className="studio-action-card studio-optional-card">
-                    <div className="studio-section-heading"><div><h3>Ver a arte na caneca</h3><p>Gera uma única foto realista com o lado esquerdo e o lado direito da caneca, cada um com a arte posicionada. Sem cadastro.</p></div></div>
+                    <div className="studio-section-heading"><div><h3>Ver a arte na caneca</h3><p>Uma imagem quadrada: alça à esquerda em cima e alça à direita embaixo, cada vista com o lado correto da arte.</p></div></div>
+                    <div className="studio-contact-grid">
+                      <label className="studio-field"><span>Seu nome</span><input autoComplete="name" value={customerName} onChange={(event) => setCustomerName(event.currentTarget.value)} maxLength={120} /></label>
+                      <label className="studio-field"><span>E-mail</span><input type="email" autoComplete="email" value={customerEmail} onChange={(event) => setCustomerEmail(event.currentTarget.value)} maxLength={254} /></label>
+                      <label className="studio-field"><span>WhatsApp</span><input type="tel" inputMode="tel" autoComplete="tel" value={customerWhatsapp} onChange={(event) => setCustomerWhatsapp(event.currentTarget.value)} maxLength={40} placeholder="(65) 99999-9999" /></label>
+                    </div>
                     <button className="studio-quiet-button" type="button" disabled={busy || job.status !== 'needs_review'}
-                      onClick={() => void generateMockups()}>Gerar foto realista da caneca</button>
+                      onClick={() => void generateMockups()}>Gerar prévia quadrada da caneca</button>
                     {selectedMockups.length ? <div className="studio-mockups">
                       {selectedMockups.map((asset) => <figure key={`${asset.version}-${asset.side}`} className={asset.side === 'pair' ? 'studio-mockup-pair' : ''}>
-                        <img src={asset.url} alt={asset.side === 'pair' ? 'Foto realista com os dois lados da caneca: alça à esquerda e alça à direita' : `Mockup de caneca com a alça à ${asset.side === 'left' ? 'esquerda' : 'direita'}`} />
-                        <figcaption><span>{asset.side === 'pair' ? 'Os dois lados da caneca · foto realista' : `Alça à ${asset.side === 'left' ? 'esquerda' : 'direita'}`}</span>
+                        <img src={asset.url} alt={asset.side === 'pair' ? 'Imagem quadrada com a caneca de alça à esquerda em cima e de alça à direita embaixo' : `Mockup de caneca com a alça à ${asset.side === 'left' ? 'esquerda' : 'direita'}`} />
+                        <figcaption><span>{asset.side === 'pair' ? 'Duas vistas · imagem quadrada' : `Alça à ${asset.side === 'left' ? 'esquerda' : 'direita'}`}</span>
                           <a href={asset.url} target="_blank" rel="noreferrer" download>Abrir</a></figcaption>
                       </figure>)}
                     </div> : null}
