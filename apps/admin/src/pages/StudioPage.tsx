@@ -399,6 +399,12 @@ export function StudioPage({ client }: StudioPageProps) {
     let artDescription: string;
     try {
       artDescription = composePromptNotes(String(form.get('artDescription') ?? ''), commands);
+      if (!artDescription.trim()) {
+        // A descrição é opcional: sem ela, a IA cria livremente a partir do título e do texto exato.
+        const title = String(form.get('title') ?? '').trim();
+        artDescription = (title ? `Tema: ${title}. ` : '') +
+          'Crie uma arte original, criativa e harmoniosa para caneca, com composição equilibrada, cores agradáveis e acabamento profissional para sublimação.';
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Reduza as instruções antes de gerar a arte.');
       setNotice(null);
@@ -873,10 +879,10 @@ export function StudioPage({ client }: StudioPageProps) {
               ) : null}
 
               <label className="studio-field">
-                <span>Descreva a arte</span>
-                <textarea name="artDescription" maxLength={1200} required rows={4} value={artDescription}
+                <span>Descreva a arte (opcional)</span>
+                <textarea name="artDescription" maxLength={1200} rows={4} value={artDescription}
                   onChange={(event) => setArtDescription(event.currentTarget.value)}
-                  placeholder="Escreva com suas palavras o que você quer ver na caneca. Ex.: flores amarelas e folhas verdes, com aparência delicada." />
+                  placeholder="Opcional. Escreva o que você quer ver na caneca. Ex.: flores amarelas e folhas verdes, com aparência delicada. Se deixar em branco, a IA cria uma arte livre." />
               </label>
 
               <label className="studio-field"><span>Texto exato (opcional)</span>
@@ -958,7 +964,7 @@ export function StudioPage({ client }: StudioPageProps) {
               <div><h2>Arte e versões</h2><p>{job?.title || 'Acompanhe a criação e faça ajustes.'}</p></div>
             </div>
 
-            {!job ? <div className="studio-empty"><b aria-hidden="true">✳</b><p>Descreva a arte para começar.</p></div> : <>
+            {!job ? <div className="studio-empty"><b aria-hidden="true">✳</b><p>Crie uma arte para começar.</p></div> : <>
               <div className={'studio-status' + (job.status === 'failed' ? ' failed' : '')}>
                 <i />{statusText[job.status] ?? 'Processamento em andamento…'}
               </div>
