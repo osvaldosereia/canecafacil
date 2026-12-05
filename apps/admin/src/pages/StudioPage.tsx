@@ -107,7 +107,7 @@ const statusText: Record<string, string> = {
 const apiErrors: Record<string, string> = {
   studio_session_required: 'Atualize a página e entre novamente.',
   studio_origin_not_allowed: 'Abra o Caneca 360 pelo site do Caneca Fácil.',
-  studio_rate_limited: 'Você atingiu o limite de revisões visuais e fotos da caneca nas últimas 24 horas. Tente novamente mais tarde.',
+  studio_rate_limited: 'Você atingiu o limite de revisões visuais nas últimas 24 horas. Tente novamente mais tarde.',
   studio_rate_limit_unavailable: 'A proteção de uso está indisponível. Tente novamente em alguns minutos.',
   openai_provider_secret_unavailable: 'A conexão OpenAI existente não está disponível.',
   invalid_studio_input: 'Confira os campos e tente novamente.',

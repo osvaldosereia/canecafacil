@@ -6,8 +6,6 @@ const BUCKET = "caneca-studio-assets";
 const PUBLIC_ART_BUCKET = "caneca-studio-public-arts";
 const IMAGE_MODEL = "gpt-image-2.5-flare";
 const IMAGE_QUALITY = "low";
-// The realistic two-sided mug photo is the customer-facing result, so it uses the highest quality.
-const MOCKUP_QUALITY = "high";
 const MOCKUP_SIZE = "1536x1024";
 const REVIEW_MODEL = "gpt-6.1-terra";
 const ART_SIZE = "2400x960";
@@ -1822,7 +1820,7 @@ async function advanceJob(
       const bytes = await openAIImage(apiKey, makePairMockupPrompt(), MOCKUP_SIZE, [
         { bytes: leftBytes, fileName: "arte-lado-esquerdo." + safeExtension(leftMime), mimeType: leftMime },
         { bytes: rightBytes, fileName: "arte-lado-direito." + safeExtension(rightMime), mimeType: rightMime },
-      ], MOCKUP_QUALITY);
+      ]);
       const path = job.id + "/mockup-v" + art.version + "-pair-" + Date.now() + ".webp";
       await uploadPrivate(adminClient, path, bytes, "image/webp");
       await archivePublicArt(adminClient, job.id, path.split("/").at(-1) || "mockup.webp", bytes, "image/webp");
@@ -2772,11 +2770,6 @@ async function handlePublicAction(
       if (!hasVersion(job)) return json({ error: "studio_art_version_not_found" }, 409);
     }
     if (job.processing) return json({ error: "studio_mockup_job_busy" }, 409);
-
-    // Without sign-up, cap high-quality mockups per IP so anonymous traffic cannot run up OpenAI costs.
-    const mockupRate = await checkPublicStartLimit(adminClient, request);
-    if (mockupRate === "limited") return json({ error: "studio_rate_limited" }, 429);
-    if (mockupRate === "unavailable") return json({ error: "studio_rate_limit_unavailable" }, 503);
 
     let leftReference: ReferenceImage;
     let rightReference: ReferenceImage;
