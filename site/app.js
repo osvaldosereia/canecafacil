@@ -507,6 +507,8 @@ function abrirDetalhe(item) {
   const arte = () => blobArquivo(item.arquivos.arte);
   const acao = (rotulo, fn, cls = "") => el("button", { class: cls, onclick: fn }, rotulo);
   const m = item.medidas || estado.config.arte;
+  const umLado = m.largura < estado.config.arte.largura * 0.75; // ex.: a marca da empresa
+  const noLado = (lado) => acao(`Colocar no ${NOMES[lado]}`, async () => usarGerada({ lado }, await arte()));
   $("#detalhe-conteudo").replaceChildren(
     el("div", { class: "detalhe-grade" },
       el("div", {},
@@ -528,7 +530,7 @@ function abrirDetalhe(item) {
             irPara("criar");
             await adicionarInspiracoes([new File([blob], "arte.webp", { type: blob.type || "image/webp" })]);
           }),
-          acao("Editar lados", async () => editarLados(await arte())),
+          ...(umLado ? [noLado("esq"), noLado("dir")] : [acao("Editar lados", async () => editarLados(await arte()))]),
           acao("Excluir", () => excluirItem(item), "perigo")),
         el("p", { class: "mini" },
           `Arte ${formatarCm(m.largura)} × ${formatarCm(m.altura)} cm · criada em ${new Date(item.criadoEm).toLocaleString("pt-BR")}`),

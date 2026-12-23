@@ -36,6 +36,7 @@ O botão **Imprimir** (na aba Criar ou na Vitrine) abre uma prévia da folha. O 
 
 - **Tamanho e posição na folha**: aumenta, reduz e move a arte; **Sair das bordas** amplia até passar 2 mm do papel (o que passa é cortado). Sem a opção *sem bordas* da impressora, sobra um filete branco.
 - Na folha e no JPG, os fundos quase brancos saem em branco puro.
+- Arte de um lado só salva no acervo (ex.: a marca da empresa): abra na Vitrine e use **Colocar no lado esquerdo/direito**; o outro lado fica como está.
 - **Já tenho a arte pronta**: imprime uma imagem sem gerar nada. A imagem nunca é esticada.
 - **Ajustes → Imprimir folha de teste**: confere bordas, medida, cores e o sentido do texto.
 - Na janela do navegador, use escala **100%** e margens **Nenhuma**.
