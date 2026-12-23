@@ -1,6 +1,6 @@
 // Janela de impressão: escolhe o que vai em cada posição da folha, mostra a prévia e imprime.
 
-import { planoFolha, formatarCm } from "./lib/medidas.js";
+import { planoFolha, formatarCm, escalaParaCobrir } from "./lib/medidas.js";
 import { montarFolha, montarFolhaTeste, canvasParaPng, baixar } from "./lib/imagem.js";
 import { pngComDpi } from "./lib/png.js";
 
@@ -28,7 +28,21 @@ const imagensDasPosicoes = (s) => Promise.all(s.posicoes.map((chave) => (chave ?
 
 const opcoesDaFolha = (s) => ({
   papel: s.papel, arte: s.medidas, espelhar: $("#imp-espelhar").checked, ajuste: $("#imp-ajuste").value,
+  zoom: Number($("#imp-zoom").value) / 100, dx: Number($("#imp-dx").value), dy: Number($("#imp-dy").value),
 });
+
+function naFolha(zoom = 100, dx = 0, dy = 0) {
+  $("#imp-zoom").value = zoom;
+  $("#imp-dx").value = dx;
+  $("#imp-dy").value = dy;
+}
+
+const numero = (v) => Number(v).toLocaleString("pt-BR");
+
+function rotulosNaFolha() {
+  $("#imp-zoom-valor").textContent = `${numero($("#imp-zoom").value)}%`;
+  for (const eixo of ["dx", "dy"]) $(`#imp-${eixo}-valor`).textContent = `${numero($(`#imp-${eixo}`).value)} mm`;
+}
 
 function renderPosicoes() {
   const s = sessao;
@@ -59,6 +73,7 @@ function renderPosicoes() {
 async function renderFolha() {
   const s = sessao;
   renderPosicoes();
+  rotulosNaFolha();
   const vez = ++desenho;
   const vazia = !s.posicoes.some(Boolean);
   $("#imp-imprimir").disabled = $("#imp-baixar").disabled = true;
@@ -77,7 +92,7 @@ async function renderFolha() {
     $("#imp-ajuste-campo").hidden = !diferente;
     const escolher = $("#imp-ajuste").value === "preencher" ? Math.max : Math.min;
     const fraca = imagens.some((b) =>
-      b && 25.4 / escolher(s.medidas.largura / b.width, s.medidas.altura / b.height) < DPI_BAIXO);
+      b && 25.4 / (escolher(s.medidas.largura / b.width, s.medidas.altura / b.height) * opcoesDaFolha(s).zoom) < DPI_BAIXO);
     $("#imp-aviso").hidden = !fraca;
     $("#imp-aviso").textContent = "Imagem com poucos pixels para este tamanho: pode sair borrada.";
     $("#imp-imprimir").disabled = $("#imp-baixar").disabled = vazia;
@@ -123,6 +138,7 @@ export function abrirImpressao({ arte, medidas, papel, espelhar, acervo = [] }) 
   sessao = { fontes, medidas, papel, nome: arte.nome, posicoes: plano.posicoes.map((_, i) => (i ? null : "atual")) };
   $("#imp-espelhar").checked = espelhar;
   $("#imp-ajuste").value = "inteira";
+  naFolha();
   $("#imp-atalhos").hidden = plano.maximo < 2;
   $("#imp-medidas").textContent =
     `Papel ${formatarCm(papel.largura)} × ${formatarCm(papel.altura)} cm · arte ${formatarCm(medidas.largura)} × ${formatarCm(medidas.altura)} cm · ` +
@@ -135,6 +151,14 @@ export function abrirImpressao({ arte, medidas, papel, espelhar, acervo = [] }) 
 export function ligarImpressao() {
   $("#imp-espelhar").addEventListener("change", renderFolha);
   $("#imp-ajuste").addEventListener("change", renderFolha);
+  for (const id of ["#imp-zoom", "#imp-dx", "#imp-dy"]) $(id).addEventListener("input", renderFolha);
+  $("#imp-normal").addEventListener("click", () => { naFolha(); $("#imp-ajuste").value = "inteira"; renderFolha(); });
+  $("#imp-cobrir").addEventListener("click", () => {
+    const { caixa } = planoFolha(sessao.papel, sessao.medidas);
+    naFolha(Math.ceil(escalaParaCobrir(sessao.papel, caixa) * 200) / 2); // meio em meio por cento, para cima
+    $("#imp-ajuste").value = "preencher"; // imagem com outra proporção também precisa cobrir
+    renderFolha();
+  });
   $("#imp-uma").addEventListener("click", () => { sessao.posicoes = sessao.posicoes.map((_, i) => (i ? null : "atual")); renderFolha(); });
   $("#imp-cheia").addEventListener("click", () => { sessao.posicoes = sessao.posicoes.map(() => "atual"); renderFolha(); });
   $("#imp-arquivo").addEventListener("change", (e) => {

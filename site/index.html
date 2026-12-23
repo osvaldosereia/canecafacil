@@ -241,8 +241,20 @@
           </select>
         </label>
         <label class="marcar"><input id="imp-espelhar" type="checkbox"> Espelhar (sublimação)</label>
+        <fieldset class="na-folha">
+          <legend>Tamanho e posição na folha</legend>
+          <button type="button" id="imp-cobrir">Sair das bordas (cobrir o papel todo)</button>
+          <label class="campo">Tamanho: <output id="imp-zoom-valor"></output>
+            <input type="range" id="imp-zoom" min="50" max="200" step="0.5" value="100"></label>
+          <label class="campo">Mover para os lados: <output id="imp-dx-valor"></output>
+            <input type="range" id="imp-dx" min="-40" max="40" step="0.5" value="0"></label>
+          <label class="campo">Mover para cima ou para baixo: <output id="imp-dy-valor"></output>
+            <input type="range" id="imp-dy" min="-60" max="60" step="0.5" value="0"></label>
+          <button type="button" id="imp-normal" class="link mini">voltar ao normal</button>
+          <p class="mini">A prévia é o papel: o que passa dela é cortado.</p>
+        </fieldset>
         <p id="imp-aviso" class="aviso" hidden></p>
-        <p class="mini">Na janela de impressão: o mesmo tamanho de papel, escala <b>100%</b> e margens <b>Nenhuma</b> (e <b>sem bordas</b>, se a impressora oferecer). Faixa de 10 × 24,7 cm: cadastre antes como tamanho definido pelo usuário nas preferências da impressora.</p>
+        <p class="mini">Na janela de impressão: o mesmo tamanho de papel, escala <b>100%</b> e margens <b>Nenhuma</b> (e <b>sem bordas</b>, se a impressora oferecer; sem isso sobra um filete branco de uns 3 mm). Faixa de 10 × 24,7 cm: cadastre antes como tamanho definido pelo usuário nas preferências da impressora.</p>
         <div class="botoes">
           <button type="button" id="imp-imprimir" class="primario">Imprimir</button>
           <button type="button" id="imp-baixar">Baixar folha (PNG)</button>

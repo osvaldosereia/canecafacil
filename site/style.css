@@ -137,6 +137,9 @@ input[type="range"] { padding: 0; accent-color: var(--cor); }
 
 .impressao-grade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
 @media (max-width: 760px) { .impressao-grade { grid-template-columns: 1fr; } }
+.na-folha { border: 1px solid var(--linha); border-radius: 10px; padding: .6rem .8rem; margin: .6rem 0; display: grid; gap: .5rem; }
+.na-folha input[type=range] { width: 100%; }
+.na-folha button.link { justify-self: start; }
 #imp-previa { display: block; max-width: 100%; max-height: 64vh; margin: 0 auto; border: 1px solid var(--linha); box-shadow: 0 4px 16px #0001; }
 
 .ajustes { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; align-items: start; }

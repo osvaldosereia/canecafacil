@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { crc32 } from "node:zlib";
-import { pixelsDaArte, planoFolha, PADRAO } from "../site/lib/medidas.js";
+import { pixelsDaArte, planoFolha, escalaParaCobrir, PADRAO } from "../site/lib/medidas.js";
 import { pngComDpi } from "../site/lib/png.js";
 import { areaDoAlvo, posicaoImagem, camadaVazia } from "../site/lib/composicao.js";
 import { montarPromptArte, montarPromptMockup } from "../site/lib/prompt.js";
@@ -178,4 +178,12 @@ test("JPG baixado leva a resolução", () => {
   const saida = jpgComDpi(jfif, 299.96);
   assert.deepEqual([...saida.subarray(13, 18)], [1, 1, 44, 1, 44]); // 300 DPI
   assert.equal(jfif[13], 0, "não altera o original");
+});
+
+test("sair das bordas: a arte ampliada passa 2 mm de cada lado do papel", () => {
+  const { caixa } = planoFolha(PADRAO.papel, PADRAO.arte);
+  const zoom = escalaParaCobrir(PADRAO.papel, caixa);
+  assert.ok(caixa.largura * zoom >= PADRAO.papel.largura + 4 - 1e-9);
+  assert.ok(caixa.altura * zoom >= PADRAO.papel.altura + 4 - 1e-9);
+  assert.ok(zoom > 1.19 && zoom < 1.2);
 });

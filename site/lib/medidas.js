@@ -78,6 +78,11 @@ export function planoFolha(papel, arte) {
   return { cabe: false, girar: false, margem: 0, caixa: { ...arte }, posicoes: [], maximo: 0 };
 }
 
+/** Quanto ampliar a arte para ela passar `sangria` mm de todas as bordas do papel. */
+export function escalaParaCobrir(papel, caixa, sangria = 2) {
+  return Math.max((papel.largura + 2 * sangria) / caixa.largura, (papel.altura + 2 * sangria) / caixa.altura);
+}
+
 export function formatarCm(mm) {
   return (Math.round(mm) / 10).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 }

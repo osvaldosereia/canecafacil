@@ -138,7 +138,7 @@ function marcasDeCorte(ctx, { x, y }, caixa, dpi) {
  * ajuste: "inteira" mostra a imagem toda; "preencher" cobre a área e corta as sobras.
  * A imagem nunca é esticada.
  */
-export function montarFolha(imagens, { papel, arte, espelhar, ajuste = "inteira" }, dpi = 300) {
+export function montarFolha(imagens, { papel, arte, espelhar, ajuste = "inteira", zoom = 1, dx = 0, dy = 0 }, dpi = 300) {
   const plano = planoFolha(papel, arte);
   const { canvas, ctx } = folhaEmBranco(papel, dpi);
   const px = (mm) => pixels(mm, dpi);
@@ -149,7 +149,9 @@ export function montarFolha(imagens, { papel, arte, espelhar, ajuste = "inteira"
     const altura = px(arte.altura);
     const escala = (ajuste === "preencher" ? Math.max : Math.min)(largura / bmp.width, altura / bmp.height);
     ctx.save();
-    ctx.translate(px(posicao.x + plano.caixa.largura / 2), px(posicao.y + plano.caixa.altura / 2));
+    // zoom e deslocamento (mm, como se vê na prévia): o que passa da folha é cortado
+    ctx.translate(px(posicao.x + plano.caixa.largura / 2 + dx), px(posicao.y + plano.caixa.altura / 2 + dy));
+    ctx.scale(zoom, zoom);
     if (espelhar) ctx.scale(-1, 1);
     if (plano.girar) ctx.rotate(Math.PI / 2);
     ctx.beginPath();
