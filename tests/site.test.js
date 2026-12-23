@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pixelsDaArte, planoImpressao, PADRAO } from "../site/lib/medidas.js";
+import { crc32 } from "node:zlib";
+import { pixelsDaArte, planoFolha, PADRAO, MARGEM_MINIMA } from "../site/lib/medidas.js";
+import { pngComDpi } from "../site/lib/png.js";
 import { montarPromptArte, montarPromptMockup } from "../site/lib/prompt.js";
 import {
   normalizarConfig, configPadrao, adicionarItem, alterarItem, removerItem, filtrarItens, novoId, caminhosDoItem,
@@ -27,14 +29,43 @@ test("arte grande é reduzida e proporção > 3 é limitada", () => {
   assert.throws(() => pixelsDaArte(5, 95));
 });
 
-test("plano de impressão: normal, girado e não cabe", () => {
-  assert.deepEqual(planoImpressao({ largura: 210, altura: 297 }, { largura: 210, altura: 95 }).girar, false);
-  const girado = planoImpressao({ largura: 106, altura: 247 }, { largura: 235, altura: 106 });
-  assert.equal(girado.girar, true);
-  assert.equal(girado.cabe, true);
-  assert.deepEqual(girado.caixa, { largura: 106, altura: 235 });
-  assert.equal(girado.y, 6);
-  assert.equal(planoImpressao({ largura: 100, altura: 100 }, { largura: 210, altura: 95 }).cabe, false);
+test("folha A4 padrão: duas artes giradas, sem encostar nas bordas nem uma na outra", () => {
+  const plano = planoFolha(PADRAO.papel, PADRAO.arte);
+  assert.equal(plano.maximo, 2);
+  assert.equal(plano.girar, true);
+  assert.deepEqual(plano.caixa, { largura: 95, altura: 210 });
+  const [a, b] = plano.posicoes;
+  assert.ok(a.x >= 5 && a.y >= 5);
+  assert.ok(b.x + plano.caixa.largura <= 205);
+  assert.ok(b.x - (a.x + plano.caixa.largura) >= 4 - 1e-9);
+});
+
+test("nenhuma posição passa da margem que a impressora exige", () => {
+  for (const papel of [{ largura: 210, altura: 297 }, { largura: 215.9, altura: 279.4 }, { largura: 106, altura: 247 }]) {
+    for (const arte of [PADRAO.arte, { largura: 200, altura: 85 }, { largura: 100, altura: 50 }]) {
+      const plano = planoFolha(papel, arte);
+      for (const { x, y } of plano.posicoes) {
+        assert.ok(x >= MARGEM_MINIMA - 1e-9 && y >= MARGEM_MINIMA - 1e-9);
+        assert.ok(x + plano.caixa.largura <= papel.largura - MARGEM_MINIMA + 1e-9);
+        assert.ok(y + plano.caixa.altura <= papel.altura - MARGEM_MINIMA + 1e-9);
+      }
+    }
+  }
+});
+
+test("folha onde a arte não cabe com margem é recusada", () => {
+  assert.equal(planoFolha({ largura: 210, altura: 148.5 }, PADRAO.arte).cabe, false);
+  assert.equal(planoFolha({ largura: 100, altura: 100 }, PADRAO.arte).maximo, 0);
+});
+
+test("PNG baixado leva a resolução de 300 DPI", () => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  const saida = Buffer.from(pngComDpi(new Uint8Array(png), 300));
+  assert.equal(saida.length, png.length + 21);
+  assert.equal(saida.toString("latin1", 37, 41), "pHYs");
+  assert.equal(saida.readUInt32BE(41), 11811);
+  assert.equal(saida.readUInt32BE(50), crc32(saida.subarray(37, 50)));
+  assert.equal(saida.toString("latin1", 58, 62), "IDAT");
 });
 
 test("prompt da arte leva comandos marcados, extra e inspiração", () => {

@@ -55,6 +55,8 @@
 
           <button id="gerar" class="primario grande">Gerar arte</button>
           <p id="info-medidas" class="mini centro"></p>
+          <p class="centro"><button type="button" id="arte-pronta" class="link">Já tenho a arte pronta: imprimir</button></p>
+          <input id="arquivo-pronto" type="file" accept="image/*" hidden>
         </div>
 
         <div class="coluna">
@@ -67,6 +69,7 @@
               <div class="botoes">
                 <button id="aprovar" class="primario">Aprovar e gerar mockup</button>
                 <button id="outra">Gerar outra</button>
+                <button id="imprimir-atual">🖨 Imprimir</button>
               </div>
             </div>
           </div>
@@ -117,7 +120,10 @@
           <div class="chips" id="predefinicoes"></div>
           <label class="marcar"><input id="espelhar" type="checkbox"> Espelhar na impressão (sublimação)</label>
           <div class="previa-folha"><svg id="previa-folha"></svg><p id="previa-texto" class="mini"></p></div>
-          <button class="primario">Salvar medidas</button>
+          <div class="botoes">
+            <button class="primario">Salvar medidas</button>
+            <button type="button" id="folha-teste">Imprimir folha de teste</button>
+          </div>
         </form>
 
         <div class="cartao">
@@ -150,6 +156,37 @@
   <dialog id="detalhe" class="detalhe">
     <form method="dialog"><button class="fechar" aria-label="Fechar">×</button></form>
     <div id="detalhe-conteudo"></div>
+  </dialog>
+
+  <dialog id="impressao" class="detalhe">
+    <form method="dialog"><button class="fechar" aria-label="Fechar">×</button></form>
+    <h2>Imprimir</h2>
+    <p id="imp-medidas" class="mini"></p>
+    <div class="impressao-grade">
+      <div><canvas id="imp-previa" aria-label="Prévia da folha"></canvas></div>
+      <div>
+        <div id="imp-atalhos" class="chips">
+          <button type="button" id="imp-uma">1 cópia</button>
+          <button type="button" id="imp-cheia">Folha cheia</button>
+        </div>
+        <div id="imp-posicoes"></div>
+        <label class="campo" id="imp-ajuste-campo" hidden>Esta imagem tem outra proporção
+          <select id="imp-ajuste">
+            <option value="inteira">Mostrar inteira (pode sobrar branco)</option>
+            <option value="preencher">Preencher a área (corta as sobras)</option>
+          </select>
+        </label>
+        <label class="marcar"><input id="imp-espelhar" type="checkbox"> Espelhar (sublimação)</label>
+        <p id="imp-aviso" class="aviso" hidden></p>
+        <p class="mini">Na janela de impressão: escala <b>100%</b> e margens <b>Nenhuma</b>.</p>
+        <div class="botoes">
+          <button type="button" id="imp-imprimir" class="primario">Imprimir</button>
+          <button type="button" id="imp-baixar">Baixar folha (PNG)</button>
+        </div>
+        <p id="imp-status" class="mini"></p>
+      </div>
+    </div>
+    <input id="imp-arquivo" type="file" accept="image/*" hidden>
   </dialog>
 
   <div id="ocupado" class="ocupado" hidden><div class="girando"></div><p id="ocupado-texto">Aguarde…</p></div>

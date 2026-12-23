@@ -46,21 +46,40 @@ export function pixelsDaArte(larguraMm, alturaMm) {
   return { largura: l, altura: a, tamanho: `${l}x${a}`, dpi: Math.round(l / (larguraMm / 25.4)), ajustada };
 }
 
-/** Como a arte entra na folha: centralizada, girada 90° só se precisar. */
-export function planoImpressao(papel, arte) {
-  const cabeNormal = arte.largura <= papel.largura && arte.altura <= papel.altura;
-  const cabeGirada = arte.altura <= papel.largura && arte.largura <= papel.altura;
-  const girar = !cabeNormal && cabeGirada;
-  const caixa = girar
-    ? { largura: arte.altura, altura: arte.largura }
-    : { largura: arte.largura, altura: arte.altura };
-  return {
-    cabe: cabeNormal || cabeGirada,
-    girar,
-    caixa,
-    x: (papel.largura - caixa.largura) / 2,
-    y: (papel.altura - caixa.altura) / 2,
-  };
+// Margens da folha: 5 mm com folga; 3 mm é o mínimo que uma jato de tinta comum imprime.
+export const MARGEM_FOLHA = 5;
+export const MARGEM_MINIMA = 3;
+export const VAO_ENTRE_ARTES = 4;
+
+/**
+ * Quantas artes cabem na folha e onde cada uma entra, sem encostar nas bordas.
+ * Gira 90° quando assim cabem mais (ou só assim cabe). O conjunto fica centralizado.
+ */
+export function planoFolha(papel, arte) {
+  const quantos = (sobra, lado) => Math.max(0, Math.floor((sobra + VAO_ENTRE_ARTES) / (lado + VAO_ENTRE_ARTES) + 1e-9));
+  for (const margem of [MARGEM_FOLHA, MARGEM_MINIMA]) {
+    const opcoes = [false, true].map((girar) => {
+      const caixa = girar
+        ? { largura: arte.altura, altura: arte.largura }
+        : { largura: arte.largura, altura: arte.altura };
+      const colunas = quantos(papel.largura - 2 * margem, caixa.largura);
+      const linhas = quantos(papel.altura - 2 * margem, caixa.altura);
+      return { girar, caixa, colunas, linhas, maximo: colunas * linhas };
+    });
+    const melhor = opcoes[1].maximo > opcoes[0].maximo ? opcoes[1] : opcoes[0];
+    if (!melhor.maximo) continue;
+    const { caixa, colunas, linhas } = melhor;
+    const x0 = (papel.largura - colunas * caixa.largura - (colunas - 1) * VAO_ENTRE_ARTES) / 2;
+    const y0 = (papel.altura - linhas * caixa.altura - (linhas - 1) * VAO_ENTRE_ARTES) / 2;
+    const posicoes = [];
+    for (let l = 0; l < linhas; l++) {
+      for (let c = 0; c < colunas; c++) {
+        posicoes.push({ x: x0 + c * (caixa.largura + VAO_ENTRE_ARTES), y: y0 + l * (caixa.altura + VAO_ENTRE_ARTES) });
+      }
+    }
+    return { cabe: true, girar: melhor.girar, margem, caixa, posicoes, maximo: melhor.maximo };
+  }
+  return { cabe: false, girar: false, margem: MARGEM_MINIMA, caixa: { ...arte }, posicoes: [], maximo: 0 };
 }
 
 export function formatarCm(mm) {

@@ -1,4 +1,4 @@
-import { PREDEFINICOES, pixelsDaArte, planoImpressao, formatarCm, medidaValida } from "./lib/medidas.js";
+import { PREDEFINICOES, pixelsDaArte, planoFolha, formatarCm, medidaValida } from "./lib/medidas.js";
 import { montarPromptArte, montarPromptMockup } from "./lib/prompt.js";
 import { criarRepositorio, urlPublica } from "./lib/github.js";
 import {
@@ -6,8 +6,9 @@ import {
   adicionarItem, alterarItem, removerItem, filtrarItens, contarPorCategoria,
 } from "./lib/acervo.js";
 import {
-  blobParaBase64, base64ParaBlob, prepararInspiracao, metadesDaArte, miniatura, montarFolha, baixar,
+  blobParaBase64, base64ParaBlob, prepararInspiracao, metadesDaArte, miniatura, baixar,
 } from "./lib/imagem.js";
+import { abrirImpressao, imprimirTeste, ligarImpressao } from "./impressao.js";
 
 const FUNCAO = "https://ssbesxgaijknwsjbsbcz.supabase.co/functions/v1/caneca-studio";
 const CHAVE_PUBLICA = "sb_publishable_tFXHtH0HCXZepVtwgKElIg_DxS76Gu8";
@@ -337,30 +338,26 @@ function novaCriacao() {
 }
 
 // ---------- impressão ----------
-async function imprimir(blobArte, medidas) {
-  const config = { papel: estado.config.papel, arte: medidas || estado.config.arte, espelhar: estado.config.espelhar };
-  const plano = planoImpressao(config.papel, config.arte);
-  if (!plano.cabe) {
-    aviso(`A arte (${formatarCm(config.arte.largura)} × ${formatarCm(config.arte.altura)} cm) não cabe no papel. Ajuste o papel em Ajustes.`, true);
-    return;
+function imprimir(arte, medidas) {
+  const config = estado.config;
+  const tamanho = medidas || config.arte;
+  const acervo = (estado.indice.itens || []).map((item) => ({
+    id: item.id, nome: item.titulo, carregar: () => blobArquivo(item.arquivos.arte, item.criadoEm),
+  }));
+  if (!abrirImpressao({ arte, medidas: tamanho, papel: config.papel, espelhar: config.espelhar, acervo })) {
+    aviso(`A arte (${formatarCm(tamanho.largura)} × ${formatarCm(tamanho.altura)} cm) não cabe no papel com margem. Ajuste em Ajustes.`, true);
   }
-  await ocupado("Preparando a folha…", async () => {
-    const { blob } = await montarFolha(blobArte, config);
-    const url = URL.createObjectURL(blob);
-    const { papel } = config;
-    const img = el("img", { src: url, style: `width:${papel.largura}mm;height:${papel.altura}mm` });
-    const estilo = el("style", {}, `@page { size: ${papel.largura}mm ${papel.altura}mm; margin: 0; }`);
-    $("#folha-impressao").replaceChildren(estilo, img);
-    await img.decode();
-    window.print();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  });
 }
 
-async function baixarFolha(blobArte, medidas, nome) {
-  const config = { papel: estado.config.papel, arte: medidas || estado.config.arte, espelhar: estado.config.espelhar };
-  if (!planoImpressao(config.papel, config.arte).cabe) { aviso("A arte não cabe no papel configurado.", true); return; }
-  await ocupado("Montando a folha…", async () => baixar((await montarFolha(blobArte, config)).blob, nome));
+function imprimirAtual() {
+  const atual = estado.geradas[estado.atual];
+  if (atual) imprimir({ nome: "caneca", carregar: async () => atual.blob }, atual.medidas);
+}
+
+function imprimirPronta(arquivo) {
+  if (!arquivo?.type.startsWith("image/")) return;
+  const nome = arquivo.name.replace(/\.[^.]+$/, "") || "caneca";
+  imprimir({ nome, rotulo: arquivo.name, carregar: async () => arquivo });
 }
 
 // ---------- vitrine ----------
@@ -413,11 +410,10 @@ function abrirDetalhe(item) {
         el("label", { class: "campo" }, "Título", titulo),
         el("label", { class: "campo" }, "Categoria", categoria),
         el("div", { class: "botoes" },
-          acao("🖨 Imprimir", async () => imprimir(await arte(), item.medidas), "primario"),
+          acao("🖨 Imprimir", () => imprimir({ id: item.id, nome: nomeArquivo(item, "arte", "webp").replace(/-arte\.webp$/, ""), rotulo: item.titulo, carregar: arte }, item.medidas), "primario"),
           acao("Salvar alterações", () => salvarDetalhe(item, titulo.value, categoria.value))),
         el("div", { class: "botoes" },
           acao("Baixar arte", async () => baixar(await arte(), nomeArquivo(item, "arte", "webp"))),
-          acao("Baixar folha (PNG)", async () => baixarFolha(await arte(), item.medidas, nomeArquivo(item, "folha", "png"))),
           acao("Baixar mockup", async () => baixar(await blobArquivo(item.arquivos.mockup, versao), nomeArquivo(item, "mockup", "webp")))),
         el("div", { class: "botoes" },
           acao("Usar como inspiração", async () => {
@@ -501,14 +497,15 @@ function renderPreviaFolha() {
     texto.textContent = "Medidas entre 20 e 1000 mm.";
     return;
   }
-  const plano = planoImpressao(papel, arte);
+  const plano = planoFolha(papel, arte);
   svg.setAttribute("viewBox", `-4 -4 ${papel.largura + 8} ${papel.altura + 8}`);
   svg.innerHTML = `<rect width="${papel.largura}" height="${papel.altura}" fill="#fff" stroke="#999" stroke-width="1.5"/>` +
-    `<rect x="${plano.x}" y="${plano.y}" width="${plano.caixa.largura}" height="${plano.caixa.altura}" fill="${plano.cabe ? "#fdba74" : "#fca5a5"}" stroke="#c2410c" stroke-width="1"/>`;
+    plano.posicoes.map(({ x, y }) =>
+      `<rect x="${x}" y="${y}" width="${plano.caixa.largura}" height="${plano.caixa.altura}" fill="#fdba74" stroke="#c2410c" stroke-width="1"/>`).join("");
   const px = pixelsDaArte(arte.largura, arte.altura);
   texto.textContent = plano.cabe
-    ? `A arte entra ${plano.girar ? "girada 90°" : "na horizontal"}, centralizada${espelhar ? " e espelhada" : ""}. Gerada em ${px.largura} × ${px.altura} px (${px.dpi} DPI).`
-    : "A arte não cabe nesse papel.";
+    ? `${plano.maximo === 1 ? "Cabe 1 arte" : `Cabem ${plano.maximo} artes`} por folha${plano.girar ? ", girada 90°" : ""}${espelhar ? ", espelhada" : ""}. Geradas em ${px.largura} × ${px.altura} px (${px.dpi} DPI).`
+    : "A arte não cabe nesse papel deixando margem para a impressora.";
 }
 
 function renderCategoriasAjustes() {
@@ -581,6 +578,15 @@ function ligarEventos() {
   $("#extra").addEventListener("input", renderPrevia);
   $("#gerar").addEventListener("click", gerarArte);
   $("#outra").addEventListener("click", gerarArte);
+  $("#imprimir-atual").addEventListener("click", imprimirAtual);
+  $("#arte-pronta").addEventListener("click", () => $("#arquivo-pronto").click());
+  $("#arquivo-pronto").addEventListener("change", (e) => { imprimirPronta(e.target.files[0]); e.target.value = ""; });
+  $("#folha-teste").addEventListener("click", async () => {
+    const { papel, espelhar } = lerMedidasForm();
+    if (![papel.largura, papel.altura].every(medidaValida)) { aviso("Confira as medidas do papel.", true); return; }
+    await imprimirTeste({ papel, espelhar });
+  });
+  ligarImpressao();
   $("#aprovar").addEventListener("click", gerarMockup);
   $("#refazer-mockup").addEventListener("click", gerarMockup);
   $("#salvar").addEventListener("submit", salvarNoAcervo);
@@ -615,7 +621,6 @@ function ligarEventos() {
   window.addEventListener("beforeunload", (e) => {
     if (!estado.salvo && estado.geradas.length) e.preventDefault();
   });
-  window.addEventListener("afterprint", () => $("#folha-impressao").replaceChildren());
 }
 
 ligarEventos();

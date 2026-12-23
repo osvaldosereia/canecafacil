@@ -1,0 +1,169 @@
+// Janela de impressão: escolhe o que vai em cada posição da folha, mostra a prévia e imprime.
+
+import { planoFolha, formatarCm } from "./lib/medidas.js";
+import { montarFolha, montarFolhaTeste, canvasParaPng, baixar } from "./lib/imagem.js";
+import { pngComDpi } from "./lib/png.js";
+
+const $ = (s) => document.querySelector(s);
+const DPI = 300;
+const DPI_BAIXO = 200;
+
+let sessao = null; // { fontes, posicoes, medidas, papel, nome }
+let desenho = 0;
+
+function opcao(valor, rotulo, escolhido) {
+  const o = document.createElement("option");
+  o.value = valor;
+  o.textContent = rotulo;
+  o.selected = valor === escolhido;
+  return o;
+}
+
+async function bitmap(fonte) {
+  fonte.bitmap ||= createImageBitmap(await fonte.carregar());
+  return fonte.bitmap;
+}
+
+const imagensDasPosicoes = (s) => Promise.all(s.posicoes.map((chave) => (chave ? bitmap(s.fontes.get(chave)) : null)));
+
+const opcoesDaFolha = (s) => ({
+  papel: s.papel, arte: s.medidas, espelhar: $("#imp-espelhar").checked, ajuste: $("#imp-ajuste").value,
+});
+
+function renderPosicoes() {
+  const s = sessao;
+  $("#imp-posicoes").replaceChildren(...s.posicoes.map((escolhido, i) => {
+    const select = document.createElement("select");
+    select.append(
+      opcao("", "— vazio —", escolhido || ""),
+      ...[...s.fontes].map(([chave, f]) => opcao(chave, f.nome, escolhido)),
+      opcao("+", "Enviar outra imagem…", escolhido),
+    );
+    select.addEventListener("change", () => {
+      if (select.value === "+") {
+        select.value = escolhido || "";
+        $("#imp-arquivo").dataset.posicao = i;
+        $("#imp-arquivo").click();
+        return;
+      }
+      s.posicoes[i] = select.value || null;
+      renderFolha();
+    });
+    const rotulo = document.createElement("label");
+    rotulo.className = "campo";
+    rotulo.append(`Posição ${i + 1}`, select);
+    return rotulo;
+  }));
+}
+
+async function renderFolha() {
+  const s = sessao;
+  renderPosicoes();
+  const vez = ++desenho;
+  const vazia = !s.posicoes.some(Boolean);
+  $("#imp-imprimir").disabled = $("#imp-baixar").disabled = true;
+  $("#imp-status").textContent = "Montando a prévia…";
+  try {
+    const imagens = await imagensDasPosicoes(s);
+    if (vez !== desenho || s !== sessao) return;
+    const previa = montarFolha(imagens, opcoesDaFolha(s), 50);
+    const destino = $("#imp-previa");
+    destino.width = previa.width;
+    destino.height = previa.height;
+    destino.getContext("2d").drawImage(previa, 0, 0);
+
+    const proporcao = s.medidas.largura / s.medidas.altura;
+    const diferente = imagens.some((b) => b && Math.abs(b.width / b.height / proporcao - 1) > 0.01);
+    $("#imp-ajuste-campo").hidden = !diferente;
+    const escolher = $("#imp-ajuste").value === "preencher" ? Math.max : Math.min;
+    const fraca = imagens.some((b) =>
+      b && 25.4 / escolher(s.medidas.largura / b.width, s.medidas.altura / b.height) < DPI_BAIXO);
+    $("#imp-aviso").hidden = !fraca;
+    $("#imp-aviso").textContent = "Imagem com poucos pixels para este tamanho: pode sair borrada.";
+    $("#imp-imprimir").disabled = $("#imp-baixar").disabled = vazia;
+    $("#imp-status").textContent = vazia ? "Escolha uma imagem em pelo menos uma posição." : "";
+  } catch {
+    if (vez === desenho) $("#imp-status").textContent = "Não consegui abrir uma das imagens.";
+  }
+}
+
+async function folhaPronta() {
+  const canvas = montarFolha(await imagensDasPosicoes(sessao), opcoesDaFolha(sessao), DPI);
+  return canvasParaPng(canvas);
+}
+
+/** Manda uma imagem de folha inteira para a impressora, no tamanho exato do papel. */
+async function imprimirFolha(blob, papel) {
+  const url = URL.createObjectURL(blob);
+  const img = document.createElement("img");
+  img.src = url;
+  img.style.cssText = `width:${papel.largura}mm;height:${papel.altura}mm`;
+  const estilo = document.createElement("style");
+  estilo.textContent = `@page { size: ${papel.largura}mm ${papel.altura}mm; margin: 0; }`;
+  $("#folha-impressao").replaceChildren(estilo, img);
+  await img.decode();
+  window.print();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export async function imprimirTeste(config) {
+  await imprimirFolha(await canvasParaPng(montarFolhaTeste(config, DPI)), config.papel);
+}
+
+/**
+ * Abre a janela de impressão.
+ * arte: { id?, nome, rotulo?, carregar() => Blob }; acervo: lista de { id, nome, carregar }.
+ * Devolve false se a arte não couber no papel.
+ */
+export function abrirImpressao({ arte, medidas, papel, espelhar, acervo = [] }) {
+  const plano = planoFolha(papel, medidas);
+  if (!plano.cabe) return false;
+  const fontes = new Map([["atual", { ...arte, nome: arte.rotulo || "Esta arte" }]]);
+  for (const a of acervo.filter((x) => x.id !== arte.id)) fontes.set(`acervo:${a.id}`, { ...a });
+  sessao = { fontes, medidas, papel, nome: arte.nome, posicoes: plano.posicoes.map((_, i) => (i ? null : "atual")) };
+  $("#imp-espelhar").checked = espelhar;
+  $("#imp-ajuste").value = "inteira";
+  $("#imp-atalhos").hidden = plano.maximo < 2;
+  $("#imp-medidas").textContent =
+    `Papel ${formatarCm(papel.largura)} × ${formatarCm(papel.altura)} cm · arte ${formatarCm(medidas.largura)} × ${formatarCm(medidas.altura)} cm · ` +
+    `${plano.maximo === 1 ? "cabe 1" : `cabem ${plano.maximo}`} por folha`;
+  $("#impressao").showModal();
+  renderFolha();
+  return true;
+}
+
+export function ligarImpressao() {
+  $("#imp-espelhar").addEventListener("change", renderFolha);
+  $("#imp-ajuste").addEventListener("change", renderFolha);
+  $("#imp-uma").addEventListener("click", () => { sessao.posicoes = sessao.posicoes.map((_, i) => (i ? null : "atual")); renderFolha(); });
+  $("#imp-cheia").addEventListener("click", () => { sessao.posicoes = sessao.posicoes.map(() => "atual"); renderFolha(); });
+  $("#imp-arquivo").addEventListener("change", (e) => {
+    const arquivo = e.target.files[0];
+    e.target.value = "";
+    if (!arquivo || !sessao) return;
+    const chave = `arquivo:${sessao.fontes.size}`;
+    sessao.fontes.set(chave, { nome: arquivo.name, carregar: async () => arquivo });
+    sessao.posicoes[Number(e.target.dataset.posicao)] = chave;
+    renderFolha();
+  });
+  $("#imp-imprimir").addEventListener("click", async () => {
+    $("#imp-status").textContent = "Preparando a folha…";
+    try {
+      await imprimirFolha(await folhaPronta(), sessao.papel);
+      $("#imp-status").textContent = "";
+    } catch {
+      $("#imp-status").textContent = "Não consegui preparar a folha.";
+    }
+  });
+  $("#imp-baixar").addEventListener("click", async () => {
+    $("#imp-status").textContent = "Montando o arquivo…";
+    try {
+      const bytes = new Uint8Array(await (await folhaPronta()).arrayBuffer());
+      baixar(new Blob([pngComDpi(bytes, DPI)], { type: "image/png" }), `${sessao.nome}-folha.png`);
+      $("#imp-status").textContent = "";
+    } catch {
+      $("#imp-status").textContent = "Não consegui montar o arquivo.";
+    }
+  });
+  window.addEventListener("afterprint", () => $("#folha-impressao").replaceChildren());
+}

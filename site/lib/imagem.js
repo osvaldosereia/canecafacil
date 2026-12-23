@@ -1,6 +1,6 @@
 // Utilidades de imagem no navegador (canvas).
 
-import { planoImpressao } from "./medidas.js";
+import { planoFolha } from "./medidas.js";
 
 export function blobParaBase64(blob) {
   return new Promise((resolve, reject) => {
@@ -67,26 +67,117 @@ export async function miniatura(blob, largura = 480) {
   return canvasParaBlob(canvas, "image/webp", 0.82);
 }
 
-/** Folha pronta para imprimir: arte no tamanho exato, centralizada, girada e espelhada se preciso. */
-export async function montarFolha(blobArte, config, dpi = 300) {
-  const { papel, arte, espelhar } = config;
-  const plano = planoImpressao(papel, arte);
-  const px = (mm) => Math.round((mm / 25.4) * dpi);
+const pixels = (mm, dpi) => Math.round((mm / 25.4) * dpi);
+
+function folhaEmBranco(papel, dpi) {
   const canvas = document.createElement("canvas");
-  canvas.width = px(papel.largura);
-  canvas.height = px(papel.altura);
+  canvas.width = pixels(papel.largura, dpi);
+  canvas.height = pixels(papel.altura, dpi);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  const bmp = await createImageBitmap(blobArte);
-  ctx.save();
-  ctx.translate(px(plano.x + plano.caixa.largura / 2), px(plano.y + plano.caixa.altura / 2));
-  if (espelhar) ctx.scale(-1, 1);
-  if (plano.girar) ctx.rotate(Math.PI / 2);
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(bmp, -px(arte.largura) / 2, -px(arte.altura) / 2, px(arte.largura), px(arte.altura));
+  return { canvas, ctx };
+}
+
+/** Risquinhos nos quatro cantos, por fora da arte, para guiar o corte. */
+function marcasDeCorte(ctx, { x, y }, caixa, dpi) {
+  const px = (mm) => (mm / 25.4) * dpi;
+  const [perto, longe] = [0.3, 2];
+  ctx.strokeStyle = "#555";
+  ctx.lineWidth = Math.max(1, px(0.2));
+  ctx.beginPath();
+  for (const [cx, sx] of [[x, -1], [x + caixa.largura, 1]]) {
+    for (const [cy, sy] of [[y, -1], [y + caixa.altura, 1]]) {
+      ctx.moveTo(px(cx + sx * perto), px(cy));
+      ctx.lineTo(px(cx + sx * longe), px(cy));
+      ctx.moveTo(px(cx), px(cy + sy * perto));
+      ctx.lineTo(px(cx), px(cy + sy * longe));
+    }
+  }
+  ctx.stroke();
+}
+
+/**
+ * Folha pronta para imprimir. `imagens[i]` é o ImageBitmap da posição i (ou null = vazia).
+ * ajuste: "inteira" mostra a imagem toda; "preencher" cobre a área e corta as sobras.
+ * A imagem nunca é esticada.
+ */
+export function montarFolha(imagens, { papel, arte, espelhar, ajuste = "inteira" }, dpi = 300) {
+  const plano = planoFolha(papel, arte);
+  const { canvas, ctx } = folhaEmBranco(papel, dpi);
+  const px = (mm) => pixels(mm, dpi);
+  plano.posicoes.forEach((posicao, i) => {
+    const bmp = imagens[i];
+    if (!bmp) return;
+    const largura = px(arte.largura);
+    const altura = px(arte.altura);
+    const escala = (ajuste === "preencher" ? Math.max : Math.min)(largura / bmp.width, altura / bmp.height);
+    ctx.save();
+    ctx.translate(px(posicao.x + plano.caixa.largura / 2), px(posicao.y + plano.caixa.altura / 2));
+    if (espelhar) ctx.scale(-1, 1);
+    if (plano.girar) ctx.rotate(Math.PI / 2);
+    ctx.beginPath();
+    ctx.rect(-largura / 2, -altura / 2, largura, altura);
+    ctx.clip();
+    ctx.drawImage(bmp, (-bmp.width * escala) / 2, (-bmp.height * escala) / 2, bmp.width * escala, bmp.height * escala);
+    ctx.restore();
+    marcasDeCorte(ctx, posicao, plano.caixa, dpi);
+  });
+  return canvas;
+}
+
+/** Folha para conferir medida, margem, cores e sentido da impressão antes de gastar caneca. */
+export function montarFolhaTeste({ papel, espelhar }, dpi = 300) {
+  const { canvas, ctx } = folhaEmBranco(papel, dpi);
+  const px = (mm) => (mm / 25.4) * dpi;
+  const texto = (t, x, y, mm = 3.5, peso = "") => {
+    ctx.fillStyle = "#000";
+    ctx.font = `${peso} ${px(mm)}px sans-serif`;
+    ctx.fillText(t, px(x), px(y), px(papel.largura - x - 6));
+  };
+  ctx.strokeStyle = "#000";
+  ctx.lineWidth = px(0.25);
+  ctx.strokeRect(px(5), px(5), px(papel.largura - 10), px(papel.altura - 10));
+
+  texto("Folha de teste — Caneca Fácil", 12, 16, 6, "bold");
+  texto("1. O contorno fino deve aparecer inteiro nos quatro lados.", 12, 24);
+  texto("2. Meça as duas réguas: cada uma deve ter o tamanho indicado.", 12, 30);
+
+  const regua = Math.max(30, Math.min(100, Math.floor((papel.largura - 30) / 10) * 10));
+  const risco = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(px(x1), px(y1)); ctx.lineTo(px(x2), px(y2)); ctx.stroke(); };
+  risco(15, 45, 15 + regua, 45);
+  risco(15, 52, 15, 52 + regua);
+  for (let mm = 0; mm <= regua; mm += 5) {
+    const t = mm % 10 ? 1.5 : 3;
+    risco(15 + mm, 45 - t, 15 + mm, 45);
+    risco(15, 52 + mm, 15 + t, 52 + mm);
+  }
+  texto(`${regua / 10} cm`, 17 + regua, 46);
+  texto(`${regua / 10} cm`, 12, 57 + regua);
+
+  const topo = 66 + regua;
+  texto("3. Prense este bloco numa caneca de teste: cores e leitura do texto.", 12, topo);
+  const cores = ["#00aeef", "#ec008c", "#fff200", "#000000", "#e30613", "#009640", "#1d2088", "#f28c28",
+    "#8d5524", "#c68642", "#e0ac69", "#ffdbac", "#404040", "#808080", "#bfbfbf"];
+  const lado = (papel.largura - 24) / cores.length;
+  cores.forEach((cor, i) => {
+    ctx.fillStyle = cor;
+    ctx.fillRect(px(12 + i * lado), px(topo + 5), px(lado), px(14));
+  });
+  ctx.save();
+  ctx.translate(px(papel.largura / 2), px(topo + 30));
+  if (espelhar) ctx.scale(-1, 1);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#000";
+  ctx.font = `bold ${px(6)}px sans-serif`;
+  ctx.fillText("NA CANECA, ESTA FRASE LÊ CERTO", 0, 0, px(papel.largura - 30));
   ctx.restore();
-  return { canvas, plano, blob: await canvasParaBlob(canvas, "image/png") };
+  return canvas;
+}
+
+export function canvasParaPng(canvas) {
+  return canvasParaBlob(canvas, "image/png");
 }
 
 export function baixar(blob, nome) {

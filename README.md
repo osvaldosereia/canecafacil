@@ -22,7 +22,13 @@ Todas as imagens são geradas em qualidade `low`.
 | Espelhar | ligado | a sublimação transfere a imagem invertida |
 | Pixels | 2480 × 1120 px | 300 DPI, múltiplos de 16 (exigência do gerador), até 2560 × 1440 px |
 
-A arte é impressa no tamanho exato, centralizada, e girada 90° automaticamente se só couber assim.
+## Impressão
+
+O botão **Imprimir** (na aba Criar ou na Vitrine) abre uma prévia da folha. No A4 com a arte padrão cabem **duas artes**, giradas 90°, com 5 mm de margem (mínimo de 3 mm) e marcas de corte. Cada posição pode receber a arte atual, uma do acervo, uma imagem do computador ou ficar vazia.
+
+- **Já tenho a arte pronta**: imprime uma imagem sem gerar nada. A imagem nunca é esticada.
+- **Ajustes → Imprimir folha de teste**: confere margem, medida, cores e o sentido do texto.
+- Na janela do navegador, use escala **100%** e margens **Nenhuma**.
 
 ## Peças
 
