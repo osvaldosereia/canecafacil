@@ -2,7 +2,7 @@
 // Sem login: quem abrir o site usa. O que protege a conta é o limite diário de
 // imagens (LIMITE_DIARIO) e o fato de "excluir" apenas esconder a arte.
 
-const IMAGE_MODEL = "gpt-image-2.5-flare";
+const IMAGE_MODEL = "gpt-image-2.6-flare";
 const IMAGE_QUALITY = "low";
 const LIMITE_DIARIO = 60; // imagens geradas por dia; 0 = sem limite
 const BUCKET = "caneca-facil";
@@ -253,6 +253,7 @@ async function gerarImagem(prompt: string, tamanho: string, imagens: File[], com
   }
   const corpo = await resposta.json().catch(() => ({})) as {
     data?: Array<{ b64_json?: string }>;
+    usage?: unknown;
     error?: { message?: string; code?: string };
   };
   if (!resposta.ok) {
@@ -262,6 +263,8 @@ async function gerarImagem(prompt: string, tamanho: string, imagens: File[], com
       : "O gerador de imagens falhou (" + resposta.status + "). Tente de novo.";
     throw new ErroPedido(502, motivo);
   }
+  // tokens de cada imagem, para saber quanto custa (aparece nos logs da função)
+  console.log("[caneca-studio] uso", IMAGE_MODEL, tamanho, imagens.length, JSON.stringify(corpo.usage ?? null));
   const b64 = corpo.data?.[0]?.b64_json;
   if (!b64) throw new ErroPedido(502, "O gerador não devolveu imagem. Tente de novo.");
   return b64;

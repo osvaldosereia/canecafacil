@@ -85,7 +85,15 @@
             </div>
             <div class="faixa"><canvas id="previa-arte" aria-label="Prévia da arte"></canvas></div>
             <p class="mini">Arraste a imagem ou o texto para posicionar.</p>
+            <p id="rotulo-versoes" class="mini" hidden>Versões (toque para voltar a uma anterior):</p>
             <div id="variacoes" class="miniaturas"></div>
+            <form id="form-ajuste" class="ajuste" hidden>
+              <label class="campo">Quer mudar algo? Escreva suas observações
+                <textarea id="pedido-ajuste" rows="3" maxlength="1500" placeholder="Ex.: fundo azul claro, tirar o balão e deixar o cachorro maior"></textarea>
+              </label>
+              <button id="ajustar">Gerar nova versão com os ajustes</button>
+              <p class="mini">A IA recebe a imagem atual. O texto escrito no editor não é enviado e continua editável.</p>
+            </form>
             <div class="botoes" id="acoes-arte" hidden>
               <button type="button" id="aprovar" class="primario">Aprovar e gerar mockup</button>
               <button type="button" id="imprimir-atual">🖨 Imprimir</button>
@@ -112,12 +120,6 @@
               </label>
               <label class="campo">Cor do fundo<input id="fundo" type="color"></label>
             </div>
-            <form id="form-ajuste" class="campo">Ajustar a imagem com IA
-              <div class="linha">
-                <input id="pedido-ajuste" maxlength="500" placeholder="Ex.: trocar o fundo para azul">
-                <button id="ajustar">Ajustar</button>
-              </div>
-            </form>
             <label class="campo">Texto
               <textarea id="texto" rows="2" maxlength="200" placeholder="Ex.: Melhor pai do mundo"></textarea>
             </label>

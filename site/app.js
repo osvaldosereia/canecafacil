@@ -296,11 +296,12 @@ function renderPrevia() {
 
 // ---------- criar: gerar arte e mockup ----------
 async function pedirImagem(chave, prompt, tamanho, obterBlobs, texto) {
-  await ocupado(texto, async () => {
+  return ocupado(texto, async () => {
     const blobs = await obterBlobs();
     const imagens = await Promise.all(blobs.map(async (b) => ({ base64: await blobParaBase64(b), tipo: b.type })));
     const r = await chamar({ acao: "arte", prompt, tamanho, imagens });
     await adicionarVersao(chave, base64ParaBlob(r.imagem, r.tipo));
+    return true;
   });
 }
 
@@ -318,8 +319,9 @@ async function ajustarComIA(evento) {
   const imagem = imagemAtual(camadaAtiva());
   if (!pedido || !imagem) return;
   const { pixels } = pedidoAtual();
-  await pedirImagem(alvo(), montarPromptAjuste(pedido), pixels.tamanho,
-    async () => [await prepararInspiracao(imagem.blob, 2048)], "Ajustando com IA…");
+  const feito = await pedirImagem(alvo(), montarPromptAjuste(pedido), pixels.tamanho,
+    async () => [await prepararInspiracao(imagem.blob, 2048)], "Gerando a nova versão… (cerca de 30 a 60 s)");
+  if (feito) $("#pedido-ajuste").value = ""; // se falhar, o que foi escrito fica
 }
 
 function limparMockup() {

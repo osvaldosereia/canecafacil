@@ -110,7 +110,9 @@ export function renderEditor() {
   const temImagem = Boolean(imagemAtual(camada));
   $("#tirar-imagem").disabled = $("#centralizar").disabled = !temImagem;
   $("#zoom").disabled = $("#encaixe").disabled = !temImagem;
-  $("#ajustar").disabled = !temImagem;
+  $("#form-ajuste").hidden = !temImagem;
+  $("#ajustar").textContent = projeto.modo === "unica" ? "Gerar nova versão com os ajustes" : `Ajustar o ${NOMES[alvo()]}`;
+  $("#rotulo-versoes").hidden = camada.versoes.length < 2;
   $("#zoom").value = camada.zoom;
   $("#encaixe").value = camada.encaixe;
   $("#fundo").value = camada.fundo;

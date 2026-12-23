@@ -13,7 +13,7 @@ Não há login: abra o site e use.
 
 **Acesso aberto:** quem tiver o endereço gera imagens (pagas na conta da OpenAI), vê, altera e exclui artes. O que limita o estrago: no máximo 60 imagens por dia (`LIMITE_DIARIO` na função) e excluir apenas esconde a arte (coluna `excluida_em`).
 
-Todas as imagens são geradas em qualidade `low`.
+Todas as imagens são geradas com o modelo `gpt-image-2.6-flare` em qualidade `low`. Depois de gerar, dá para escrever observações e pedir uma nova versão; as anteriores continuam disponíveis.
 
 ## Medidas (editáveis em Ajustes)
 
