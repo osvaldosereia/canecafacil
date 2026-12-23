@@ -35,6 +35,7 @@ Em **Criar**, escolha **Arte única** ou **Dois lados separados**. Cada lado tem
 O botão **Imprimir** (na aba Criar ou na Vitrine) abre uma prévia da folha. O padrão é a faixa já cortada de 10 × 24,7 cm numa Epson L1250, com uma arte de 21 × 9,5 cm. A arte pode ocupar o papel inteiro (**Ajustes → Papel inteiro**, 24,7 × 10 cm); o que a impressora alcança nas bordas aparece na folha de teste. No A4 cabem duas, com marcas de corte. Cada posição pode receber a arte atual, uma do acervo, uma imagem do computador ou ficar vazia.
 
 - **Tamanho e posição na folha**: aumenta, reduz e move a arte; **Sair das bordas** amplia até passar 2 mm do papel (o que passa é cortado). Sem a opção *sem bordas* da impressora, sobra um filete branco.
+- Na folha e no JPG, os fundos quase brancos saem em branco puro.
 - **Já tenho a arte pronta**: imprime uma imagem sem gerar nada. A imagem nunca é esticada.
 - **Ajustes → Imprimir folha de teste**: confere bordas, medida, cores e o sentido do texto.
 - Na janela do navegador, use escala **100%** e margens **Nenhuma**.

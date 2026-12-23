@@ -6,6 +6,7 @@ import { pngComDpi } from "../site/lib/png.js";
 import { areaDoAlvo, posicaoImagem, camadaVazia } from "../site/lib/composicao.js";
 import { montarPromptArte, montarPromptMockup } from "../site/lib/prompt.js";
 import { normalizarConfig, configPadrao, filtrarItens } from "../site/lib/acervo.js";
+import { clarearFundo } from "../site/lib/branco.js";
 import { jpgComDpi } from "../site/lib/jpg.js";
 import { areaNaImagem, areaNaTela } from "../site/lib/marca.js";
 import { montarPromptArea } from "../site/lib/prompt.js";
@@ -186,4 +187,12 @@ test("sair das bordas: a arte ampliada passa 2 mm de cada lado do papel", () => 
   assert.ok(caixa.largura * zoom >= PADRAO.papel.largura + 4 - 1e-9);
   assert.ok(caixa.altura * zoom >= PADRAO.papel.altura + 4 - 1e-9);
   assert.ok(zoom > 1.19 && zoom < 1.2);
+});
+
+test("impressão: quase branco vira branco puro e as cores ficam como estão", () => {
+  const dados = new Uint8ClampedArray([253, 254, 253, 255, 244, 250, 246, 255, 240, 250, 255, 255, 200, 30, 40, 255]);
+  clarearFundo(dados);
+  assert.deepEqual([...dados.subarray(0, 4)], [255, 255, 255, 255]);
+  assert.ok(dados[4] > 244 && dados[4] < 255, "passagem suave");
+  assert.deepEqual([...dados.subarray(8)], [240, 250, 255, 255, 200, 30, 40, 255]);
 });

@@ -2,6 +2,7 @@
 
 import { planoFolha } from "./medidas.js";
 import { jpgComDpi } from "./jpg.js";
+import { clarearFundo } from "./branco.js";
 
 export function blobParaBase64(blob) {
   return new Promise((resolve, reject) => {
@@ -104,6 +105,12 @@ export async function miniatura(blob, largura = 480) {
 
 const pixels = (mm, dpi) => Math.round((mm / 25.4) * dpi);
 
+function fundoBranco(canvas, ctx) {
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  clarearFundo(pixels.data);
+  ctx.putImageData(pixels, 0, 0);
+}
+
 function folhaEmBranco(papel, dpi) {
   const canvas = document.createElement("canvas");
   canvas.width = pixels(papel.largura, dpi);
@@ -162,6 +169,7 @@ export function montarFolha(imagens, { papel, arte, espelhar, ajuste = "inteira"
     const cortado = papel.largura - plano.caixa.largura <= 10; // papel já na largura da arte
     if (!cortado) marcasDeCorte(ctx, posicao, plano.caixa, dpi);
   });
+  fundoBranco(canvas, ctx);
   return canvas;
 }
 
@@ -229,6 +237,7 @@ export async function baixarJpg(blob, nome, larguraMm) {
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(bmp, 0, 0);
+  fundoBranco(canvas, ctx);
   let bytes = new Uint8Array(await (await canvasParaBlob(canvas, "image/jpeg", 0.95)).arrayBuffer());
   if (larguraMm) bytes = jpgComDpi(bytes, bmp.width / (larguraMm / 25.4));
   baixar(new Blob([bytes], { type: "image/jpeg" }), `${nome}.jpg`);
