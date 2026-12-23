@@ -2,165 +2,218 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Caneca Fácil — Criador de artes</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Caneca Fácil: criador de artes</title>
   <meta name="robots" content="noindex">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-title" content="Caneca Fácil">
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icone-180.png">
+  <link rel="manifest" href="site.webmanifest">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Dancing+Script:wght@700&family=Fredoka:wght@600&family=Montserrat:wght@800&family=Pacifico&family=Playfair+Display:wght@700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Dancing+Script:wght@700&family=Figtree:wght@400;500;600;700&family=Fredoka:wght@600&family=Montserrat:wght@800&family=Pacifico&family=Playfair+Display:wght@700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <svg hidden>
+    <symbol id="i-caneca" viewBox="0 0 24 24"><path d="M4 6h12v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM16 9h2a3 3 0 0 1 0 6h-2"/></symbol>
+    <symbol id="i-criar" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="i-vitrine" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-imagem" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4 3.5 3 3-2.5 4.5 3.5"/></symbol>
+    <symbol id="i-imprimir" viewBox="0 0 24 24"><path d="M7 9V4h10v5M7 17H4.5V9.5h15V17H17M7 14h10v6H7z"/></symbol>
+    <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></symbol>
+    <symbol id="i-corrigir" viewBox="0 0 24 24"><path d="m14.5 5.5 4 4L8.5 19.5l-4.5.5.5-4.5z"/></symbol>
+    <symbol id="i-texto" viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></symbol>
+    <symbol id="i-fechar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-lixo" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7"/></symbol>
+    <symbol id="i-marcar" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/></symbol>
+    <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4.5 4.5"/></symbol>
+  </svg>
+
   <header class="topo">
-    <strong class="marca">☕ Caneca Fácil</strong>
-    <nav class="abas" role="tablist">
-      <button role="tab" data-aba="criar" aria-selected="true">Criar</button>
-      <button role="tab" data-aba="vitrine">Vitrine</button>
-      <button role="tab" data-aba="ajustes">Ajustes</button>
+    <strong class="marca"><img src="icone.svg" alt="" width="30" height="30">Caneca Fácil</strong>
+    <nav class="abas" role="tablist" aria-label="Áreas do site">
+      <button role="tab" data-aba="criar" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-criar"/></svg>Criar</button>
+      <button role="tab" data-aba="vitrine"><svg class="ic" aria-hidden="true"><use href="#i-vitrine"/></svg>Vitrine</button>
+      <button role="tab" data-aba="ajustes"><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg>Ajustes</button>
     </nav>
   </header>
 
-  <main>
+<main>
     <!-- CRIAR -->
-    <section id="aba-criar" class="aba">
+    <section id="aba-criar" class="aba" data-passo="pedido">
+      <div class="passos" role="group" aria-label="Etapas">
+        <button type="button" data-ir-passo="pedido">1. Pedido</button>
+        <button type="button" data-ir-passo="arte">2. Arte e impressão</button>
+      </div>
+
+      <div class="formato">
+        <div class="segmentos" role="group" aria-label="Formato da arte">
+          <button type="button" data-modo="unica">Arte única</button>
+          <button type="button" data-modo="lados">Dois lados</button>
+        </div>
+        <div id="lados" class="segmentos" role="group" aria-label="Lado em edição" hidden>
+          <button type="button" data-lado="esq">Lado esquerdo</button>
+          <button type="button" data-lado="dir">Lado direito</button>
+        </div>
+        <button type="button" id="arte-pronta" class="discreto"><svg class="ic" aria-hidden="true"><use href="#i-imprimir"/></svg>Imprimir arte pronta</button>
+        <input id="arquivo-pronto" type="file" accept="image/*" hidden>
+      </div>
+
       <div class="criar">
-        <div class="coluna">
+        <div class="coluna coluna-pedido">
           <div class="cartao">
-            <div class="segmentos">
-              <button type="button" data-modo="unica">Arte única</button>
-              <button type="button" data-modo="lados">Dois lados separados</button>
-            </div>
-            <div id="lados" class="segmentos" hidden>
-              <button type="button" data-lado="esq">Lado esquerdo<small>alça à esquerda</small></button>
-              <button type="button" data-lado="dir">Lado direito<small>alça à direita</small></button>
-            </div>
-          </div>
+            <section class="bloco">
+              <h2>Imagem de inspiração</h2>
+              <label id="soltar" class="soltar" tabindex="0">
+                <input id="arquivo" type="file" accept="image/*" multiple hidden>
+                <svg class="ic" aria-hidden="true"><use href="#i-imagem"/></svg>
+                <span><b>Escolher imagens</b><span class="so-mouse">ou arraste e cole aqui (Ctrl+V)</span><span class="so-toque">da galeria ou da câmera</span></span>
+              </label>
+              <div id="inspiracoes" class="miniaturas"></div>
+            </section>
 
-          <div class="cartao">
-            <h2>1. Inspiração</h2>
-            <label id="soltar" class="soltar" tabindex="0">
-              <input id="arquivo" type="file" accept="image/*" multiple hidden>
-              <span>Arraste, cole (Ctrl+V) ou <u>escolha</u> a imagem de inspiração</span>
-            </label>
-            <div id="inspiracoes" class="miniaturas"></div>
-          </div>
+            <section class="bloco">
+              <h2><label for="extra">O que você quer nesta caneca</label></h2>
+              <textarea id="extra" rows="3" maxlength="1500" placeholder='Ex.: escrever "Feliz Dia dos Pais, Zé!" com tema de churrasco'></textarea>
+              <p class="mini">Escreva os nomes entre aspas, exatamente como devem sair.</p>
+            </section>
 
-          <div class="cartao">
-            <div class="titulo-linha">
-              <h2>2. Comandos</h2>
-              <span class="mini"><span id="qtd-marcados">0</span> marcados ·
-                <button class="link" id="marcar-nenhum">desmarcar todos</button></span>
-            </div>
-            <input id="busca-comando" type="search" placeholder="Buscar comando: natal, café, aquarela…" aria-label="Buscar comando">
-            <div id="comandos" class="comandos"></div>
-            <div id="marcados" class="chips"></div>
-            <p class="mini comandos-links">
-              <button type="button" class="link" id="gerenciar">Editar ou apagar comandos</button>
-              <button type="button" class="link" id="restaurar" hidden></button>
-            </p>
-            <form id="novo-comando" class="novo-comando">
-              <input id="texto-comando" placeholder="Criar um comando seu" maxlength="300">
-              <div class="linha">
-                <select id="grupo-comando" aria-label="Categoria do comando"></select>
-                <button>Salvar</button>
+            <section class="bloco">
+              <div class="titulo-linha">
+                <h2>Comandos prontos</h2>
+                <span class="mini" id="resumo-marcados" hidden><span id="qtd-marcados"></span>
+                  <button type="button" class="link" id="marcar-nenhum">limpar</button></span>
               </div>
-            </form>
-            <label class="campo">Instrução só desta vez (opcional)
-              <textarea id="extra" rows="2" maxlength="1500" placeholder='Ex.: escrever "Feliz Dia dos Pais, Zé!"'></textarea>
-            </label>
-            <details class="mini"><summary>Ver prompt que será enviado</summary><pre id="previa-prompt"></pre></details>
+              <div class="com-icone"><svg class="ic" aria-hidden="true"><use href="#i-busca"/></svg><input id="busca-comando" type="search" placeholder="Buscar: natal, café, aquarela" aria-label="Buscar comando"></div>
+              <div id="grupos" class="grupos" role="group" aria-label="Categorias de comandos"></div>
+              <div id="comandos" class="comandos"></div>
+              <div id="marcados" class="marcados"></div>
+              <details class="dobra">
+                <summary>Criar ou editar comandos</summary>
+                <form id="novo-comando" class="novo-comando">
+                  <input id="texto-comando" placeholder="Escreva um comando seu" aria-label="Novo comando" maxlength="300">
+                  <div class="linha">
+                    <select id="grupo-comando" aria-label="Categoria do comando"></select>
+                    <button>Salvar</button>
+                  </div>
+                </form>
+                <p class="comandos-links">
+                  <button type="button" class="link" id="gerenciar">Editar ou apagar comandos</button>
+                  <button type="button" class="link" id="restaurar" hidden></button>
+                </p>
+              </details>
+              <details class="dobra"><summary>Ver o texto que vai para a IA</summary><pre id="previa-prompt"></pre></details>
+            </section>
           </div>
 
-          <button id="gerar" class="primario grande">Gerar arte com IA</button>
-          <p id="info-medidas" class="mini centro"></p>
-          <p class="centro"><button type="button" id="arte-pronta" class="link">Já tenho a arte pronta: imprimir</button></p>
-          <input id="arquivo-pronto" type="file" accept="image/*" hidden>
+          <div class="barra-gerar">
+            <button id="gerar" class="primario grande">Gerar arte com IA</button>
+            <p id="info-medidas" class="mini"></p>
+          </div>
         </div>
 
-        <div class="coluna">
+        <div class="coluna coluna-arte">
           <div class="cartao" id="resultado">
             <div class="titulo-linha">
-              <h2>3. Arte</h2>
-              <button type="button" class="link mini" id="recomecar">começar do zero</button>
+              <h2>Sua arte</h2>
+              <button type="button" class="link" id="recomecar">Começar do zero</button>
             </div>
-            <div class="faixa"><canvas id="previa-arte" aria-label="Prévia da arte"></canvas></div>
-            <p class="mini">Arraste a imagem ou o texto para posicionar.</p>
-            <p id="rotulo-versoes" class="mini" hidden>Versões (toque para voltar a uma anterior):</p>
+            <div class="palco">
+              <canvas id="previa-arte" aria-label="Prévia da arte"></canvas>
+              <p id="dica-palco" class="dica-palco"></p>
+            </div>
+            <p id="rotulo-versoes" class="mini" hidden>Versões: toque para voltar a uma anterior</p>
             <div id="variacoes" class="miniaturas"></div>
-            <form id="form-ajuste" class="ajuste" hidden>
-              <div class="marcacao">
-                <button type="button" id="marcar-area">✏️ Marcar a área a corrigir</button>
-                <button type="button" class="link mini" id="tirar-marca" hidden>tirar marcação</button>
-              </div>
-              <p class="mini">Para corrigir um nome ou um detalhe, marque a área em volta dele. Sem marcar, a IA costuma repetir o erro.</p>
-              <label class="campo">Quer mudar algo? Escreva suas observações
-                <textarea id="pedido-ajuste" rows="3" maxlength="1500" placeholder='Ex.: escrever o nome "Mariana" em rosa; ou: fundo azul claro'></textarea>
-              </label>
-              <button id="ajustar">Gerar nova versão com os ajustes</button>
-              <p class="mini">A IA recebe a imagem atual. O texto escrito no editor não é enviado e continua editável.</p>
-            </form>
-            <div class="botoes" id="acoes-arte" hidden>
+            <div class="botoes acoes" id="acoes-arte" hidden>
               <button type="button" id="aprovar" class="primario">Aprovar e gerar mockup</button>
-              <button type="button" id="imprimir-atual">🖨 Imprimir</button>
-              <button type="button" id="baixar-atual">Baixar arte (JPG)</button>
+              <button type="button" id="imprimir-atual"><svg class="ic" aria-hidden="true"><use href="#i-imprimir"/></svg>Imprimir</button>
+              <button type="button" id="baixar-atual"><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg>Baixar JPG</button>
             </div>
-          </div>
 
-          <div class="cartao">
-            <h2 id="editando">Editar arte única</h2>
-            <div class="botoes">
-              <button type="button" id="enviar-imagem">Enviar imagem ou foto</button>
-              <button type="button" id="tirar-imagem">Tirar imagem</button>
-              <button type="button" id="centralizar">Centralizar</button>
-            </div>
-            <input id="arquivo-lado" type="file" accept="image/*" hidden>
-            <p id="aviso-pixels" class="aviso" hidden>Imagem com poucos pixels para este tamanho: pode sair borrada.</p>
-            <div class="grade-campos">
-              <label class="campo">Zoom<input id="zoom" type="range" min="0.3" max="4" step="0.01"></label>
-              <label class="campo">Encaixe
-                <select id="encaixe">
-                  <option value="preencher">Preencher (corta sobras)</option>
-                  <option value="inteira">Imagem inteira</option>
-                </select>
-              </label>
-              <label class="campo">Cor do fundo<input id="fundo" type="color"></label>
-            </div>
-            <label class="campo">Texto
-              <textarea id="texto" rows="2" maxlength="200" placeholder="Ex.: Melhor pai do mundo"></textarea>
-            </label>
-            <div class="grade-campos">
-              <label class="campo">Fonte<select id="fonte"></select></label>
-              <label class="campo">Tamanho<input id="tamanho" type="range" min="0.05" max="0.4" step="0.005"></label>
-              <label class="campo">Cor do texto<input id="cor" type="color"></label>
-              <label class="marcar"><input id="contorno" type="checkbox"> Contorno</label>
+            <div class="ferramentas">
+              <div class="guias" role="tablist" aria-label="Ferramentas">
+                <button type="button" role="tab" data-ferramenta="corrigir"><svg class="ic" aria-hidden="true"><use href="#i-corrigir"/></svg>Corrigir</button>
+                <button type="button" role="tab" data-ferramenta="imagem"><svg class="ic" aria-hidden="true"><use href="#i-imagem"/></svg>Imagem</button>
+                <button type="button" role="tab" data-ferramenta="texto"><svg class="ic" aria-hidden="true"><use href="#i-texto"/></svg>Texto</button>
+              </div>
+
+              <div data-painel="corrigir">
+                <p id="sem-correcao" class="mini">Gere ou envie uma arte para poder corrigi-la com a IA.</p>
+                <form id="form-ajuste" class="ajuste" hidden>
+                  <div class="marcacao">
+                    <button type="button" id="marcar-area"><svg class="ic" aria-hidden="true"><use href="#i-marcar"/></svg><span id="rotulo-marcar"></span></button>
+                    <button type="button" class="link" id="tirar-marca" hidden>Tirar marcação</button>
+                  </div>
+                  <p class="mini">Nome ou detalhe errado? Marque a área inteira em volta dele. Sem marcar, a IA costuma repetir o erro.</p>
+                  <label class="campo">O que mudar
+                    <textarea id="pedido-ajuste" rows="3" maxlength="1500" placeholder='Ex.: escrever o nome "Mariana" em rosa'></textarea>
+                  </label>
+                  <button id="ajustar" class="escuro"></button>
+                </form>
+              </div>
+
+              <div data-painel="imagem">
+                <h3 id="editando" class="mini"></h3>
+                <div class="botoes">
+                  <button type="button" id="enviar-imagem"><svg class="ic" aria-hidden="true"><use href="#i-imagem"/></svg>Enviar imagem</button>
+                  <button type="button" id="centralizar">Centralizar</button>
+                  <button type="button" id="tirar-imagem">Tirar imagem</button>
+                </div>
+                <input id="arquivo-lado" type="file" accept="image/*" hidden>
+                <p id="aviso-pixels" class="aviso" hidden>Imagem com poucos pixels para este tamanho: pode sair borrada.</p>
+                <label class="campo">Zoom<input id="zoom" type="range" min="0.3" max="4" step="0.01"></label>
+                <div class="grade-campos">
+                  <label class="campo">Encaixe
+                    <select id="encaixe">
+                      <option value="preencher">Preencher</option>
+                      <option value="inteira">Imagem inteira</option>
+                    </select>
+                  </label>
+                  <label class="campo">Cor do fundo<input id="fundo" type="color"></label>
+                </div>
+              </div>
+
+              <div data-painel="texto">
+                <label class="campo">Texto sobre a arte
+                  <textarea id="texto" rows="2" maxlength="200" placeholder="Ex.: Melhor pai do mundo"></textarea>
+                </label>
+                <label class="campo">Tamanho<input id="tamanho" type="range" min="0.05" max="0.4" step="0.005"></label>
+                <div class="grade-campos">
+                  <label class="campo">Fonte<select id="fonte"></select></label>
+                  <label class="campo">Cor do texto<input id="cor" type="color"></label>
+                </div>
+                <label class="marcar"><input id="contorno" type="checkbox"> Contorno em volta das letras</label>
+              </div>
             </div>
           </div>
 
           <div class="cartao" id="mockup-cartao" hidden>
-            <h2>4. Mockup</h2>
-            <div id="mockup-espera" class="vazio">Gerando o mockup…</div>
-            <img id="mockup-img" class="mockup" alt="Mockup da caneca" hidden>
-            <form id="salvar" class="salvar" hidden>
-              <label class="campo">Título
-                <input id="titulo" required maxlength="120" placeholder="Ex.: Dia dos Pais — churrasqueiro">
-              </label>
-              <label class="campo">Categoria
-                <select id="categoria"></select>
-              </label>
-              <div class="botoes">
-                <button class="primario">Salvar no acervo</button>
-                <button type="button" id="refazer-mockup">Refazer mockup</button>
-              </div>
-            </form>
+            <h2>Mockup</h2>
+            <div class="mockup-grade">
+              <img id="mockup-img" class="mockup" alt="Mockup da caneca">
+              <form id="salvar" class="salvar">
+                <p class="mini">Dê um nome para guardar na Vitrine.</p>
+                <label class="campo">Título
+                  <input id="titulo" required maxlength="120" placeholder="Ex.: Dia dos Pais, churrasqueiro">
+                </label>
+                <label class="campo">Categoria
+                  <select id="categoria"></select>
+                </label>
+                <div class="botoes acoes">
+                  <button class="primario">Salvar no acervo</button>
+                  <button type="button" id="refazer-mockup">Refazer mockup</button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       </div>
 
       <section class="catalogo-secao">
-        <div class="titulo-linha">
-          <h2>Artes criadas</h2>
-          <span class="mini">salvas automaticamente, com ou sem mockup</span>
-        </div>
+        <h2>Artes criadas</h2>
+        <p class="mini">Toda arte gerada fica guardada aqui, mesmo sem mockup.</p>
         <p id="catalogo-info" class="mini"></p>
         <div id="catalogo" class="grade catalogo"></div>
         <p class="centro"><button type="button" id="catalogo-mais" hidden>Carregar mais</button></p>
@@ -169,16 +222,19 @@
 
     <!-- VITRINE -->
     <section id="aba-vitrine" class="aba" hidden>
-      <div class="filtros">
-        <input id="busca" type="search" placeholder="Pesquisar por título, categoria ou comando…">
-        <div id="chips-categorias" class="chips"></div>
+      <div class="cabeca-vitrine">
+        <h1>Vitrine</h1>
+        <div class="com-icone"><svg class="ic" aria-hidden="true"><use href="#i-busca"/></svg><input id="busca" type="search" placeholder="Pesquisar" aria-label="Pesquisar por título, categoria ou comando"></div>
       </div>
-      <p id="vitrine-info" class="mini"></p>
+      <div id="chips-categorias" class="grupos"></div>
+      <p id="vitrine-info" class="mini" role="status"></p>
       <div id="vitrine" class="grade"></div>
     </section>
 
     <!-- AJUSTES -->
     <section id="aba-ajustes" class="aba" hidden>
+      <h1>Ajustes</h1>
+      <p class="mini">Valem para todos que usam o site.</p>
       <div class="ajustes">
         <form id="form-medidas" class="cartao">
           <h2>Papel e arte</h2>
@@ -189,13 +245,13 @@
             <label class="campo">Largura do papel (mm)<input id="papel-l" type="number" step="0.1" min="20" max="1000" required></label>
             <label class="campo">Altura do papel (mm)<input id="papel-a" type="number" step="0.1" min="20" max="1000" required></label>
           </div>
-          <p class="mini">Tamanho da arte:</p>
-          <div class="chips">
+          <h3>Tamanho da arte</h3>
+          <div class="botoes">
             <button type="button" id="arte-caneca">Caneca (21 × 9,5 cm)</button>
             <button type="button" id="arte-inteira">Papel inteiro</button>
           </div>
-          <p class="mini">Tamanho do papel:</p>
-          <div class="chips" id="predefinicoes"></div>
+          <h3>Tamanho do papel</h3>
+          <div class="botoes" id="predefinicoes"></div>
           <label class="marcar"><input id="espelhar" type="checkbox"> Espelhar na impressão (sublimação)</label>
           <div class="previa-folha"><svg id="previa-folha"></svg><p id="previa-texto" class="mini"></p></div>
           <div class="botoes">
@@ -217,19 +273,19 @@
     </section>
   </main>
 
-  <dialog id="detalhe" class="detalhe">
-    <form method="dialog"><button class="fechar" aria-label="Fechar">×</button></form>
+  <dialog id="detalhe" class="janela">
+    <form method="dialog"><button class="fechar" aria-label="Fechar"><svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg></button></form>
     <div id="detalhe-conteudo"></div>
   </dialog>
 
-  <dialog id="impressao" class="detalhe">
-    <form method="dialog"><button class="fechar" aria-label="Fechar">×</button></form>
+  <dialog id="impressao" class="janela">
+    <form method="dialog"><button class="fechar" aria-label="Fechar"><svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg></button></form>
     <h2>Imprimir</h2>
     <p id="imp-medidas" class="mini"></p>
     <div class="impressao-grade">
-      <div><canvas id="imp-previa" aria-label="Prévia da folha"></canvas></div>
+      <div class="imp-papel"><canvas id="imp-previa" aria-label="Prévia da folha"></canvas></div>
       <div>
-        <div id="imp-atalhos" class="chips">
+        <div id="imp-atalhos" class="botoes">
           <button type="button" id="imp-uma">1 cópia</button>
           <button type="button" id="imp-cheia">Folha cheia</button>
         </div>
@@ -241,32 +297,60 @@
           </select>
         </label>
         <label class="marcar"><input id="imp-espelhar" type="checkbox"> Espelhar (sublimação)</label>
-        <fieldset class="na-folha">
-          <legend>Tamanho e posição na folha</legend>
-          <button type="button" id="imp-cobrir">Sair das bordas (cobrir o papel todo)</button>
-          <label class="campo">Tamanho: <output id="imp-zoom-valor"></output>
-            <input type="range" id="imp-zoom" min="50" max="200" step="0.5" value="100"></label>
-          <label class="campo">Mover para os lados: <output id="imp-dx-valor"></output>
-            <input type="range" id="imp-dx" min="-40" max="40" step="0.5" value="0"></label>
-          <label class="campo">Mover para cima ou para baixo: <output id="imp-dy-valor"></output>
-            <input type="range" id="imp-dy" min="-60" max="60" step="0.5" value="0"></label>
-          <button type="button" id="imp-normal" class="link mini">voltar ao normal</button>
-          <p class="mini">A prévia é o papel: o que passa dela é cortado.</p>
-        </fieldset>
-        <p id="imp-aviso" class="aviso" hidden></p>
-        <p class="mini">Na janela de impressão: o mesmo tamanho de papel, escala <b>100%</b> e margens <b>Nenhuma</b> (e <b>sem bordas</b>, se a impressora oferecer; sem isso sobra um filete branco de uns 3 mm). Faixa de 10 × 24,7 cm: cadastre antes como tamanho definido pelo usuário nas preferências da impressora.</p>
         <div class="botoes">
-          <button type="button" id="imp-imprimir" class="primario">Imprimir</button>
-          <button type="button" id="imp-baixar">Baixar folha (PNG)</button>
+          <button type="button" id="imp-cobrir">Sair das bordas</button>
+          <button type="button" id="imp-normal">Tamanho normal</button>
         </div>
-        <p id="imp-status" class="mini"></p>
+        <details class="dobra">
+          <summary>Ajustar tamanho e posição</summary>
+          <label class="campo"><span>Tamanho <output id="imp-zoom-valor"></output></span>
+            <input type="range" id="imp-zoom" min="50" max="200" step="0.5" value="100"></label>
+          <label class="campo"><span>Mover para os lados <output id="imp-dx-valor"></output></span>
+            <input type="range" id="imp-dx" min="-40" max="40" step="0.5" value="0"></label>
+          <label class="campo"><span>Mover para cima ou para baixo <output id="imp-dy-valor"></output></span>
+            <input type="range" id="imp-dy" min="-60" max="60" step="0.5" value="0"></label>
+          <p class="mini">A prévia é o papel: o que passa dela é cortado.</p>
+        </details>
+        <details class="dobra">
+          <summary>Como configurar a impressora</summary>
+          <ul class="mini">
+            <li>Papel do mesmo tamanho, escala <b>100%</b> e margens <b>Nenhuma</b>.</li>
+            <li>Faixa de 10 × 24,7 cm: cadastre antes como tamanho definido pelo usuário nas preferências da impressora.</li>
+            <li>Marque <b>sem bordas</b>, se a impressora oferecer. Sem isso, sobra um filete branco de uns 3 mm.</li>
+            <li>Papel com verso rosa: em regra, imprima no lado branco.</li>
+          </ul>
+        </details>
+        <p id="imp-aviso" class="aviso" hidden></p>
+      </div>
+    </div>
+    <div class="rodape-janela">
+      <p id="imp-status" class="mini" role="status"></p>
+      <div class="botoes acoes">
+        <button type="button" id="imp-imprimir" class="primario"><svg class="ic" aria-hidden="true"><use href="#i-imprimir"/></svg>Imprimir</button>
+        <button type="button" id="imp-baixar"><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg>Baixar folha (PNG)</button>
       </div>
     </div>
     <input id="imp-arquivo" type="file" accept="image/*" hidden>
   </dialog>
 
-  <div id="ocupado" class="ocupado" hidden><div class="girando"></div><p id="ocupado-texto">Aguarde…</p></div>
-  <div id="aviso" class="toast" hidden></div>
+  <dialog id="pergunta" class="pergunta">
+    <form method="dialog">
+      <h2 id="pergunta-titulo"></h2>
+      <p id="pergunta-texto"></p>
+      <textarea id="pergunta-campo" rows="3" aria-labelledby="pergunta-titulo"></textarea>
+      <div class="botoes">
+        <button value="" formnovalidate>Cancelar</button>
+        <button value="sim" id="pergunta-ok" class="primario"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="ocupado" class="ocupado">
+    <div class="girando"></div>
+    <p id="ocupado-texto" role="status">Aguarde…</p>
+    <p id="ocupado-tempo" class="mini"></p>
+  </dialog>
+  <div id="aviso" class="toast" popover="manual" role="status"></div>
   <div id="folha-impressao" class="folha-impressao"></div>
 
   <script type="module" src="app.js"></script>

@@ -65,7 +65,7 @@ function renderPosicoes() {
     });
     const rotulo = document.createElement("label");
     rotulo.className = "campo";
-    rotulo.append(`Posição ${i + 1}`, select);
+    rotulo.append(s.posicoes.length > 1 ? `Posição ${i + 1}` : "Imagem", select);
     return rotulo;
   }));
 }

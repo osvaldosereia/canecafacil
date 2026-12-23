@@ -11,9 +11,10 @@ import {
 import { abrirImpressao, imprimirTeste, ligarImpressao } from "./impressao.js";
 import { ligarCatalogo, carregarCatalogo, guardarNoCatalogo } from "./catalogo.js";
 import {
-  NOMES, projeto, alvo, camadaAtiva, temArte, limparProjeto, adicionarVersao, comporArte, renderEditor, ligarEditor, marcaAtual, tirarMarca,
+  NOMES, projeto, usarFerramenta, alvo, camadaAtiva, temArte, limparProjeto, adicionarVersao, comporArte, renderEditor, ligarEditor, marcaAtual, tirarMarca,
 } from "./editor.js";
 import { areaDoAlvo, imagemAtual } from "./lib/composicao.js";
+import { el, icone, aviso, ocupado, perguntar, ligarJanelas } from "./ui.js";
 
 const MAX_INSPIRACOES = 4;
 
@@ -24,49 +25,37 @@ const gravar = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 const estado = {
   config: normalizarConfig(null),
   itens: [],
+  carregado: false,
   marcados: new Set(ler("caneca.marcados", [])),
-  gruposAbertos: new Set(ler("caneca.grupos", [])),
+  grupo: ler("caneca.grupo", null), // categoria de comandos aberta
   gerenciar: false, // mostra os botões de editar e apagar comandos
   mockup: null, // { blob, url }
   salvo: true,
   filtro: { busca: "", categoria: "" },
 };
 
-// ---------- utilidades de interface ----------
-function el(tag, props = {}, ...filhos) {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
-    else if (k === "class") n.className = v;
-    else if (v !== false && v != null) n.setAttribute(k, v === true ? "" : v);
-  }
-  for (const f of filhos.flat()) if (f != null && f !== false) n.append(f);
-  return n;
-}
-
-let tempoAviso;
-function aviso(texto, erro = false) {
-  const t = $("#aviso");
-  t.textContent = texto;
-  t.className = "toast" + (erro ? " erro" : "");
-  t.hidden = false;
-  clearTimeout(tempoAviso);
-  tempoAviso = setTimeout(() => { t.hidden = true; }, erro ? 7000 : 3500);
-}
-
-async function ocupado(texto, fn) {
-  $("#ocupado-texto").textContent = texto;
-  $("#ocupado").hidden = false;
-  try { return await fn(); }
-  catch (erro) { console.error(erro); aviso(erro.message || "Algo deu errado.", true); return undefined; }
-  finally { $("#ocupado").hidden = true; }
-}
-
+// ---------- navegação ----------
 function irPara(aba) {
   for (const b of document.querySelectorAll("[data-aba]")) b.setAttribute("aria-selected", String(b.dataset.aba === aba));
   for (const s of document.querySelectorAll(".aba")) s.hidden = s.id !== `aba-${aba}`;
   if (location.hash !== `#${aba}`) history.replaceState(null, "", `#${aba}`);
   if (aba === "vitrine") renderVitrine();
+  window.scrollTo(0, 0);
+}
+
+/** No celular a aba Criar tem duas etapas ("pedido" e "arte"); no computador as duas ficam à vista. */
+function irPasso(passo) {
+  $("#aba-criar").dataset.passo = passo;
+  for (const b of document.querySelectorAll("[data-ir-passo]")) b.setAttribute("aria-pressed", String(b.dataset.irPasso === passo));
+}
+
+const semMovimento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const mostrar = (seletor) => $(seletor).scrollIntoView({ behavior: semMovimento() ? "auto" : "smooth", block: "start" });
+
+function mostrarArte() {
+  irPasso("arte");
+  usarFerramenta("corrigir");
+  mostrar("#resultado");
 }
 
 async function blobArquivo(caminho) {
@@ -81,7 +70,9 @@ async function carregarDados() {
     const { config, itens } = await chamar({ acao: "dados" });
     estado.config = normalizarConfig(config);
     estado.itens = itens || [];
+    estado.carregado = true;
   } catch (erro) {
+    estado.carregado = true;
     aviso("Não consegui carregar o acervo: " + erro.message, true);
   }
   renderTudo();
@@ -129,11 +120,11 @@ function renderInspiracoes() {
   const lista = camadaAtiva().inspiracoes;
   $("#inspiracoes").replaceChildren(...lista.map((insp, i) => el("figure", {},
     el("img", { src: insp.url, alt: `Inspiração ${i + 1}` }),
-    el("button", { class: "x", title: "Remover", onclick: () => {
+    el("button", { class: "x", title: "Remover", "aria-label": `Remover inspiração ${i + 1}`, onclick: () => {
       URL.revokeObjectURL(insp.url);
       lista.splice(i, 1);
       renderInspiracoes();
-    } }, "×"),
+    } }, icone("fechar")),
   )));
   renderPrevia();
 }
@@ -173,21 +164,23 @@ function chipComando(c) {
   }, rotulo(c));
   if (!estado.gerenciar) return chip;
   return el("span", { class: "chip-acoes" }, chip,
-    el("button", { type: "button", title: "Editar", "aria-label": `Editar ${rotulo(c)}`, onclick: () => editarComando(c) }, "✎"),
-    el("button", { type: "button", title: "Apagar", "aria-label": `Apagar ${rotulo(c)}`, onclick: () => apagarComando(c) }, "🗑"));
+    el("button", { type: "button", title: "Editar", "aria-label": `Editar ${rotulo(c)}`, onclick: () => editarComando(c) }, icone("corrigir")),
+    el("button", { type: "button", title: "Apagar", "aria-label": `Apagar ${rotulo(c)}`, onclick: () => apagarComando(c) }, icone("lixo")));
 }
 
-function renderGrupo({ grupo, itens }, buscando) {
+function abrirGrupo(grupo) {
+  estado.grupo = grupo;
+  gravar("caneca.grupo", grupo);
+  renderComandos();
+}
+
+function botaoGrupo({ grupo, itens }) {
   const marcados = itens.filter((c) => estado.marcados.has(c.id)).length;
-  const caixa = el("details", { class: "grupo", open: buscando || estado.gruposAbertos.has(grupo) },
-    el("summary", { onclick: () => {
-      if (buscando) return;
-      // o clique acontece antes de abrir ou fechar
-      if (caixa.open) estado.gruposAbertos.delete(grupo); else estado.gruposAbertos.add(grupo);
-      gravar("caneca.grupos", [...estado.gruposAbertos]);
-    } }, grupo, el("span", { class: marcados ? "conta marcados" : "conta" }, marcados ? `${marcados} de ${itens.length}` : String(itens.length))),
-    el("div", { class: "chips" }, ...itens.map(chipComando)));
-  return caixa;
+  const aberto = grupo === estado.grupo;
+  return el("button", {
+    type: "button", class: aberto ? "ativo" : "", "aria-pressed": String(aberto), "data-grupo": grupo,
+    onclick: () => { abrirGrupo(grupo); document.querySelector(`[data-grupo="${CSS.escape(grupo)}"]`)?.focus({ preventScroll: true }); },
+  }, grupo, marcados ? el("span", { class: "conta" }, String(marcados)) : null);
 }
 
 function renderGruposSelect() {
@@ -202,13 +195,23 @@ function renderGruposSelect() {
 function renderComandos() {
   const busca = $("#busca-comando").value.trim();
   const grupos = agruparComandos(listarComandos(estado.config), busca);
-  $("#comandos").replaceChildren(...grupos.map((g) => renderGrupo(g, Boolean(busca))));
+  if (!busca && !grupos.some((g) => g.grupo === estado.grupo)) estado.grupo = grupos[0]?.grupo ?? null;
+  const rolagem = $("#grupos").scrollLeft;
+  $("#grupos").hidden = Boolean(busca);
+  $("#grupos").replaceChildren(...grupos.map(botaoGrupo));
+  $("#grupos").scrollLeft = rolagem;
+  const visiveis = busca ? grupos : grupos.filter((g) => g.grupo === estado.grupo);
+  $("#comandos").replaceChildren(...visiveis.flatMap(({ grupo, itens }) => [
+    busca ? el("h3", {}, grupo) : null,
+    el("div", { class: "chips" }, ...itens.map(chipComando)),
+  ]).filter(Boolean));
   if (!grupos.length) $("#comandos").append(el("p", { class: "mini" }, "Nenhum comando encontrado."));
   const marcados = comandosMarcados();
-  $("#qtd-marcados").textContent = marcados.length;
+  $("#resumo-marcados").hidden = !marcados.length;
+  $("#qtd-marcados").textContent = `${marcados.length} marcado${marcados.length > 1 ? "s" : ""}`;
   $("#marcados").replaceChildren(...marcados.map((c) => el("button", {
-    type: "button", class: "ativo", title: `Desmarcar: ${c.texto}`, onclick: () => alternarComando(c.id),
-  }, `${rotulo(c)} ×`)));
+    type: "button", title: `Desmarcar: ${c.texto}`, "aria-label": `Desmarcar ${rotulo(c)}`, onclick: () => alternarComando(c.id),
+  }, el("span", {}, rotulo(c)), icone("fechar"))));
   $("#gerenciar").textContent = estado.gerenciar ? "Concluir edição" : "Editar ou apagar comandos";
   const apagados = estado.config.comandosOcultos.length;
   $("#restaurar").hidden = !estado.gerenciar || !apagados;
@@ -220,7 +223,7 @@ function renderComandos() {
 const novoId = () => "c" + Date.now().toString(36);
 
 async function editarComando(c) {
-  const texto = window.prompt("Editar comando:", c.texto)?.trim().slice(0, 300);
+  const texto = await perguntar({ titulo: "Editar comando", ok: "Salvar", campo: c.texto });
   if (!texto || texto === c.texto) return;
   if (c.proprio) {
     await salvarConfig((cfg) => ({
@@ -236,7 +239,7 @@ async function editarComando(c) {
 }
 
 async function apagarComando(c) {
-  if (!window.confirm(`Apagar o comando "${rotulo(c)}" para toda a equipe?`)) return;
+  if (!await perguntar({ titulo: `Apagar "${rotulo(c)}"?`, texto: "O comando some para toda a equipe.", ok: "Apagar", perigo: true })) return;
   estado.marcados.delete(c.id);
   gravarMarcados();
   const pronto = c.proprio ? c.base : c.id; // o que passa a contar como apagado
@@ -254,16 +257,19 @@ async function criarComando(evento) {
   const comando = { id: novoId(), nome: "", texto, grupo: $("#grupo-comando").value };
   $("#texto-comando").value = "";
   estado.marcados.add(comando.id);
-  estado.gruposAbertos.add(comando.grupo);
+  estado.grupo = comando.grupo;
   gravarMarcados();
   await salvarConfig((cfg) => ({ ...cfg, comandosProprios: [...cfg.comandosProprios, comando] }));
 }
 
-function escolherGrupo(evento) {
-  if (evento.target.value !== NOVA_CATEGORIA) return;
-  const nome = window.prompt("Nome da nova categoria de comandos:")?.trim().slice(0, 40) || MEUS;
-  evento.target.prepend(el("option", { value: nome }, nome));
-  evento.target.value = nome;
+async function escolherGrupo(evento) {
+  const select = evento.target;
+  if (select.value !== NOVA_CATEGORIA) return;
+  select.value = MEUS;
+  const nome = await perguntar({ titulo: "Nome da nova categoria", ok: "Criar", campo: "", maximo: 40 });
+  if (!nome) return;
+  select.prepend(el("option", { value: nome }, nome));
+  select.value = nome;
 }
 
 /** Medida (mm) e prompt do que será gerado agora: a arte toda ou um lado. */
@@ -288,7 +294,7 @@ function renderPrevia() {
     const { prompt, area, pixels } = pedidoAtual();
     $("#previa-prompt").textContent = prompt;
     $("#info-medidas").textContent =
-      `${projeto.modo === "unica" ? "Arte" : "Cada lado"}: ${formatarCm(area.largura)} × ${formatarCm(area.altura)} cm (${pixels.dpi} DPI)` +
+      `${projeto.modo === "unica" ? "Arte" : "Cada lado"}: ${formatarCm(area.largura)} × ${formatarCm(area.altura)} cm, leva de 30 a 60 s` +
       (pixels.ajustada ? " · proporção limitada a 3:1 pelo gerador" : "");
   } catch (erro) {
     $("#info-medidas").textContent = erro.message;
@@ -311,26 +317,33 @@ async function pedirImagem(chave, prompt, tamanho, obterBlobs, texto, info) {
 
 async function gerarArte() {
   const camada = camadaAtiva();
-  if (!camada.inspiracoes.length && !window.confirm("Nenhuma imagem de inspiração anexada. Gerar mesmo assim?")) return;
+  if (!camada.inspiracoes.length && !camada.extra.trim() && !comandosMarcados().length) {
+    aviso("Diga o que você quer: anexe uma imagem, escreva ou marque um comando.", true);
+    $("#extra").focus();
+    return;
+  }
   const { prompt, pixels } = pedidoAtual();
-  await pedirImagem(alvo(), prompt, pixels.tamanho, async () => camada.inspiracoes.map((i) => i.blob),
-    `Gerando ${NOMES[alvo()]}… (cerca de 30 a 60 s)`,
+  const feito = await pedirImagem(alvo(), prompt, pixels.tamanho, async () => camada.inspiracoes.map((i) => i.blob),
+    `Gerando ${NOMES[alvo()]}. Leva de 30 a 60 s.`,
     { comandos: comandosMarcados().map((c) => c.texto), extra: camada.extra.trim() });
+  if (feito) mostrarArte();
 }
 
 async function ajustarComIA(evento) {
   evento.preventDefault();
   const pedido = $("#pedido-ajuste").value.trim();
   const imagem = imagemAtual(camadaAtiva());
-  if (!pedido || !imagem) return;
+  if (!imagem) return;
+  if (!pedido) { aviso("Escreva o que deve mudar na arte.", true); $("#pedido-ajuste").focus(); return; }
   const { pixels } = pedidoAtual();
   const area = marcaAtual(); // com área marcada, só ela é refeita
   const feito = await pedirImagem(alvo(), area ? montarPromptArea(pedido) : montarPromptAjuste(pedido), pixels.tamanho,
     async () => [area ? await marcarArea(imagem.blob, area) : await prepararInspiracao(imagem.blob, 2048)],
-    "Gerando a nova versão… (cerca de 30 a 60 s)", { ajuste: area ? `(área marcada) ${pedido}` : pedido });
+    "Gerando a nova versão. Leva de 30 a 60 s.", { ajuste: area ? `(área marcada) ${pedido}` : pedido });
   if (!feito) return; // se falhar, o que foi escrito e marcado fica
   $("#pedido-ajuste").value = "";
   tirarMarca();
+  mostrarArte();
 }
 
 function limparMockup() {
@@ -347,17 +360,13 @@ function arteMudou() {
 function renderMockup() {
   const temMockup = Boolean(estado.mockup);
   $("#mockup-cartao").hidden = !temMockup;
-  $("#mockup-espera").hidden = temMockup;
-  $("#mockup-img").hidden = !temMockup;
-  $("#salvar").hidden = !temMockup;
   if (temMockup) $("#mockup-img").src = estado.mockup.url;
-  $("#aprovar").textContent = temMockup ? "Mockup pronto ↓" : "Aprovar e gerar mockup";
-  $("#aprovar").disabled = temMockup;
+  $("#aprovar").textContent = temMockup ? "Ver mockup e salvar" : "Aprovar e gerar mockup";
 }
 
 async function gerarMockup() {
   if (!temArte()) return;
-  await ocupado("Gerando o mockup ultra realista…", async () => {
+  (await ocupado("Gerando o mockup. Leva de 30 a 60 s.", async () => {
     const lados = await metadesDaArte(await comporArte());
     const imagens = await Promise.all(lados.map(async (b) => ({ base64: await blobParaBase64(b), tipo: "image/png" })));
     const r = await chamar({ acao: "mockup", prompt: montarPromptMockup(), imagens });
@@ -366,9 +375,8 @@ async function gerarMockup() {
     estado.mockup = { blob, url: URL.createObjectURL(blob) };
     renderMockup();
     renderCategoriasSelect($("#categoria"), $("#categoria").value);
-    $("#mockup-cartao").scrollIntoView({ behavior: "smooth", block: "start" });
-    $("#titulo").focus({ preventScroll: true });
-  });
+    return true;
+  })) && mostrar("#mockup-cartao");
 }
 
 async function salvarNoAcervo(evento) {
@@ -401,6 +409,7 @@ function novaCriacao() {
   limparProjeto();
   limparMockup();
   estado.salvo = true;
+  irPasso("pedido");
   $("#titulo").value = "";
   $("#pedido-ajuste").value = "";
   renderMockup();
@@ -409,7 +418,7 @@ function novaCriacao() {
 
 /** Abre uma arte salva com um lado em cada camada, para trocar ou ajustar. */
 async function editarLados(blob) {
-  if (!estado.salvo && temArte() && !window.confirm("Descartar a arte que está em edição?")) return;
+  if (!estado.salvo && temArte() && !await perguntar({ titulo: "Descartar a arte em edição?", texto: "O que foi gerado continua em Artes criadas.", ok: "Descartar", perigo: true })) return;
   const lados = await metadesDaArte(blob);
   novaCriacao();
   projeto.modo = "lados";
@@ -419,6 +428,7 @@ async function editarLados(blob) {
   $("#detalhe").close();
   irPara("criar");
   renderAlvo();
+  irPasso("arte");
 }
 
 /** Traz uma arte do catálogo para o editor, como mais uma versão. */
@@ -429,7 +439,7 @@ async function usarGerada(item, blob) {
   $("#detalhe").close();
   irPara("criar");
   renderAlvo();
-  $("#resultado").scrollIntoView({ behavior: "smooth", block: "start" });
+  mostrarArte();
 }
 
 /** Imprime uma arte do catálogo no tamanho em que foi criada (arte toda ou um lado). */
@@ -476,18 +486,20 @@ function renderVitrine() {
     class: estado.filtro.categoria === valor ? "ativo" : "",
     onclick: () => { estado.filtro.categoria = valor; renderVitrine(); },
   }, rotulo);
+  $("#chips-categorias").hidden = !itens.length;
   $("#chips-categorias").replaceChildren(
     chip(`Todas (${itens.length})`, ""),
     ...categorias.map((c) => chip(`${c} (${contagem[c]})`, c)),
   );
   const filtrados = filtrarItens(itens, estado.filtro);
-  $("#vitrine-info").textContent = itens.length
-    ? `${filtrados.length} de ${itens.length} arte${itens.length > 1 ? "s" : ""}`
-    : "Nenhuma arte salva ainda. Crie a primeira na aba Criar.";
+  $("#vitrine-info").textContent = !itens.length
+    ? (estado.carregado ? "Nenhuma arte salva ainda. Crie a primeira na aba Criar." : "Carregando…")
+    : !filtrados.length ? "Nenhuma arte com essa busca."
+      : filtrados.length < itens.length ? `${filtrados.length} de ${itens.length} artes` : "";
   $("#vitrine").replaceChildren(...filtrados.map((item) => {
     const img = el("img", { src: urlArquivo(item.arquivos.miniatura), alt: item.titulo, loading: "lazy" });
     img.addEventListener("error", () => { img.src = urlArquivo(item.arquivos.mockup); }, { once: true });
-    return el("button", { class: "card", onclick: () => abrirDetalhe(item) },
+    return el("button", { type: "button", class: "card", onclick: () => abrirDetalhe(item) },
       img,
       el("div", { class: "info" },
         el("b", {}, item.titulo),
@@ -505,43 +517,58 @@ function abrirDetalhe(item) {
   const categoria = el("select");
   renderCategoriasSelect(categoria, item.categoria);
   const arte = () => blobArquivo(item.arquivos.arte);
-  const acao = (rotulo, fn, cls = "") => el("button", { class: cls, onclick: fn }, rotulo);
+  const acao = (rotulo, fn, { cls = "", desenho } = {}) => el("button", { type: "button", class: cls, onclick: fn }, desenho && icone(desenho), rotulo);
+  const abrindo = (fn) => () => ocupado("Abrindo…", fn);
   const m = item.medidas || estado.config.arte;
   const umLado = m.largura < estado.config.arte.largura * 0.75; // ex.: a marca da empresa
-  const noLado = (lado) => acao(`Colocar no ${NOMES[lado]}`, async () => usarGerada({ lado }, await arte()));
+  const noLado = (lado) => acao(`Colocar no ${NOMES[lado]}`, abrindo(async () => usarGerada({ lado }, await arte())));
+  const salvar = acao("Salvar alterações", () => salvarDetalhe(item, titulo.value, categoria.value));
+  const conferir = () => { salvar.hidden = titulo.value.trim() === item.titulo && categoria.value === (item.categoria || ""); };
+  titulo.addEventListener("input", conferir);
+  categoria.addEventListener("change", conferir);
+  conferir();
   $("#detalhe-conteudo").replaceChildren(
+    el("h2", {}, item.titulo),
     el("div", { class: "detalhe-grade" },
-      el("div", {},
+      el("div", { class: "detalhe-fotos" },
         el("img", { src: urlArquivo(item.arquivos.mockup), alt: "Mockup" }),
-        el("img", { class: "arte-grande", src: urlArquivo(item.arquivos.arte), alt: "Arte para impressão" })),
+        el("img", { src: urlArquivo(item.arquivos.arte), alt: "Arte para impressão" })),
       el("div", {},
-        el("label", { class: "campo" }, "Título", titulo),
-        el("label", { class: "campo" }, "Categoria", categoria),
+        el("div", { class: "botoes acoes" },
+          acao("Imprimir", () => imprimir({ id: item.id, nome: nomeArquivo(item, "arte").replace(/-arte$/, ""), rotulo: item.titulo, carregar: arte }, item.medidas), { cls: "primario", desenho: "imprimir" })),
+        el("h3", {}, "Usar de novo"),
         el("div", { class: "botoes" },
-          acao("🖨 Imprimir", () => imprimir({ id: item.id, nome: nomeArquivo(item, "arte").replace(/-arte$/, ""), rotulo: item.titulo, carregar: arte }, item.medidas), "primario"),
-          acao("Salvar alterações", () => salvarDetalhe(item, titulo.value, categoria.value))),
-        el("div", { class: "botoes" },
-          acao("Baixar arte", async () => baixarJpg(await arte(), nomeArquivo(item, "arte"), m.largura)),
-          acao("Baixar mockup", async () => baixarJpg(await blobArquivo(item.arquivos.mockup), nomeArquivo(item, "mockup")))),
-        el("div", { class: "botoes" },
-          acao("Usar como inspiração", async () => {
+          ...(umLado ? [noLado("esq"), noLado("dir")] : [acao("Editar lados", async () => {
+            const blob = await ocupado("Abrindo…", arte);
+            if (blob) await editarLados(blob);
+          })]),
+          acao("Usar como inspiração", abrindo(async () => {
             const blob = await arte();
             $("#detalhe").close();
             irPara("criar");
+            irPasso("pedido");
             await adicionarInspiracoes([new File([blob], "arte.webp", { type: blob.type || "image/webp" })]);
-          }),
-          ...(umLado ? [noLado("esq"), noLado("dir")] : [acao("Editar lados", async () => editarLados(await arte()))]),
-          acao("Excluir", () => excluirItem(item), "perigo")),
+          }))),
+        el("h3", {}, "Baixar em JPG"),
+        el("div", { class: "botoes" },
+          acao("Arte", abrindo(async () => baixarJpg(await arte(), nomeArquivo(item, "arte"), m.largura)), { desenho: "baixar" }),
+          acao("Mockup", abrindo(async () => baixarJpg(await blobArquivo(item.arquivos.mockup), nomeArquivo(item, "mockup"))), { desenho: "baixar" })),
+        el("h3", {}, "Título e categoria"),
+        el("label", { class: "campo" }, "Título", titulo),
+        el("label", { class: "campo" }, "Categoria", categoria),
+        el("div", { class: "botoes" }, salvar),
         el("p", { class: "mini" },
           `Arte ${formatarCm(m.largura)} × ${formatarCm(m.altura)} cm · criada em ${new Date(item.criadoEm).toLocaleString("pt-BR")}`),
         item.comandos?.length || item.extra
-          ? el("details", { class: "mini" }, el("summary", {}, "Comandos usados"),
+          ? el("details", { class: "dobra" }, el("summary", {}, "Comandos usados"),
             el("ul", {}, ...(item.comandos || []).map((c) => el("li", {}, c)), item.extra ? el("li", {}, item.extra) : null))
           : null,
+        acao("Excluir do acervo", () => excluirItem(item), { cls: "texto-perigo", desenho: "lixo" }),
       ),
     ),
   );
   $("#detalhe").showModal();
+  $("#detalhe").scrollTop = 0;
 }
 
 async function salvarDetalhe(item, titulo, categoria) {
@@ -557,7 +584,7 @@ async function salvarDetalhe(item, titulo, categoria) {
 }
 
 async function excluirItem(item) {
-  if (!window.confirm(`Excluir "${item.titulo}" do acervo?`)) return;
+  if (!await perguntar({ titulo: `Excluir "${item.titulo}"?`, texto: "A arte sai da Vitrine para toda a equipe.", ok: "Excluir", perigo: true })) return;
   await ocupado("Excluindo…", async () => {
     await chamar({ acao: "excluir", id: item.id });
     estado.itens = estado.itens.filter((x) => x.id !== item.id);
@@ -615,10 +642,10 @@ function renderPreviaFolha() {
 function renderCategoriasAjustes() {
   $("#lista-categorias").replaceChildren(...estado.config.categorias.map((c) => el("li", {},
     el("span", {}, c),
-    el("button", { class: "link perigo", onclick: async () => {
-      if (!window.confirm(`Remover a categoria "${c}"? As artes dela continuam salvas.`)) return;
+    el("button", { type: "button", class: "remover", title: "Remover", "aria-label": `Remover ${c}`, onclick: async () => {
+      if (!await perguntar({ titulo: `Remover a categoria "${c}"?`, texto: "As artes dela continuam salvas.", ok: "Remover", perigo: true })) return;
       await salvarConfig((cfg) => ({ ...cfg, categorias: cfg.categorias.filter((x) => x !== c) }));
-    } }, "remover"))));
+    } }, icone("lixo")))));
 }
 
 // ---------- montagem ----------
@@ -633,7 +660,8 @@ function renderTudo() {
 
 function ligarEventos() {
   for (const b of document.querySelectorAll("[data-aba]")) b.addEventListener("click", () => irPara(b.dataset.aba));
-  for (const a of document.querySelectorAll("[data-ir]")) a.addEventListener("click", (e) => { e.preventDefault(); irPara(a.dataset.ir); });
+  for (const b of document.querySelectorAll("[data-ir-passo]")) b.addEventListener("click", () => { irPasso(b.dataset.irPasso); window.scrollTo(0, 0); });
+  ligarJanelas();
 
   const soltar = $("#soltar");
   $("#arquivo").addEventListener("change", (e) => { adicionarInspiracoes(e.target.files); e.target.value = ""; });
@@ -661,8 +689,8 @@ function ligarEventos() {
   $("#gerar").addEventListener("click", gerarArte);
   $("#form-ajuste").addEventListener("submit", ajustarComIA);
   $("#baixar-atual").addEventListener("click", baixarArte);
-  $("#recomecar").addEventListener("click", () => {
-    if (!temArte() || window.confirm("Limpar a arte em edição?")) novaCriacao();
+  $("#recomecar").addEventListener("click", async () => {
+    if (!temArte() || await perguntar({ titulo: "Começar do zero?", texto: "Limpa a arte em edição. O que foi gerado continua em Artes criadas.", ok: "Limpar", perigo: true })) novaCriacao();
   });
   ligarEditor({ medidas: () => estado.config.arte, mudou: arteMudou, trocouAlvo: renderAlvo });
   $("#imprimir-atual").addEventListener("click", imprimirAtual);
@@ -674,7 +702,7 @@ function ligarEventos() {
     await imprimirTeste({ papel, espelhar });
   });
   ligarImpressao();
-  $("#aprovar").addEventListener("click", gerarMockup);
+  $("#aprovar").addEventListener("click", () => (estado.mockup ? mostrar("#mockup-cartao") : gerarMockup()));
   $("#refazer-mockup").addEventListener("click", gerarMockup);
   $("#salvar").addEventListener("submit", salvarNoAcervo);
 
@@ -722,11 +750,12 @@ function ligarEventos() {
 
 ligarEventos();
 ligarCatalogo({
-  el, aviso, ocupado, blobArquivo, usar: usarGerada, imprimir: imprimirGerada,
+  blobArquivo, usar: usarGerada, imprimir: imprimirGerada,
   larguraMm: (lado) => areaDoAlvo(lado, estado.config.arte.largura, estado.config.arte.altura).w,
 });
 localStorage.removeItem("caneca.token"); // o token antigo do GitHub não é mais usado
 irPara(["criar", "vitrine", "ajustes"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "criar");
+irPasso("pedido");
 renderAlvo();
 renderTudo();
 carregarDados();

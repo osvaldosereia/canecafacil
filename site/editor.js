@@ -25,6 +25,15 @@ let caixasTexto = {};
 // correção de uma área: `marca` vale só para a imagem em que foi desenhada
 const marcacao = { ativa: false, marca: null, rascunho: null };
 
+// só no toque: a prévia deixa a página rolar, a não ser em "Imagem", "Texto" ou marcando uma área
+let ferramenta = "imagem";
+
+export function usarFerramenta(nome) {
+  ferramenta = nome;
+  if (nome !== "corrigir") marcacao.ativa = false;
+  renderEditor();
+}
+
 export const marcaAtual = () => (marcacao.marca?.imagem === imagemAtual(camadaAtiva()) ? marcacao.marca?.area : null) || null;
 
 export function tirarMarca() {
@@ -86,9 +95,9 @@ function desenharPrevia() {
     caixasTexto[a] = desenharCamada(ctx, projeto.camadas[a], area);
     if (!temConteudo(projeto.camadas[a])) {
       ctx.fillStyle = "#6d665e";
-      ctx.font = "30px sans-serif";
+      ctx.font = "500 44px Figtree, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(projeto.modo === "unica" ? "Gere, envie uma imagem ou escreva" : NOMES[a], area.x + area.w / 2, area.y + area.h / 2, area.w - 20);
+      ctx.fillText(projeto.modo === "unica" ? "Sua arte aparece aqui" : NOMES[a], area.x + area.w / 2, area.y + area.h / 2, area.w - 20);
     }
   }
   if (projeto.modo === "lados") {
@@ -133,17 +142,24 @@ export function renderEditor() {
   for (const b of document.querySelectorAll("[data-modo]")) b.classList.toggle("ativo", b.dataset.modo === projeto.modo);
   for (const b of document.querySelectorAll("[data-lado]")) b.classList.toggle("ativo", b.dataset.lado === projeto.lado);
   $("#lados").hidden = projeto.modo !== "lados";
-  $("#editando").textContent = `Editar ${NOMES[alvo()]}`;
+  for (const b of document.querySelectorAll("[data-ferramenta]")) b.setAttribute("aria-selected", String(b.dataset.ferramenta === ferramenta));
+  for (const d of document.querySelectorAll("[data-painel]")) d.hidden = d.dataset.painel !== ferramenta;
+  $("#editando").hidden = projeto.modo === "unica";
+  $("#editando").textContent = `Você está editando o ${NOMES[alvo()]}.`;
   const temImagem = Boolean(imagemAtual(camada));
   $("#tirar-imagem").disabled = $("#centralizar").disabled = !temImagem;
   $("#zoom").disabled = $("#encaixe").disabled = !temImagem;
   $("#form-ajuste").hidden = !temImagem;
-  $("#ajustar").textContent = projeto.modo === "unica" ? "Gerar nova versão com os ajustes" : `Ajustar o ${NOMES[alvo()]}`;
+  $("#sem-correcao").hidden = temImagem;
+  $("#ajustar").textContent = projeto.modo === "unica" ? "Gerar nova versão" : `Ajustar o ${NOMES[alvo()]}`;
   if (!temImagem) marcacao.ativa = false;
   $("#marcar-area").classList.toggle("ativo", marcacao.ativa);
-  $("#marcar-area").textContent = marcacao.ativa ? "Arraste sobre o erro, na arte ↑" : marcaAtual() ? "✓ Área marcada (marcar de novo)" : "✏️ Marcar a área a corrigir";
+  $("#rotulo-marcar").textContent = marcacao.ativa ? "Agora arraste sobre o erro" : marcaAtual() ? "Área marcada. Marcar de novo" : "Marcar a área a corrigir";
   $("#tirar-marca").hidden = !marcacao.ativa && !marcaAtual();
   $("#previa-arte").classList.toggle("marcando", marcacao.ativa);
+  $("#previa-arte").classList.toggle("arrastavel", marcacao.ativa || (ferramenta !== "corrigir" && temConteudo(camada)));
+  $("#dica-palco").textContent = marcacao.ativa ? "Arraste o dedo ou o mouse em volta do erro"
+    : ferramenta !== "corrigir" && temConteudo(camada) ? "Arraste a imagem ou o texto para posicionar" : "";
   $("#rotulo-versoes").hidden = camada.versoes.length < 2;
   $("#zoom").value = camada.zoom;
   $("#encaixe").value = camada.encaixe;
@@ -157,10 +173,13 @@ export function renderEditor() {
   $("#variacoes").replaceChildren(...(camada.versoes.length > 1 ? camada.versoes.map((v, i) => {
     const img = document.createElement("img");
     img.src = v.url;
-    img.title = `Versão ${i + 1}`;
-    img.className = i === camada.atual ? "ativa" : "";
-    img.addEventListener("click", () => { camada.atual = i; opcoes.mudou(); renderEditor(); });
-    return img;
+    img.alt = `Versão ${i + 1}`;
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.className = i === camada.atual ? "versao ativa" : "versao";
+    botao.append(img);
+    botao.addEventListener("click", () => { camada.atual = i; opcoes.mudou(); renderEditor(); });
+    return botao;
   }) : []));
   $("#acoes-arte").hidden = !temArte();
   desenharPrevia();
@@ -187,6 +206,7 @@ function ligarArraste() {
       opcoes.trocouAlvo();
     }
     const camada = camadaAtiva();
+    if (e.pointerType === "touch" && !canvas.classList.contains("arrastavel")) return;
     if (marcacao.ativa) {
       if (!imagemAtual(camada)) return;
       marcacao.inicio = p;
@@ -249,6 +269,7 @@ export function ligarEditor(novas) {
       opcoes.trocouAlvo();
     });
   }
+  for (const b of document.querySelectorAll("[data-ferramenta]")) b.addEventListener("click", () => usarFerramenta(b.dataset.ferramenta));
   for (const b of document.querySelectorAll("[data-lado]")) {
     b.addEventListener("click", () => { projeto.lado = b.dataset.lado; opcoes.trocouAlvo(); });
   }
