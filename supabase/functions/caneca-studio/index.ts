@@ -115,9 +115,27 @@ function decodificar(imagens: unknown, minimo: number): File[] {
 }
 
 // ---- OpenAI ----
+// A chave vem do segredo OPENAI_API_KEY; sem ele, do cofre (Vault) do projeto,
+// como as outras funções deste Supabase.
+async function chaveOpenAI(): Promise<string> {
+  const direta = Deno.env.get("OPENAI_API_KEY")?.trim();
+  if (direta) return direta;
+  const url = Deno.env.get("SUPABASE_URL")?.trim();
+  const servico = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
+  if (!url || !servico) return "";
+  const resposta = await fetch(url + "/rest/v1/rpc/get_conversation_worker_provider_secret_v1", {
+    method: "POST",
+    headers: { apikey: servico, Authorization: "Bearer " + servico, "Content-Type": "application/json" },
+    body: "{}",
+  });
+  if (!resposta.ok) return "";
+  const chave = await resposta.json().catch(() => "");
+  return typeof chave === "string" ? chave.trim() : "";
+}
+
 async function gerarImagem(prompt: string, tamanho: string, imagens: File[], compressao: number): Promise<string> {
-  const apiKey = Deno.env.get("OPENAI_API_KEY")?.trim();
-  if (!apiKey) throw new ErroPedido(500, "OPENAI_API_KEY não configurada no Supabase.");
+  const apiKey = await chaveOpenAI();
+  if (!apiKey) throw new ErroPedido(500, "Chave da OpenAI não configurada no Supabase.");
   let resposta: Response;
   if (imagens.length) {
     const form = new FormData();

@@ -30,7 +30,7 @@ A arte é impressa no tamanho exato, centralizada, e girada 90° automaticamente
 - `site/lib/`: medidas, prompts, acervo e gravação no GitHub (testados em `tests/`).
 - `acervo/config.json`: medidas, comandos salvos e categorias.
 - `acervo/indice.json`: lista das artes salvas.
-- `supabase/functions/caneca-studio/index.ts`: função que chama a OpenAI (gera a arte e o mockup) e só aceita o token do GitHub da conta `osvaldosereia`. Usa o segredo `OPENAI_API_KEY` já configurado no Supabase.
+- `supabase/functions/caneca-studio/index.ts`: função que chama a OpenAI (gera a arte e o mockup) e só aceita o token do GitHub da conta `osvaldosereia`. Usa o segredo `OPENAI_API_KEY` do Supabase ou, se ele não existir, a chave guardada no cofre (Vault) do projeto.
 
 ## Desenvolvimento
 
