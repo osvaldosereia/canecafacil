@@ -15,6 +15,8 @@ Não há login: abra o site e use.
 
 Todas as imagens são geradas com o modelo `gpt-image-2.6-flare` em qualidade `low`. Depois de gerar, dá para escrever observações e pedir uma nova versão; as anteriores continuam disponíveis.
 
+Toda arte gerada é guardada automaticamente e aparece em **Artes criadas**, no fim da aba Criar (abrir no editor, imprimir, baixar ou excluir). A cópia guardada é a imagem da IA, sem o texto escrito no editor.
+
 ## Medidas (editáveis em Ajustes)
 
 | Item | Padrão | Por quê |

@@ -9,6 +9,7 @@ import {
   blobParaBase64, base64ParaBlob, prepararInspiracao, metadesDaArte, miniatura, baixar,
 } from "./lib/imagem.js";
 import { abrirImpressao, imprimirTeste, ligarImpressao } from "./impressao.js";
+import { ligarCatalogo, carregarCatalogo, guardarNoCatalogo } from "./catalogo.js";
 import {
   NOMES, projeto, alvo, camadaAtiva, temArte, limparProjeto, adicionarVersao, comporArte, renderEditor, ligarEditor,
 } from "./editor.js";
@@ -295,12 +296,15 @@ function renderPrevia() {
 }
 
 // ---------- criar: gerar arte e mockup ----------
-async function pedirImagem(chave, prompt, tamanho, obterBlobs, texto) {
+async function pedirImagem(chave, prompt, tamanho, obterBlobs, texto, info) {
   return ocupado(texto, async () => {
     const blobs = await obterBlobs();
     const imagens = await Promise.all(blobs.map(async (b) => ({ base64: await blobParaBase64(b), tipo: b.type })));
-    const r = await chamar({ acao: "arte", prompt, tamanho, imagens });
-    await adicionarVersao(chave, base64ParaBlob(r.imagem, r.tipo));
+    const r = await chamar({ acao: "arte", prompt, tamanho, imagens, info: { lado: chave, ...info } });
+    const blob = base64ParaBlob(r.imagem, r.tipo);
+    if (r.gerada) guardarNoCatalogo(r.gerada, blob); // sem esperar: só falta a miniatura
+    else if (r.gerada === null) aviso("A arte foi gerada, mas não entrou no catálogo. Baixe-a para não perder.", true);
+    await adicionarVersao(chave, blob);
     return true;
   });
 }
@@ -310,7 +314,8 @@ async function gerarArte() {
   if (!camada.inspiracoes.length && !window.confirm("Nenhuma imagem de inspiração anexada. Gerar mesmo assim?")) return;
   const { prompt, pixels } = pedidoAtual();
   await pedirImagem(alvo(), prompt, pixels.tamanho, async () => camada.inspiracoes.map((i) => i.blob),
-    `Gerando ${NOMES[alvo()]}… (cerca de 30 a 60 s)`);
+    `Gerando ${NOMES[alvo()]}… (cerca de 30 a 60 s)`,
+    { comandos: comandosMarcados().map((c) => c.texto), extra: camada.extra.trim() });
 }
 
 async function ajustarComIA(evento) {
@@ -320,7 +325,7 @@ async function ajustarComIA(evento) {
   if (!pedido || !imagem) return;
   const { pixels } = pedidoAtual();
   const feito = await pedirImagem(alvo(), montarPromptAjuste(pedido), pixels.tamanho,
-    async () => [await prepararInspiracao(imagem.blob, 2048)], "Gerando a nova versão… (cerca de 30 a 60 s)");
+    async () => [await prepararInspiracao(imagem.blob, 2048)], "Gerando a nova versão… (cerca de 30 a 60 s)", { ajuste: pedido });
   if (feito) $("#pedido-ajuste").value = ""; // se falhar, o que foi escrito fica
 }
 
@@ -410,6 +415,24 @@ async function editarLados(blob) {
   $("#detalhe").close();
   irPara("criar");
   renderAlvo();
+}
+
+/** Traz uma arte do catálogo para o editor, como mais uma versão. */
+async function usarGerada(item, blob) {
+  projeto.modo = item.lado === "unica" ? "unica" : "lados";
+  if (item.lado !== "unica") projeto.lado = item.lado;
+  await adicionarVersao(item.lado, blob);
+  $("#detalhe").close();
+  irPara("criar");
+  renderAlvo();
+  $("#resultado").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/** Imprime uma arte do catálogo no tamanho em que foi criada (arte toda ou um lado). */
+function imprimirGerada(item, blob) {
+  const { arte } = estado.config;
+  const { w, h } = areaDoAlvo(item.lado, arte.largura, arte.altura);
+  imprimir({ nome: "caneca", carregar: async () => blob }, { largura: w, altura: h });
 }
 
 // ---------- impressão ----------
@@ -692,8 +715,10 @@ function ligarEventos() {
 }
 
 ligarEventos();
+ligarCatalogo({ el, aviso, ocupado, blobArquivo, usar: usarGerada, imprimir: imprimirGerada });
 localStorage.removeItem("caneca.token"); // o token antigo do GitHub não é mais usado
 irPara(["criar", "vitrine", "ajustes"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "criar");
 renderAlvo();
 renderTudo();
 carregarDados();
+carregarCatalogo();

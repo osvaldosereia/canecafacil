@@ -118,6 +118,10 @@ input[type="range"] { padding: 0; accent-color: var(--cor); }
 .card .info b { display: block; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .info span { font-size: .8rem; color: var(--suave); }
 
+.catalogo-secao { margin-top: 1.5rem; border-top: 1px solid var(--linha); padding-top: 1rem; }
+.grade.catalogo { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.catalogo .card img { aspect-ratio: 2.2; object-fit: contain; }
+
 .detalhe { border: 0; border-radius: var(--raio); padding: 1.2rem; width: min(1000px, 96vw); max-height: 94vh; }
 .detalhe::backdrop { background: #0008; }
 .detalhe .fechar { position: absolute; top: .6rem; right: .6rem; font-size: 1.3rem; border: 0; }

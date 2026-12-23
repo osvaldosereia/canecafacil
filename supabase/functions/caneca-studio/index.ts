@@ -11,6 +11,7 @@ const MAX_TOTAL = 8_294_400;
 const MAX_IMAGENS = 4;
 const MAX_BYTES_IMAGEM = 8 * 1024 * 1024;
 const MAX_PROMPT = 12_000;
+const POR_PAGINA = 24; // catálogo de artes geradas
 
 const ORIGENS = new Set([
   "https://canecafacil.com.br",
@@ -36,6 +37,8 @@ type Pedido = {
   arte?: string;
   mockup?: string;
   miniatura?: string;
+  info?: { lado?: unknown; comandos?: unknown; extra?: unknown; ajuste?: unknown };
+  antes?: unknown;
 };
 
 class ErroPedido extends Error {
@@ -97,6 +100,17 @@ const item = (l: Linha) => ({
 
 const texto = (v: unknown, maximo: number) => (typeof v === "string" ? v.trim().slice(0, maximo) : "");
 
+const listaDeComandos = (v: unknown) => (Array.isArray(v) ? v.slice(0, 40).map((c) => texto(c, 300)) : []);
+const novoId = () => Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
+
+async function enviarArquivo(caminho: string, arquivo: File) {
+  await supabase(`/storage/v1/object/${BUCKET}/${caminho}`, {
+    method: "POST",
+    headers: { "Content-Type": "image/webp", "cache-control": "max-age=31536000" },
+    body: arquivo,
+  });
+}
+
 function validarId(id: unknown): string {
   if (typeof id !== "string" || !/^[0-9a-z-]{8,40}$/.test(id)) throw new ErroPedido(400, "Arte inválida.");
   return id;
@@ -126,14 +140,8 @@ async function salvarArte(pedido: Pedido) {
   if (!titulo) throw new ErroPedido(400, "Informe o título.");
   const nomes = ["arte", "mockup", "miniatura"] as const;
   const arquivos = nomes.map((nome) => decodificar([{ base64: pedido[nome], tipo: "image/webp" }], 1)[0]);
-  const id = Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
-  for (const [i, nome] of nomes.entries()) {
-    await supabase(`/storage/v1/object/${BUCKET}/${id}/${nome}.webp`, {
-      method: "POST",
-      headers: { "Content-Type": "image/webp", "cache-control": "max-age=31536000" },
-      body: arquivos[i],
-    });
-  }
+  const id = novoId();
+  for (const [i, nome] of nomes.entries()) await enviarArquivo(`${id}/${nome}.webp`, arquivos[i]);
   const linhas = await supabase("/rest/v1/caneca_facil_artes", {
     method: "POST",
     headers: { Prefer: "return=representation" },
@@ -141,7 +149,7 @@ async function salvarArte(pedido: Pedido) {
       id, titulo,
       categoria: texto(pedido.categoria, 40),
       medidas: pedido.medidas ?? null,
-      comandos: Array.isArray(pedido.comandos) ? pedido.comandos.slice(0, 40).map((c) => texto(c, 300)) : [],
+      comandos: listaDeComandos(pedido.comandos),
       extra: texto(pedido.extra, 3000),
     }),
   }) as Linha[];
@@ -150,6 +158,60 @@ async function salvarArte(pedido: Pedido) {
 
 async function mudarArte(id: string, mudancas: Record<string, unknown>) {
   await supabase(`/rest/v1/caneca_facil_artes?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(mudancas) });
+}
+
+// ---- catálogo: toda imagem gerada fica guardada ----
+type Gerada = {
+  id: string; criado_em: string; lado: string; tamanho: string;
+  comandos: unknown; extra: string; ajuste: string; miniatura: boolean;
+};
+
+const gerada = (g: Gerada) => ({
+  id: g.id, criadoEm: g.criado_em, lado: g.lado, tamanho: g.tamanho,
+  comandos: g.comandos, extra: g.extra, ajuste: g.ajuste,
+  arquivos: { arte: `geradas/${g.id}.webp`, miniatura: g.miniatura ? `geradas/${g.id}-mini.webp` : null },
+});
+
+/** Guarda a imagem recém-gerada. Se falhar, a imagem ainda é entregue (devolve null). */
+async function guardarGerada(base64: string, tamanho: string, info: Pedido["info"]) {
+  try {
+    const id = novoId();
+    const [arquivo] = decodificar([{ base64, tipo: "image/webp" }], 1);
+    await enviarArquivo(`geradas/${id}.webp`, arquivo);
+    const linhas = await supabase("/rest/v1/caneca_facil_geradas", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        id, tamanho,
+        lado: info?.lado === "esq" || info?.lado === "dir" ? info.lado : "unica",
+        comandos: listaDeComandos(info?.comandos),
+        extra: texto(info?.extra, 3000),
+        ajuste: texto(info?.ajuste, 1500),
+      }),
+    }) as Gerada[];
+    return gerada(linhas[0]);
+  } catch (erro) {
+    console.error("[caneca-studio] não guardou a arte", erro instanceof Error ? erro.message : erro);
+    return null;
+  }
+}
+
+async function lerGeradas(antes: unknown) {
+  const corte = typeof antes === "string" && /^[0-9T:.+\-Z]{10,40}$/.test(antes)
+    ? `&criado_em=lt.${encodeURIComponent(antes)}` : "";
+  const linhas = await supabase(
+    `/rest/v1/caneca_facil_geradas?select=*&excluida_em=is.null${corte}&order=criado_em.desc&limit=${POR_PAGINA + 1}`,
+  ) as Gerada[];
+  return { itens: linhas.slice(0, POR_PAGINA).map(gerada), mais: linhas.length > POR_PAGINA };
+}
+
+/** A miniatura é feita no navegador, depois que a arte já está guardada. */
+async function guardarMiniatura(id: string, base64: unknown) {
+  const [arquivo] = decodificar([{ base64, tipo: "image/webp" }], 1);
+  const linhas = await supabase(`/rest/v1/caneca_facil_geradas?select=id&id=eq.${id}`) as unknown[];
+  if (!linhas.length) throw new ErroPedido(400, "Arte inválida.");
+  await enviarArquivo(`geradas/${id}-mini.webp`, arquivo);
+  await supabase(`/rest/v1/caneca_facil_geradas?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ miniatura: true }) });
 }
 
 /** Cada imagem gerada custa dinheiro: sem a contagem, não gera. */
@@ -283,6 +345,17 @@ Deno.serve(async (req) => {
       await salvarAjustes(pedido.config);
       return json(origem, 200, { ok: true });
     }
+    if (pedido.acao === "geradas") return json(origem, 200, await lerGeradas(pedido.antes));
+    if (pedido.acao === "miniatura") {
+      await guardarMiniatura(validarId(pedido.id), pedido.miniatura);
+      return json(origem, 200, { ok: true });
+    }
+    if (pedido.acao === "excluir_gerada") {
+      await supabase(`/rest/v1/caneca_facil_geradas?id=eq.${validarId(pedido.id)}`, {
+        method: "PATCH", body: JSON.stringify({ excluida_em: new Date().toISOString() }),
+      });
+      return json(origem, 200, { ok: true });
+    }
     if (pedido.acao === "salvar") return json(origem, 200, { item: await salvarArte(pedido) });
     if (pedido.acao === "editar") {
       const titulo = texto(pedido.titulo, 120);
@@ -300,7 +373,8 @@ Deno.serve(async (req) => {
       const imagens = decodificar(pedido.imagens ?? [], 0);
       await contarImagem();
       const imagem = await gerarImagem(prompt, tamanho, imagens, 95);
-      return json(origem, 200, { imagem, tipo: "image/webp" });
+      const item = await guardarGerada(imagem, tamanho, pedido.info);
+      return json(origem, 200, { imagem, tipo: "image/webp", gerada: item });
     }
     if (pedido.acao === "mockup") {
       const prompt = validarPrompt(pedido.prompt);
