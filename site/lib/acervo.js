@@ -1,8 +1,11 @@
 // Ajustes (medidas, comandos, categorias) e busca no acervo.
 
 import { PADRAO } from "./medidas.js";
+import { MEUS } from "./comandos.js";
+import { semAcento } from "./texto.js";
 
-export const COMANDOS_INICIAIS = [
+// Lista fixa das primeiras versões: serve para separar, em ajustes antigos, o que a equipe criou.
+const COMANDOS_ANTIGOS = new Set([
   "Fundo branco limpo, deixando o branco da caneca aparecer",
   "Fundo colorido cobrindo toda a faixa, de ponta a ponta",
   "Cores vivas e saturadas, alto contraste",
@@ -13,7 +16,7 @@ export const COMANDOS_INICIAIS = [
   "Desenho de um lado e frase do outro lado",
   "Sem nenhum texto na arte",
   "Composição minimalista, poucos elementos e muito respiro",
-];
+]);
 
 export const CATEGORIAS_INICIAIS = ["Datas comemorativas", "Profissões", "Times e esportes", "Frases", "Infantil", "Religiosas"];
 
@@ -22,9 +25,25 @@ export function configPadrao() {
     papel: { ...PADRAO.papel },
     arte: { ...PADRAO.arte },
     espelhar: PADRAO.espelhar,
-    comandos: COMANDOS_INICIAIS.map((texto, i) => ({ id: `c${i + 1}`, texto })),
+    comandosProprios: [],
+    comandosOcultos: [],
     categorias: [...CATEGORIAS_INICIAIS],
   };
+}
+
+const limpo = (v) => (typeof v === "string" ? v.trim() : "");
+
+function comandosProprios(c) {
+  const antigos = Array.isArray(c.comandos) ? c.comandos.filter((x) => !COMANDOS_ANTIGOS.has(limpo(x?.texto))) : [];
+  const porId = new Map();
+  for (const x of [...(Array.isArray(c.comandosProprios) ? c.comandosProprios : []), ...antigos]) {
+    const texto = limpo(x?.texto);
+    if (!texto) continue;
+    const comando = { id: String(x.id), nome: limpo(x.nome), texto, grupo: limpo(x.grupo) || MEUS };
+    if (limpo(x.base)) comando.base = limpo(x.base);
+    porId.set(comando.id, comando);
+  }
+  return [...porId.values()];
 }
 
 /** Completa uma config salva com os valores padrão. */
@@ -36,14 +55,11 @@ export function normalizarConfig(c) {
     papel: { largura: num(c.papel?.largura, base.papel.largura), altura: num(c.papel?.altura, base.papel.altura) },
     arte: { largura: num(c.arte?.largura, base.arte.largura), altura: num(c.arte?.altura, base.arte.altura) },
     espelhar: typeof c.espelhar === "boolean" ? c.espelhar : base.espelhar,
-    comandos: Array.isArray(c.comandos)
-      ? c.comandos.filter((x) => x && typeof x.texto === "string" && x.texto.trim()).map((x) => ({ id: String(x.id), texto: x.texto.trim() }))
-      : base.comandos,
+    comandosProprios: comandosProprios(c),
+    comandosOcultos: Array.isArray(c.comandosOcultos) ? [...new Set(c.comandosOcultos.map(String))] : [],
     categorias: Array.isArray(c.categorias) ? [...new Set(c.categorias.map((x) => String(x).trim()).filter(Boolean))] : base.categorias,
   };
 }
-
-const semAcento = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Busca por palavras (título, categoria, comandos e texto extra), sem ligar para acentos. */
 export function filtrarItens(itens, { busca = "", categoria = "" } = {}) {

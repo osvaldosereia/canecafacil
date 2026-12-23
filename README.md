@@ -6,7 +6,7 @@ Site simples (sem build) em `site/`, publicado em **canecafacil.com.br** pelo Gi
 
 Não há login: abra o site e use.
 
-1. **Criar**: anexe a imagem de inspiração (arrastar, colar com Ctrl+V ou escolher), marque os comandos e clique em **Gerar**.
+1. **Criar**: anexe a imagem de inspiração (arrastar, colar com Ctrl+V ou escolher), marque os comandos (há uma biblioteca pronta por categoria, com busca; dá para criar, editar e apagar) e clique em **Gerar**.
 2. **Aprovar e gerar mockup**: gera a foto quadrada com os dois lados da caneca.
 3. Dê um **título** e uma **categoria** e clique em **Salvar no acervo**. O acervo é o mesmo para toda a equipe.
 4. **Vitrine**: pesquise, filtre por categoria, abra, **imprima**, baixe, edite ou exclua.

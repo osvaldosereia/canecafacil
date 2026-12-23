@@ -6,6 +6,7 @@ import { pngComDpi } from "../site/lib/png.js";
 import { areaDoAlvo, posicaoImagem, camadaVazia } from "../site/lib/composicao.js";
 import { montarPromptArte, montarPromptMockup } from "../site/lib/prompt.js";
 import { normalizarConfig, configPadrao, filtrarItens } from "../site/lib/acervo.js";
+import { BIBLIOTECA, GRUPOS, listarComandos, agruparComandos } from "../site/lib/comandos.js";
 
 test("pixels da arte padrão: 300 DPI, múltiplos de 16, dentro dos limites", () => {
   const px = pixelsDaArte(PADRAO.arte.largura, PADRAO.arte.altura);
@@ -111,10 +112,10 @@ test("prompt da arte leva comandos marcados, extra e inspiração", () => {
 
 test("config normalizada completa campos e limpa lixo", () => {
   assert.deepEqual(normalizarConfig(null), configPadrao());
-  const c = normalizarConfig({ papel: { largura: "106", altura: -1 }, comandos: [{ id: 1, texto: " oi " }, { texto: "" }], categorias: ["A", "A", " "] });
+  const c = normalizarConfig({ papel: { largura: "106", altura: -1 }, comandos: [{ id: 1, texto: " oi " }, { texto: "" }, { id: "c1", texto: "Estilo aquarela suave" }], categorias: ["A", "A", " "] });
   assert.equal(c.papel.largura, 106);
   assert.equal(c.papel.altura, 247);
-  assert.deepEqual(c.comandos, [{ id: "1", texto: "oi" }]);
+  assert.deepEqual(c.comandosProprios, [{ id: "1", nome: "", texto: "oi", grupo: "Meus comandos" }]);
   assert.deepEqual(c.categorias, ["A"]);
 });
 
@@ -126,4 +127,30 @@ test("busca no acervo sem ligar para acentos, com filtro de categoria", () => {
   assert.deepEqual(filtrarItens(itens, { busca: "coracao" }).map((x) => x.id), ["b"]);
   assert.deepEqual(filtrarItens(itens, { busca: "cartoon" }).map((x) => x.id), ["a"]);
   assert.deepEqual(filtrarItens(itens, { categoria: "Sem categoria" }).map((x) => x.id), ["b"]);
+});
+
+test("comandos prontos: ids únicos, textos curtos e categorias na ordem", () => {
+  assert.equal(new Set(BIBLIOTECA.map((c) => c.id)).size, BIBLIOTECA.length);
+  assert.ok(BIBLIOTECA.length >= 200);
+  assert.ok(BIBLIOTECA.every((c) => c.nome && c.texto.length <= 300));
+  assert.deepEqual(agruparComandos(BIBLIOTECA).map((g) => g.grupo), GRUPOS);
+  assert.ok(agruparComandos(BIBLIOTECA, "cafe").flatMap((g) => g.itens).some((c) => c.nome === "Café"));
+});
+
+test("comandos: apagar um pronto e criar um próprio; ajustes continuam pequenos", () => {
+  const [primeiro] = BIBLIOTECA;
+  const config = normalizarConfig({ comandosOcultos: [primeiro.id], comandosProprios: [{ id: "x", texto: "Meu", grupo: "Loja" }] });
+  const lista = listarComandos(config);
+  assert.equal(lista.length, BIBLIOTECA.length);
+  assert.ok(!lista.some((c) => c.id === primeiro.id));
+  assert.equal(agruparComandos(lista).at(-1).grupo, "Loja");
+  assert.ok(JSON.stringify(normalizarConfig(config)).length < 2000);
+});
+
+test("comando pronto editado toma o lugar do original, mesmo ao restaurar os apagados", () => {
+  const [original] = BIBLIOTECA;
+  const config = normalizarConfig({ comandosProprios: [{ id: "c9", base: original.id, nome: original.nome, grupo: original.grupo, texto: "Outro" }] });
+  const lista = listarComandos(config);
+  assert.equal(lista.length, BIBLIOTECA.length);
+  assert.equal(lista.filter((c) => c.nome === original.nome && c.grupo === original.grupo).length, 1);
 });

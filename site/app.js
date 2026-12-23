@@ -1,6 +1,7 @@
 import { PADRAO, PREDEFINICOES, pixelsDaArte, planoFolha, formatarCm, medidaValida } from "./lib/medidas.js";
 import { montarPromptArte, montarPromptLado, montarPromptAjuste, montarPromptMockup } from "./lib/prompt.js";
 import { chamar, urlArquivo } from "./lib/nuvem.js";
+import { GRUPOS, MEUS, listarComandos, agruparComandos } from "./lib/comandos.js";
 import {
   normalizarConfig, filtrarItens, contarPorCategoria,
 } from "./lib/acervo.js";
@@ -23,6 +24,8 @@ const estado = {
   config: normalizarConfig(null),
   itens: [],
   marcados: new Set(ler("caneca.marcados", [])),
+  gruposAbertos: new Set(ler("caneca.grupos", [])),
+  gerenciar: false, // mostra os botões de editar e apagar comandos
   mockup: null, // { blob, url }
   salvo: true,
   filtro: { busca: "", categoria: "" },
@@ -143,45 +146,123 @@ function renderAlvo() {
 }
 
 // ---------- criar: comandos ----------
+const NOVA_CATEGORIA = "__nova";
+const rotulo = (c) => c.nome || c.texto;
+
 function comandosMarcados() {
-  return estado.config.comandos.filter((c) => estado.marcados.has(c.id));
+  return listarComandos(estado.config).filter((c) => estado.marcados.has(c.id));
+}
+
+function gravarMarcados() {
+  gravar("caneca.marcados", [...estado.marcados]);
+}
+
+function alternarComando(id) {
+  if (!estado.marcados.delete(id)) estado.marcados.add(id);
+  gravarMarcados();
+  renderComandos();
+  document.querySelector(`#comandos [data-comando="${id}"]`)?.focus({ preventScroll: true });
+}
+
+function chipComando(c) {
+  const marcado = estado.marcados.has(c.id);
+  const chip = el("button", {
+    type: "button", class: marcado ? "ativo" : "", title: c.texto, "data-comando": c.id,
+    "aria-pressed": String(marcado), onclick: () => alternarComando(c.id),
+  }, rotulo(c));
+  if (!estado.gerenciar) return chip;
+  return el("span", { class: "chip-acoes" }, chip,
+    el("button", { type: "button", title: "Editar", "aria-label": `Editar ${rotulo(c)}`, onclick: () => editarComando(c) }, "✎"),
+    el("button", { type: "button", title: "Apagar", "aria-label": `Apagar ${rotulo(c)}`, onclick: () => apagarComando(c) }, "🗑"));
+}
+
+function renderGrupo({ grupo, itens }, buscando) {
+  const marcados = itens.filter((c) => estado.marcados.has(c.id)).length;
+  const caixa = el("details", { class: "grupo", open: buscando || estado.gruposAbertos.has(grupo) },
+    el("summary", { onclick: () => {
+      if (buscando) return;
+      // o clique acontece antes de abrir ou fechar
+      if (caixa.open) estado.gruposAbertos.delete(grupo); else estado.gruposAbertos.add(grupo);
+      gravar("caneca.grupos", [...estado.gruposAbertos]);
+    } }, grupo, el("span", { class: marcados ? "conta marcados" : "conta" }, marcados ? `${marcados} de ${itens.length}` : String(itens.length))),
+    el("div", { class: "chips" }, ...itens.map(chipComando)));
+  return caixa;
+}
+
+function renderGruposSelect() {
+  const select = $("#grupo-comando");
+  const atual = select.value || MEUS;
+  const grupos = [...new Set([MEUS, ...GRUPOS, ...estado.config.comandosProprios.map((c) => c.grupo), atual])]
+    .filter((g) => g !== NOVA_CATEGORIA);
+  select.replaceChildren(...grupos.map((g) => el("option", { value: g, selected: g === atual }, g)),
+    el("option", { value: NOVA_CATEGORIA }, "+ Nova categoria…"));
 }
 
 function renderComandos() {
-  const lista = estado.config.comandos.map((c) => {
-    const marcado = estado.marcados.has(c.id);
-    return el("li", { class: marcado ? "marcado" : "" },
-      el("label", {},
-        el("input", { type: "checkbox", checked: marcado, onchange: (e) => {
-          if (e.target.checked) estado.marcados.add(c.id); else estado.marcados.delete(c.id);
-          gravar("caneca.marcados", [...estado.marcados]);
-          renderComandos();
-        } }),
-        el("span", {}, c.texto)),
-      el("span", { class: "acoes" },
-        el("button", { title: "Editar", onclick: () => editarComando(c) }, "✎"),
-        el("button", { title: "Apagar", onclick: () => apagarComando(c) }, "🗑")),
-    );
-  });
-  $("#comandos").replaceChildren(...lista);
-  if (!lista.length) $("#comandos").append(el("li", { class: "mini" }, "Nenhum comando salvo ainda."));
-  $("#qtd-marcados").textContent = comandosMarcados().length;
+  const busca = $("#busca-comando").value.trim();
+  const grupos = agruparComandos(listarComandos(estado.config), busca);
+  $("#comandos").replaceChildren(...grupos.map((g) => renderGrupo(g, Boolean(busca))));
+  if (!grupos.length) $("#comandos").append(el("p", { class: "mini" }, "Nenhum comando encontrado."));
+  const marcados = comandosMarcados();
+  $("#qtd-marcados").textContent = marcados.length;
+  $("#marcados").replaceChildren(...marcados.map((c) => el("button", {
+    type: "button", class: "ativo", title: `Desmarcar: ${c.texto}`, onclick: () => alternarComando(c.id),
+  }, `${rotulo(c)} ×`)));
+  $("#gerenciar").textContent = estado.gerenciar ? "Concluir edição" : "Editar ou apagar comandos";
+  const apagados = estado.config.comandosOcultos.length;
+  $("#restaurar").hidden = !estado.gerenciar || !apagados;
+  $("#restaurar").textContent = `Restaurar os prontos apagados (${apagados})`;
+  renderGruposSelect();
   renderPrevia();
 }
 
+const novoId = () => "c" + Date.now().toString(36);
+
 async function editarComando(c) {
-  const texto = window.prompt("Editar comando:", c.texto)?.trim();
+  const texto = window.prompt("Editar comando:", c.texto)?.trim().slice(0, 300);
   if (!texto || texto === c.texto) return;
-  await salvarConfig((cfg) => ({
-    ...cfg, comandos: cfg.comandos.map((x) => (x.id === c.id ? { ...x, texto } : x)),
-  }));
+  if (c.proprio) {
+    await salvarConfig((cfg) => ({
+      ...cfg, comandosProprios: cfg.comandosProprios.map((x) => (x.id === c.id ? { ...x, texto } : x)),
+    }));
+    return;
+  }
+  // um comando pronto alterado vira um da equipe, no mesmo lugar
+  const copia = { id: novoId(), base: c.id, nome: c.nome, grupo: c.grupo, texto };
+  if (estado.marcados.delete(c.id)) estado.marcados.add(copia.id);
+  gravarMarcados();
+  await salvarConfig((cfg) => ({ ...cfg, comandosProprios: [...cfg.comandosProprios, copia] }));
 }
 
 async function apagarComando(c) {
-  if (!window.confirm(`Apagar o comando "${c.texto}"?`)) return;
+  if (!window.confirm(`Apagar o comando "${rotulo(c)}" para toda a equipe?`)) return;
   estado.marcados.delete(c.id);
-  gravar("caneca.marcados", [...estado.marcados]);
-  await salvarConfig((cfg) => ({ ...cfg, comandos: cfg.comandos.filter((x) => x.id !== c.id) }));
+  gravarMarcados();
+  const pronto = c.proprio ? c.base : c.id; // o que passa a contar como apagado
+  await salvarConfig((cfg) => ({
+    ...cfg,
+    comandosProprios: cfg.comandosProprios.filter((x) => x.id !== c.id),
+    comandosOcultos: pronto ? [...cfg.comandosOcultos, pronto] : cfg.comandosOcultos,
+  }));
+}
+
+async function criarComando(evento) {
+  evento.preventDefault();
+  const texto = $("#texto-comando").value.trim();
+  if (!texto) return;
+  const comando = { id: novoId(), nome: "", texto, grupo: $("#grupo-comando").value };
+  $("#texto-comando").value = "";
+  estado.marcados.add(comando.id);
+  estado.gruposAbertos.add(comando.grupo);
+  gravarMarcados();
+  await salvarConfig((cfg) => ({ ...cfg, comandosProprios: [...cfg.comandosProprios, comando] }));
+}
+
+function escolherGrupo(evento) {
+  if (evento.target.value !== NOVA_CATEGORIA) return;
+  const nome = window.prompt("Nome da nova categoria de comandos:")?.trim().slice(0, 40) || MEUS;
+  evento.target.prepend(el("option", { value: nome }, nome));
+  evento.target.value = nome;
 }
 
 /** Medida (mm) e prompt do que será gerado agora: a arte toda ou um lado. */
@@ -535,16 +616,11 @@ function ligarEventos() {
     if (arquivos.length) { e.preventDefault(); adicionarInspiracoes(arquivos); }
   });
 
-  $("#novo-comando").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const texto = $("#texto-comando").value.trim();
-    if (!texto) return;
-    const id = "c" + Date.now().toString(36);
-    $("#texto-comando").value = "";
-    estado.marcados.add(id);
-    gravar("caneca.marcados", [...estado.marcados]);
-    await salvarConfig((cfg) => ({ ...cfg, comandos: [...cfg.comandos, { id, texto }] }));
-  });
+  $("#novo-comando").addEventListener("submit", criarComando);
+  $("#grupo-comando").addEventListener("change", escolherGrupo);
+  $("#busca-comando").addEventListener("input", renderComandos);
+  $("#gerenciar").addEventListener("click", () => { estado.gerenciar = !estado.gerenciar; renderComandos(); });
+  $("#restaurar").addEventListener("click", () => salvarConfig((cfg) => ({ ...cfg, comandosOcultos: [] })));
   $("#marcar-nenhum").addEventListener("click", () => {
     estado.marcados.clear();
     gravar("caneca.marcados", []);

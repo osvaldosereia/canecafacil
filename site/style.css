@@ -70,14 +70,21 @@ main { max-width: 1240px; margin: 0 auto; padding: 1.2rem; }
 #variacoes img { width: 120px; height: auto; aspect-ratio: auto; }
 
 .titulo-linha { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
-.comandos { list-style: none; padding: 0; margin: 0 0 .6rem; display: grid; gap: .3rem; max-height: 340px; overflow: auto; }
-.comandos li { display: flex; align-items: center; gap: .5rem; padding: .35rem .5rem; border-radius: 8px; border: 1px solid transparent; }
-.comandos li.marcado { background: var(--cor-clara); border-color: #fed7aa; }
-.comandos label { flex: 1; display: flex; gap: .5rem; align-items: flex-start; cursor: pointer; }
-.comandos input[type="checkbox"] { width: auto; margin-top: .2rem; accent-color: var(--cor); }
-.comandos .acoes { display: flex; gap: .2rem; opacity: .35; }
-.comandos li:hover .acoes { opacity: 1; }
-.comandos .acoes button { padding: .1rem .4rem; border: 0; background: none; }
+.comandos { max-height: 600px; overflow: auto; margin: .6rem 0; border-top: 1px solid var(--linha); }
+.comandos .grupo { border-bottom: 1px solid var(--linha); }
+.comandos summary { display: flex; align-items: center; gap: .5rem; padding: .55rem .2rem; cursor: pointer; font-weight: 600; }
+.comandos summary::before { content: "▸"; color: var(--suave); }
+.comandos details[open] summary::before { content: "▾"; }
+.comandos summary .conta { margin-left: auto; font-weight: 400; font-size: .82rem; color: var(--suave); }
+.comandos summary .conta.marcados { color: var(--cor-escura); font-weight: 600; }
+.comandos .chips { padding: 0 0 .7rem; }
+.chips button { text-align: left; }
+.chips button.ativo { max-width: 100%; }
+.chip-acoes { display: inline-flex; align-items: center; gap: .1rem; }
+.chips .chip-acoes button + button { border: 0; background: none; padding: .2rem .3rem; }
+.comandos-links { display: flex; flex-wrap: wrap; gap: 1rem; margin: .6rem 0; }
+.novo-comando { display: grid; gap: .5rem; margin-bottom: .6rem; }
+.novo-comando select { flex: 1; min-width: 0; }
 .linha { display: flex; gap: .5rem; }
 .linha input { flex: 1; }
 .campo { display: grid; gap: .3rem; font-size: .9rem; margin-top: .7rem; }

@@ -51,10 +51,19 @@
               <span class="mini"><span id="qtd-marcados">0</span> marcados ·
                 <button class="link" id="marcar-nenhum">desmarcar todos</button></span>
             </div>
-            <ul id="comandos" class="comandos"></ul>
-            <form id="novo-comando" class="linha">
-              <input id="texto-comando" placeholder="Novo comando, ex.: Estilo vintage anos 70" maxlength="300">
-              <button>Salvar</button>
+            <input id="busca-comando" type="search" placeholder="Buscar comando: natal, café, aquarela…" aria-label="Buscar comando">
+            <div id="comandos" class="comandos"></div>
+            <div id="marcados" class="chips"></div>
+            <p class="mini comandos-links">
+              <button type="button" class="link" id="gerenciar">Editar ou apagar comandos</button>
+              <button type="button" class="link" id="restaurar" hidden></button>
+            </p>
+            <form id="novo-comando" class="novo-comando">
+              <input id="texto-comando" placeholder="Criar um comando seu" maxlength="300">
+              <div class="linha">
+                <select id="grupo-comando" aria-label="Categoria do comando"></select>
+                <button>Salvar</button>
+              </div>
             </form>
             <label class="campo">Instrução só desta vez (opcional)
               <textarea id="extra" rows="2" maxlength="1500" placeholder='Ex.: escrever "Feliz Dia dos Pais, Zé!"'></textarea>
