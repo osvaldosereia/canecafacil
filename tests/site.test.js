@@ -6,6 +6,8 @@ import { pngComDpi } from "../site/lib/png.js";
 import { areaDoAlvo, posicaoImagem, camadaVazia } from "../site/lib/composicao.js";
 import { montarPromptArte, montarPromptMockup } from "../site/lib/prompt.js";
 import { normalizarConfig, configPadrao, filtrarItens } from "../site/lib/acervo.js";
+import { areaNaImagem, areaNaTela } from "../site/lib/marca.js";
+import { montarPromptArea } from "../site/lib/prompt.js";
 import { BIBLIOTECA, GRUPOS, listarComandos, agruparComandos } from "../site/lib/comandos.js";
 
 test("pixels da arte padrão: 300 DPI, múltiplos de 16, dentro dos limites", () => {
@@ -153,4 +155,19 @@ test("comando pronto editado toma o lugar do original, mesmo ao restaurar os apa
   const lista = listarComandos(config);
   assert.equal(lista.length, BIBLIOTECA.length);
   assert.equal(lista.filter((c) => c.nome === original.nome && c.grupo === original.grupo).length, 1);
+});
+
+test("área marcada: vale em frações da imagem, mesmo com zoom, e ignora um toque", () => {
+  const posicao = { x: -100, y: 0, w: 1000, h: 500 };
+  const area = areaNaImagem({ x: 300, y: 100 }, { x: 0, y: 50 }, posicao);
+  const arredondar = (o) => Object.values(o).map((v) => Math.round(v * 1000) / 1000);
+  assert.deepEqual(arredondar(area), [0.1, 0.1, 0.3, 0.1]);
+  assert.deepEqual(arredondar(areaNaTela(area, posicao)), [0, 50, 300, 50]);
+  assert.equal(areaNaImagem({ x: 5, y: 5 }, { x: 6, y: 6 }, posicao), null);
+});
+
+test("correção de área soletra o nome entre aspas", () => {
+  const prompt = montarPromptArea('escrever "Ana Lia" em rosa');
+  assert.ok(prompt.includes("magenta rectangle"));
+  assert.ok(prompt.includes('Write exactly "Ana Lia", spelled A-n-a-(space)-L-i-a.'));
 });

@@ -60,6 +60,22 @@ export async function prepararInspiracao(arquivo, maximo = 1536) {
   return canvasParaBlob(canvas, "image/jpeg", 0.9);
 }
 
+/** Cópia da imagem (JPEG) com a área a corrigir coberta de magenta. */
+export async function marcarArea(blob, area, maximo = 2048) {
+  const bmp = await createImageBitmap(blob);
+  const escala = Math.min(1, maximo / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * escala);
+  canvas.height = Math.round(bmp.height * escala);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#ff00ff";
+  ctx.fillRect(area.x * canvas.width, area.y * canvas.height, area.w * canvas.width, area.h * canvas.height);
+  return canvasParaBlob(canvas, "image/jpeg", 0.92);
+}
+
 /** Separa a arte em metade esquerda e direita (cada lado da caneca). */
 export async function metadesDaArte(blobArte) {
   const bmp = await createImageBitmap(blobArte);

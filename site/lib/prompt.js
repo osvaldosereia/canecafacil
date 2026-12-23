@@ -58,11 +58,29 @@ export function montarPromptLado({ comandos = [], extra = "", area, pixels, insp
   return partes.join("\n\n");
 }
 
+// palavras entre aspas vão também soletradas, para o gerador não trocar letras
+const soletrar = (pedido) => [...String(pedido).matchAll(/["“]([^"“”]{2,40})["”]/g)]
+  .map(([, palavra]) => `Write exactly "${palavra}", spelled ${[...palavra].map((l) => (l === " " ? "(space)" : l)).join("-")}.`);
+
+/** Refaz só a área coberta pelo retângulo magenta (nomes e detalhes errados). */
+export function montarPromptArea(pedido) {
+  return [
+    "Edit the attached artwork, which will be printed on a mug.",
+    "The flat solid magenta rectangle is a marker, not part of the art: it covers the area that must be redone. Paint that area again from scratch following the request below, matching the surrounding style, colors, lighting and background, so that no magenta remains anywhere.",
+    "Everything outside the rectangle stays exactly as it is.",
+    "If the request gives a name or word, letter it exactly as spelled, in the same lettering style used elsewhere in the art.",
+    ...soletrar(pedido),
+    "Output only the flat artwork, with no mug, mockup, frame or margins.",
+    "REQUEST (Portuguese):\n" + String(pedido).trim(),
+  ].join("\n\n");
+}
+
 /** Mudança pontual numa arte que já existe. */
 export function montarPromptAjuste(pedido) {
   return [
     "Edit the attached artwork, which will be printed on a mug.",
     "Change ONLY what is asked below and keep everything else identical: composition, characters, colors, style and existing text.",
+    ...soletrar(pedido),
     "Output only the flat artwork, with no mug, mockup, frame or margins.",
     "CHANGE REQUESTED (Portuguese):\n" + String(pedido).trim(),
   ].join("\n\n");

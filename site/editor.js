@@ -3,6 +3,7 @@
 import { FONTES, camadaVazia, areaDoAlvo, desenharCamada, imagemAtual, posicaoImagem, temConteudo } from "./lib/composicao.js";
 import { pixelsDaArte } from "./lib/medidas.js";
 import { reduzirImagem, canvasParaWebp } from "./lib/imagem.js";
+import { areaNaImagem, areaNaTela } from "./lib/marca.js";
 
 const $ = (s) => document.querySelector(s);
 const LARGURA_PREVIA = 1240;
@@ -21,6 +22,21 @@ export const temArte = () => alvosDoModo().some((a) => temConteudo(projeto.camad
 
 let opcoes = { medidas: () => ({ largura: 210, altura: 94 }), mudou() {}, trocouAlvo() {} };
 let caixasTexto = {};
+// correção de uma área: `marca` vale só para a imagem em que foi desenhada
+const marcacao = { ativa: false, marca: null, rascunho: null };
+
+export const marcaAtual = () => (marcacao.marca?.imagem === imagemAtual(camadaAtiva()) ? marcacao.marca?.area : null) || null;
+
+export function tirarMarca() {
+  Object.assign(marcacao, { ativa: false, marca: null, rascunho: null });
+  renderEditor();
+}
+
+function posicaoNaPrevia(canvas) {
+  const camada = camadaAtiva();
+  const imagem = imagemAtual(camada);
+  return posicaoImagem(camada, areaDoAlvo(alvo(), canvas.width, canvas.height), imagem.bitmap.width, imagem.bitmap.height);
+}
 
 export function limparProjeto() {
   for (const c of Object.values(projeto.camadas)) {
@@ -90,6 +106,17 @@ function desenharPrevia() {
     ctx.strokeStyle = "#c2410c";
     ctx.strokeRect(area.x + 4, area.y + 4, area.w - 8, area.h - 8);
   }
+  const area = marcaAtual();
+  const caixa = marcacao.rascunho || (area && areaNaTela(area, posicaoNaPrevia(canvas)));
+  if (caixa) {
+    ctx.fillStyle = "rgba(255, 0, 255, 0.22)";
+    ctx.fillRect(caixa.x, caixa.y, caixa.w, caixa.h);
+    ctx.setLineDash([12, 8]);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#c000c0";
+    ctx.strokeRect(caixa.x, caixa.y, caixa.w, caixa.h);
+    ctx.setLineDash([]);
+  }
 }
 
 function poucosPixels(camada) {
@@ -112,6 +139,11 @@ export function renderEditor() {
   $("#zoom").disabled = $("#encaixe").disabled = !temImagem;
   $("#form-ajuste").hidden = !temImagem;
   $("#ajustar").textContent = projeto.modo === "unica" ? "Gerar nova versão com os ajustes" : `Ajustar o ${NOMES[alvo()]}`;
+  if (!temImagem) marcacao.ativa = false;
+  $("#marcar-area").classList.toggle("ativo", marcacao.ativa);
+  $("#marcar-area").textContent = marcacao.ativa ? "Arraste sobre o erro, na arte ↑" : marcaAtual() ? "✓ Área marcada (marcar de novo)" : "✏️ Marcar a área a corrigir";
+  $("#tirar-marca").hidden = !marcacao.ativa && !marcaAtual();
+  $("#previa-arte").classList.toggle("marcando", marcacao.ativa);
   $("#rotulo-versoes").hidden = camada.versoes.length < 2;
   $("#zoom").value = camada.zoom;
   $("#encaixe").value = camada.encaixe;
@@ -155,6 +187,12 @@ function ligarArraste() {
       opcoes.trocouAlvo();
     }
     const camada = camadaAtiva();
+    if (marcacao.ativa) {
+      if (!imagemAtual(camada)) return;
+      marcacao.inicio = p;
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
     const c = caixasTexto[alvo()];
     const noTexto = c && p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h;
     if (!noTexto && !imagemAtual(camada)) return;
@@ -163,6 +201,12 @@ function ligarArraste() {
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener("pointermove", (e) => {
+    if (marcacao.inicio) {
+      const a = marcacao.inicio, b = ponto(e);
+      marcacao.rascunho = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+      desenharPrevia();
+      return;
+    }
     if (!arraste) return;
     const p = ponto(e);
     const { camada, ex, ey, area, inicio } = arraste;
@@ -172,9 +216,22 @@ function ligarArraste() {
     opcoes.mudou();
     desenharPrevia();
   });
-  const soltar = () => { arraste = null; };
+  const soltar = (e) => {
+    arraste = null;
+    if (!marcacao.inicio) return;
+    const area = e.type === "pointerup" ? areaNaImagem(marcacao.inicio, ponto(e), posicaoNaPrevia(canvas)) : null;
+    marcacao.inicio = marcacao.rascunho = null;
+    if (area) Object.assign(marcacao, { ativa: false, marca: { imagem: imagemAtual(camadaAtiva()), area } });
+    renderEditor();
+  };
   canvas.addEventListener("pointerup", soltar);
   canvas.addEventListener("pointercancel", soltar);
+  $("#marcar-area").addEventListener("click", () => {
+    Object.assign(marcacao, { ativa: !marcacao.ativa, marca: null });
+    renderEditor();
+    if (marcacao.ativa) canvas.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+  $("#tirar-marca").addEventListener("click", tirarMarca);
 }
 
 export function ligarEditor(novas) {

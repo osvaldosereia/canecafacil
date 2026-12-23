@@ -85,6 +85,11 @@ main { max-width: 1240px; margin: 0 auto; padding: 1.2rem; }
 .comandos-links { display: flex; flex-wrap: wrap; gap: 1rem; margin: .6rem 0; }
 .novo-comando { display: grid; gap: .5rem; margin-bottom: .6rem; }
 .novo-comando select { flex: 1; min-width: 0; }
+#previa-arte.marcando { cursor: crosshair; }
+.marcacao { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.marcacao button.ativo { background: #fde7fd; border-color: #c000c0; color: #7a007a; font-weight: 600; }
+.ajuste .marcacao button:not(.link) { width: auto; flex: 1; }
+.ajuste .marcacao button.link { width: auto; }
 .ajuste { margin: .8rem 0; padding: .8rem; border: 1px solid var(--linha); border-radius: 8px; }
 .ajuste button { width: 100%; }
 .ajuste p { margin: .5rem 0 0; }

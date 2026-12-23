@@ -88,8 +88,13 @@
             <p id="rotulo-versoes" class="mini" hidden>Versões (toque para voltar a uma anterior):</p>
             <div id="variacoes" class="miniaturas"></div>
             <form id="form-ajuste" class="ajuste" hidden>
+              <div class="marcacao">
+                <button type="button" id="marcar-area">✏️ Marcar a área a corrigir</button>
+                <button type="button" class="link mini" id="tirar-marca" hidden>tirar marcação</button>
+              </div>
+              <p class="mini">Para corrigir um nome ou um detalhe, marque a área em volta dele. Sem marcar, a IA costuma repetir o erro.</p>
               <label class="campo">Quer mudar algo? Escreva suas observações
-                <textarea id="pedido-ajuste" rows="3" maxlength="1500" placeholder="Ex.: fundo azul claro, tirar o balão e deixar o cachorro maior"></textarea>
+                <textarea id="pedido-ajuste" rows="3" maxlength="1500" placeholder='Ex.: escrever o nome "Mariana" em rosa; ou: fundo azul claro'></textarea>
               </label>
               <button id="ajustar">Gerar nova versão com os ajustes</button>
               <p class="mini">A IA recebe a imagem atual. O texto escrito no editor não é enviado e continua editável.</p>

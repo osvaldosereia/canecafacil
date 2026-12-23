@@ -1,17 +1,17 @@
 import { PADRAO, PREDEFINICOES, pixelsDaArte, planoFolha, formatarCm, medidaValida } from "./lib/medidas.js";
-import { montarPromptArte, montarPromptLado, montarPromptAjuste, montarPromptMockup } from "./lib/prompt.js";
+import { montarPromptArte, montarPromptLado, montarPromptAjuste, montarPromptArea, montarPromptMockup } from "./lib/prompt.js";
 import { chamar, urlArquivo } from "./lib/nuvem.js";
 import { GRUPOS, MEUS, listarComandos, agruparComandos } from "./lib/comandos.js";
 import {
   normalizarConfig, filtrarItens, contarPorCategoria,
 } from "./lib/acervo.js";
 import {
-  blobParaBase64, base64ParaBlob, prepararInspiracao, metadesDaArte, miniatura, baixar,
+  blobParaBase64, base64ParaBlob, prepararInspiracao, metadesDaArte, miniatura, marcarArea, baixar,
 } from "./lib/imagem.js";
 import { abrirImpressao, imprimirTeste, ligarImpressao } from "./impressao.js";
 import { ligarCatalogo, carregarCatalogo, guardarNoCatalogo } from "./catalogo.js";
 import {
-  NOMES, projeto, alvo, camadaAtiva, temArte, limparProjeto, adicionarVersao, comporArte, renderEditor, ligarEditor,
+  NOMES, projeto, alvo, camadaAtiva, temArte, limparProjeto, adicionarVersao, comporArte, renderEditor, ligarEditor, marcaAtual, tirarMarca,
 } from "./editor.js";
 import { areaDoAlvo, imagemAtual } from "./lib/composicao.js";
 
@@ -324,9 +324,13 @@ async function ajustarComIA(evento) {
   const imagem = imagemAtual(camadaAtiva());
   if (!pedido || !imagem) return;
   const { pixels } = pedidoAtual();
-  const feito = await pedirImagem(alvo(), montarPromptAjuste(pedido), pixels.tamanho,
-    async () => [await prepararInspiracao(imagem.blob, 2048)], "Gerando a nova versão… (cerca de 30 a 60 s)", { ajuste: pedido });
-  if (feito) $("#pedido-ajuste").value = ""; // se falhar, o que foi escrito fica
+  const area = marcaAtual(); // com área marcada, só ela é refeita
+  const feito = await pedirImagem(alvo(), area ? montarPromptArea(pedido) : montarPromptAjuste(pedido), pixels.tamanho,
+    async () => [area ? await marcarArea(imagem.blob, area) : await prepararInspiracao(imagem.blob, 2048)],
+    "Gerando a nova versão… (cerca de 30 a 60 s)", { ajuste: area ? `(área marcada) ${pedido}` : pedido });
+  if (!feito) return; // se falhar, o que foi escrito e marcado fica
+  $("#pedido-ajuste").value = "";
+  tirarMarca();
 }
 
 function limparMockup() {
