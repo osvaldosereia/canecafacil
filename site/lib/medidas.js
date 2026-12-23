@@ -10,9 +10,6 @@ export const PADRAO = Object.freeze({
 
 export const PREDEFINICOES = [
   { nome: "Faixa 10 × 24,7 cm", papel: { largura: 100, altura: 247 } },
-  { nome: "A4 (21 × 29,7 cm)", papel: { largura: 210, altura: 297 } },
-  { nome: "Meia A4 (21 × 14,85 cm)", papel: { largura: 210, altura: 148.5 } },
-  { nome: "Carta (21,6 × 27,9 cm)", papel: { largura: 215.9, altura: 279.4 } },
 ];
 
 const DPI_ALVO = 300;

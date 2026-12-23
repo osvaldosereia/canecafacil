@@ -23,10 +23,6 @@
   <main>
     <!-- CRIAR -->
     <section id="aba-criar" class="aba">
-      <div id="aviso-token" class="aviso" hidden>
-        Para gerar e salvar, cole seu token do GitHub em <a href="#ajustes" data-ir="ajustes">Ajustes</a>.
-      </div>
-
       <div class="criar">
         <div class="coluna">
           <div class="cartao">
@@ -191,20 +187,6 @@
           </form>
         </div>
 
-        <form id="form-token" class="cartao">
-          <h2>Acesso (token do GitHub)</h2>
-          <p class="mini">Um token só seu libera gerar e salvar no acervo. Ele fica guardado só neste navegador.</p>
-          <ol class="mini">
-            <li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → novo token (fine-grained)</a>.</li>
-            <li>Validade: a que preferir. <b>Repository access</b>: Only select → <b>canecafacil</b>.</li>
-            <li><b>Permissions → Contents: Read and write</b>. Gere e cole aqui.</li>
-          </ol>
-          <div class="linha">
-            <input id="token" type="password" autocomplete="off" placeholder="github_pat_…">
-            <button>Salvar e testar</button>
-          </div>
-          <p id="token-status" class="mini"></p>
-        </form>
       </div>
     </section>
   </main>

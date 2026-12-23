@@ -4,12 +4,14 @@ Site simples (sem build) em `site/`, publicado em **canecafacil.com.br** pelo Gi
 
 ## Como usar
 
-1. **Ajustes → Acesso**: cole um token do GitHub (fine-grained, só o repositório `canecafacil`, permissão *Contents: Read and write*). Ele fica só no seu navegador.
-2. **Criar**: anexe a imagem de inspiração (arrastar, colar com Ctrl+V ou escolher), marque os comandos que quer usar e clique em **Gerar arte**.
-   Só a arte horizontal é gerada. Use **Gerar outra** para mais versões e clique numa miniatura para escolher.
-3. **Aprovar e gerar mockup**: gera a foto quadrada com os dois lados da caneca.
-4. Dê um **título** e uma **categoria** e clique em **Salvar no acervo**: arte, mockup e miniatura vão para `acervo/itens/<id>/` neste repositório.
-5. **Vitrine**: pesquise, filtre por categoria, abra, **imprima**, baixe, edite ou exclua.
+Não há login: abra o site e use.
+
+1. **Criar**: anexe a imagem de inspiração (arrastar, colar com Ctrl+V ou escolher), marque os comandos e clique em **Gerar**.
+2. **Aprovar e gerar mockup**: gera a foto quadrada com os dois lados da caneca.
+3. Dê um **título** e uma **categoria** e clique em **Salvar no acervo**. O acervo é o mesmo para toda a equipe.
+4. **Vitrine**: pesquise, filtre por categoria, abra, **imprima**, baixe, edite ou exclua.
+
+**Acesso aberto:** quem tiver o endereço gera imagens (pagas na conta da OpenAI), vê, altera e exclui artes. O que limita o estrago: no máximo 60 imagens por dia (`LIMITE_DIARIO` na função) e excluir apenas esconde a arte (coluna `excluida_em`).
 
 Todas as imagens são geradas em qualidade `low`.
 
@@ -37,10 +39,9 @@ O botão **Imprimir** (na aba Criar ou na Vitrine) abre uma prévia da folha. O 
 ## Peças
 
 - `site/`: a interface (HTML, CSS e JS puro).
-- `site/lib/`: medidas, prompts, acervo e gravação no GitHub (testados em `tests/`).
-- `acervo/config.json`: medidas, comandos salvos e categorias.
-- `acervo/indice.json`: lista das artes salvas.
-- `supabase/functions/caneca-studio/index.ts`: função que chama a OpenAI (gera a arte e o mockup) e só aceita o token do GitHub da conta `osvaldosereia`. Usa o segredo `OPENAI_API_KEY` do Supabase ou, se ele não existir, a chave guardada no cofre (Vault) do projeto.
+- `site/lib/`: medidas, composição da arte, prompts e acesso ao servidor (testados em `tests/`).
+- `supabase/functions/caneca-studio/index.ts`: gera a arte e o mockup e guarda o acervo. Usa o segredo `OPENAI_API_KEY` do Supabase ou, se ele não existir, a chave do cofre (Vault).
+- `supabase/migrations/`: tabelas `caneca_facil_*` e o bucket `caneca-facil`.
 
 ## Desenvolvimento
 

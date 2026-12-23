@@ -1,11 +1,11 @@
-// Caneca Fácil — gerador de artes e mockups.
-// Só o dono do repositório osvaldosereia/canecafacil usa: cada chamada leva um
-// token do GitHub, conferido em api.github.com. O resto (comandos, acervo,
-// impressão) fica no site e no próprio repositório.
+// Caneca Fácil — gerador de artes e mockups, e o acervo da equipe.
+// Sem login: quem abrir o site usa. O que protege a conta é o limite diário de
+// imagens (LIMITE_DIARIO) e o fato de "excluir" apenas esconder a arte.
 
 const IMAGE_MODEL = "gpt-image-2.5-flare";
 const IMAGE_QUALITY = "low";
-const OWNER = "osvaldosereia";
+const LIMITE_DIARIO = 60; // imagens geradas por dia; 0 = sem limite
+const BUCKET = "caneca-facil";
 const MAX_LADO = 3840;
 const MAX_TOTAL = 8_294_400;
 const MAX_IMAGENS = 4;
@@ -26,6 +26,16 @@ type Pedido = {
   prompt?: string;
   tamanho?: string;
   imagens?: Imagem[];
+  config?: unknown;
+  id?: unknown;
+  titulo?: unknown;
+  categoria?: unknown;
+  medidas?: unknown;
+  comandos?: unknown;
+  extra?: unknown;
+  arte?: string;
+  mockup?: string;
+  miniatura?: string;
 };
 
 class ErroPedido extends Error {
@@ -39,7 +49,7 @@ class ErroPedido extends Error {
 function cabecalhos(origem: string): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": ORIGENS.has(origem) ? origem : "https://canecafacil.com.br",
-    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-github-token",
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
   };
@@ -52,32 +62,104 @@ function json(origem: string, status: number, corpo: unknown): Response {
   });
 }
 
-// ---- acesso: token do GitHub do dono ----
-const tokensValidos = new Map<string, number>();
-
-async function hash(texto: string): Promise<string> {
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
-  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
+// ---- banco e arquivos (REST do Supabase, com a chave de serviço) ----
+function servico(): { url: string; chave: string } {
+  const url = Deno.env.get("SUPABASE_URL")?.trim() || "";
+  const chave = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() || "";
+  if (!url || !chave) throw new ErroPedido(500, "Supabase não configurado.");
+  return { url, chave };
 }
 
-async function conferirAcesso(token: string): Promise<void> {
-  if (!token || token.length > 400) throw new ErroPedido(401, "Informe o token do GitHub em Ajustes.");
-  const chave = await hash(token);
-  const validade = tokensValidos.get(chave);
-  if (validade && validade > Date.now()) return;
-  const resposta = await fetch("https://api.github.com/user", {
-    headers: {
-      Authorization: "Bearer " + token,
-      Accept: "application/vnd.github+json",
-      "User-Agent": "caneca-studio",
-    },
+async function supabase(caminho: string, opcoes: RequestInit & { headers?: Record<string, string> } = {}): Promise<unknown> {
+  const { url, chave } = servico();
+  const resposta = await fetch(url + caminho, {
+    ...opcoes,
+    headers: { apikey: chave, Authorization: "Bearer " + chave, "Content-Type": "application/json", ...opcoes.headers },
   });
-  if (!resposta.ok) throw new ErroPedido(401, "Token do GitHub inválido ou expirado.");
-  const usuario = await resposta.json().catch(() => ({})) as { login?: string };
-  if ((usuario.login || "").toLowerCase() !== OWNER) {
-    throw new ErroPedido(403, "Este token não é da conta dona do repositório.");
+  if (!resposta.ok) {
+    console.error("[caneca-studio] supabase", resposta.status, caminho.split("?")[0]);
+    throw new ErroPedido(502, "Não consegui acessar o acervo. Tente de novo.");
   }
-  tokensValidos.set(chave, Date.now() + 10 * 60 * 1000);
+  const texto = await resposta.text();
+  return texto ? JSON.parse(texto) : null;
+}
+
+type Linha = {
+  id: string; titulo: string; categoria: string; criado_em: string;
+  medidas: unknown; comandos: unknown; extra: string;
+};
+
+const item = (l: Linha) => ({
+  id: l.id, titulo: l.titulo, categoria: l.categoria, criadoEm: l.criado_em,
+  medidas: l.medidas, comandos: l.comandos, extra: l.extra,
+  arquivos: { arte: `${l.id}/arte.webp`, mockup: `${l.id}/mockup.webp`, miniatura: `${l.id}/miniatura.webp` },
+});
+
+const texto = (v: unknown, maximo: number) => (typeof v === "string" ? v.trim().slice(0, maximo) : "");
+
+function validarId(id: unknown): string {
+  if (typeof id !== "string" || !/^[0-9a-z-]{8,40}$/.test(id)) throw new ErroPedido(400, "Arte inválida.");
+  return id;
+}
+
+async function lerDados() {
+  const [ajustes, artes] = await Promise.all([
+    supabase("/rest/v1/caneca_facil_ajustes?select=dados&id=eq.1"),
+    supabase("/rest/v1/caneca_facil_artes?select=*&excluida_em=is.null&order=criado_em.desc&limit=1000"),
+  ]) as [Array<{ dados: unknown }>, Linha[]];
+  return { config: ajustes[0]?.dados ?? null, itens: artes.map(item) };
+}
+
+async function salvarAjustes(config: unknown) {
+  if (!config || typeof config !== "object" || Array.isArray(config) || JSON.stringify(config).length > 50_000) {
+    throw new ErroPedido(400, "Ajustes inválidos.");
+  }
+  await supabase("/rest/v1/caneca_facil_ajustes", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates" },
+    body: JSON.stringify({ id: 1, dados: config }),
+  });
+}
+
+async function salvarArte(pedido: Pedido) {
+  const titulo = texto(pedido.titulo, 120);
+  if (!titulo) throw new ErroPedido(400, "Informe o título.");
+  const nomes = ["arte", "mockup", "miniatura"] as const;
+  const arquivos = nomes.map((nome) => decodificar([{ base64: pedido[nome], tipo: "image/webp" }], 1)[0]);
+  const id = Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
+  for (const [i, nome] of nomes.entries()) {
+    await supabase(`/storage/v1/object/${BUCKET}/${id}/${nome}.webp`, {
+      method: "POST",
+      headers: { "Content-Type": "image/webp", "cache-control": "max-age=31536000" },
+      body: arquivos[i],
+    });
+  }
+  const linhas = await supabase("/rest/v1/caneca_facil_artes", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({
+      id, titulo,
+      categoria: texto(pedido.categoria, 40),
+      medidas: pedido.medidas ?? null,
+      comandos: Array.isArray(pedido.comandos) ? pedido.comandos.slice(0, 40).map((c) => texto(c, 300)) : [],
+      extra: texto(pedido.extra, 3000),
+    }),
+  }) as Linha[];
+  return item(linhas[0]);
+}
+
+async function mudarArte(id: string, mudancas: Record<string, unknown>) {
+  await supabase(`/rest/v1/caneca_facil_artes?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(mudancas) });
+}
+
+/** Cada imagem gerada custa dinheiro: sem a contagem, não gera. */
+async function contarImagem() {
+  if (!LIMITE_DIARIO) return;
+  const pode = await supabase("/rest/v1/rpc/caneca_facil_contar_imagem", {
+    method: "POST",
+    body: JSON.stringify({ p_limite: LIMITE_DIARIO }),
+  });
+  if (pode !== true) throw new ErroPedido(429, `Limite de ${LIMITE_DIARIO} imagens por dia atingido. Volte amanhã.`);
 }
 
 // ---- validação ----
@@ -189,18 +271,38 @@ Deno.serve(async (req) => {
   const origem = req.headers.get("origin") || "";
   if (req.method === "OPTIONS") return new Response("ok", { headers: cabecalhos(origem) });
   if (req.method !== "POST") return json(origem, 405, { erro: "Use POST." });
+  // barra o uso por outros sites (não substitui um login)
+  if (!ORIGENS.has(origem)) return json(origem, 403, { erro: "Origem não permitida." });
   try {
-    await conferirAcesso(req.headers.get("x-github-token")?.trim() || "");
     const pedido = await req.json().catch(() => ({})) as Pedido;
-    if (pedido.acao === "verificar") return json(origem, 200, { ok: true });
-    const prompt = validarPrompt(pedido.prompt);
+    if (pedido.acao === "dados") return json(origem, 200, await lerDados());
+    if (pedido.acao === "config") {
+      await salvarAjustes(pedido.config);
+      return json(origem, 200, { ok: true });
+    }
+    if (pedido.acao === "salvar") return json(origem, 200, { item: await salvarArte(pedido) });
+    if (pedido.acao === "editar") {
+      const titulo = texto(pedido.titulo, 120);
+      if (!titulo) throw new ErroPedido(400, "Informe o título.");
+      await mudarArte(validarId(pedido.id), { titulo, categoria: texto(pedido.categoria, 40) });
+      return json(origem, 200, { ok: true });
+    }
+    if (pedido.acao === "excluir") {
+      await mudarArte(validarId(pedido.id), { excluida_em: new Date().toISOString() });
+      return json(origem, 200, { ok: true });
+    }
     if (pedido.acao === "arte") {
+      const prompt = validarPrompt(pedido.prompt);
+      const tamanho = validarTamanho(pedido.tamanho);
       const imagens = decodificar(pedido.imagens ?? [], 0);
-      const imagem = await gerarImagem(prompt, validarTamanho(pedido.tamanho), imagens, 95);
+      await contarImagem();
+      const imagem = await gerarImagem(prompt, tamanho, imagens, 95);
       return json(origem, 200, { imagem, tipo: "image/webp" });
     }
     if (pedido.acao === "mockup") {
+      const prompt = validarPrompt(pedido.prompt);
       const imagens = decodificar(pedido.imagens, 1);
+      await contarImagem();
       const imagem = await gerarImagem(prompt, "1024x1024", imagens, 88);
       return json(origem, 200, { imagem, tipo: "image/webp" });
     }

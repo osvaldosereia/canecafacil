@@ -1,9 +1,8 @@
 import { PADRAO, PREDEFINICOES, pixelsDaArte, planoFolha, formatarCm, medidaValida } from "./lib/medidas.js";
 import { montarPromptArte, montarPromptLado, montarPromptAjuste, montarPromptMockup } from "./lib/prompt.js";
-import { criarRepositorio, urlPublica } from "./lib/github.js";
+import { chamar, urlArquivo } from "./lib/nuvem.js";
 import {
-  CAMINHO_CONFIG, CAMINHO_INDICE, normalizarConfig, indiceVazio, novoId, caminhosDoItem,
-  adicionarItem, alterarItem, removerItem, filtrarItens, contarPorCategoria,
+  normalizarConfig, filtrarItens, contarPorCategoria,
 } from "./lib/acervo.js";
 import {
   blobParaBase64, base64ParaBlob, prepararInspiracao, metadesDaArte, miniatura, baixar,
@@ -14,8 +13,6 @@ import {
 } from "./editor.js";
 import { areaDoAlvo, imagemAtual } from "./lib/composicao.js";
 
-const FUNCAO = "https://ssbesxgaijknwsjbsbcz.supabase.co/functions/v1/caneca-studio";
-const CHAVE_PUBLICA = "sb_publishable_tFXHtH0HCXZepVtwgKElIg_DxS76Gu8";
 const MAX_INSPIRACOES = 4;
 
 const $ = (s) => document.querySelector(s);
@@ -23,17 +20,13 @@ const ler = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; }
 const gravar = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
 const estado = {
-  token: localStorage.getItem("caneca.token") || "",
-  repo: null,
   config: normalizarConfig(null),
-  indice: indiceVazio(),
+  itens: [],
   marcados: new Set(ler("caneca.marcados", [])),
   mockup: null, // { blob, url }
   salvo: true,
   filtro: { busca: "", categoria: "" },
-  cache: new Map(), // caminho -> objectURL de arquivos salvos nesta sessão
 };
-estado.repo = criarRepositorio({ token: estado.token });
 
 // ---------- utilidades de interface ----------
 function el(tag, props = {}, ...filhos) {
@@ -65,13 +58,6 @@ async function ocupado(texto, fn) {
   finally { $("#ocupado").hidden = true; }
 }
 
-function precisaToken() {
-  if (estado.token) return false;
-  aviso("Cole seu token do GitHub em Ajustes primeiro.", true);
-  irPara("ajustes");
-  return true;
-}
-
 function irPara(aba) {
   for (const b of document.querySelectorAll("[data-aba]")) b.setAttribute("aria-selected", String(b.dataset.aba === aba));
   for (const s of document.querySelectorAll(".aba")) s.hidden = s.id !== `aba-${aba}`;
@@ -79,26 +65,8 @@ function irPara(aba) {
   if (aba === "vitrine") renderVitrine();
 }
 
-async function chamarFuncao(corpo) {
-  let resposta;
-  try {
-    resposta = await fetch(FUNCAO, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", apikey: CHAVE_PUBLICA, "x-github-token": estado.token },
-      body: JSON.stringify(corpo),
-    });
-  } catch {
-    throw new Error("Sem conexão com o gerador. Verifique a internet e tente de novo.");
-  }
-  const dados = await resposta.json().catch(() => ({}));
-  if (!resposta.ok) throw new Error(dados.erro || `O gerador respondeu ${resposta.status}.`);
-  return dados;
-}
-
-const urlArquivo = (caminho, versao) => estado.cache.get(caminho) || urlPublica(caminho, versao);
-
-async function blobArquivo(caminho, versao) {
-  const r = await fetch(urlArquivo(caminho, versao));
+async function blobArquivo(caminho) {
+  const r = await fetch(urlArquivo(caminho));
   if (!r.ok) throw new Error("Não consegui baixar o arquivo do acervo. Tente de novo em instantes.");
   return r.blob();
 }
@@ -106,28 +74,26 @@ async function blobArquivo(caminho, versao) {
 // ---------- dados ----------
 async function carregarDados() {
   try {
-    const [config, indice] = await Promise.all([
-      estado.repo.lerJson(CAMINHO_CONFIG, null),
-      estado.repo.lerJson(CAMINHO_INDICE, indiceVazio()),
-    ]);
+    const { config, itens } = await chamar({ acao: "dados" });
     estado.config = normalizarConfig(config);
-    estado.indice = indice?.itens ? indice : indiceVazio();
+    estado.itens = itens || [];
   } catch (erro) {
     aviso("Não consegui carregar o acervo: " + erro.message, true);
   }
   renderTudo();
 }
 
-async function salvarConfig(mensagem, alterar) {
-  if (precisaToken()) return false;
+async function salvarConfig(alterar) {
   const anterior = estado.config;
   estado.config = normalizarConfig(alterar(structuredClone(anterior)));
   renderTudo();
   try {
-    const r = await estado.repo.salvar(mensagem, [], {
-      [CAMINHO_CONFIG]: { padrao: null, alterar: (atual) => alterar(normalizarConfig(atual)) },
-    });
-    estado.config = normalizarConfig(r.json[CAMINHO_CONFIG]);
+    // parte do que está salvo agora, para não apagar mudança de um colega
+    const atual = await chamar({ acao: "dados" });
+    const config = normalizarConfig(alterar(normalizarConfig(atual.config)));
+    await chamar({ acao: "config", config });
+    estado.config = config;
+    estado.itens = atual.itens || [];
     renderTudo();
     return true;
   } catch (erro) {
@@ -206,7 +172,7 @@ function renderComandos() {
 async function editarComando(c) {
   const texto = window.prompt("Editar comando:", c.texto)?.trim();
   if (!texto || texto === c.texto) return;
-  await salvarConfig("Edita comando", (cfg) => ({
+  await salvarConfig((cfg) => ({
     ...cfg, comandos: cfg.comandos.map((x) => (x.id === c.id ? { ...x, texto } : x)),
   }));
 }
@@ -215,7 +181,7 @@ async function apagarComando(c) {
   if (!window.confirm(`Apagar o comando "${c.texto}"?`)) return;
   estado.marcados.delete(c.id);
   gravar("caneca.marcados", [...estado.marcados]);
-  await salvarConfig("Apaga comando", (cfg) => ({ ...cfg, comandos: cfg.comandos.filter((x) => x.id !== c.id) }));
+  await salvarConfig((cfg) => ({ ...cfg, comandos: cfg.comandos.filter((x) => x.id !== c.id) }));
 }
 
 /** Medida (mm) e prompt do que será gerado agora: a arte toda ou um lado. */
@@ -252,13 +218,12 @@ async function pedirImagem(chave, prompt, tamanho, obterBlobs, texto) {
   await ocupado(texto, async () => {
     const blobs = await obterBlobs();
     const imagens = await Promise.all(blobs.map(async (b) => ({ base64: await blobParaBase64(b), tipo: b.type })));
-    const r = await chamarFuncao({ acao: "arte", prompt, tamanho, imagens });
+    const r = await chamar({ acao: "arte", prompt, tamanho, imagens });
     await adicionarVersao(chave, base64ParaBlob(r.imagem, r.tipo));
   });
 }
 
 async function gerarArte() {
-  if (precisaToken()) return;
   const camada = camadaAtiva();
   if (!camada.inspiracoes.length && !window.confirm("Nenhuma imagem de inspiração anexada. Gerar mesmo assim?")) return;
   const { prompt, pixels } = pedidoAtual();
@@ -270,7 +235,7 @@ async function ajustarComIA(evento) {
   evento.preventDefault();
   const pedido = $("#pedido-ajuste").value.trim();
   const imagem = imagemAtual(camadaAtiva());
-  if (!pedido || !imagem || precisaToken()) return;
+  if (!pedido || !imagem) return;
   const { pixels } = pedidoAtual();
   await pedirImagem(alvo(), montarPromptAjuste(pedido), pixels.tamanho,
     async () => [await prepararInspiracao(imagem.blob, 2048)], "Ajustando com IA…");
@@ -299,11 +264,11 @@ function renderMockup() {
 }
 
 async function gerarMockup() {
-  if (!temArte() || precisaToken()) return;
+  if (!temArte()) return;
   await ocupado("Gerando o mockup ultra realista…", async () => {
     const lados = await metadesDaArte(await comporArte());
     const imagens = await Promise.all(lados.map(async (b) => ({ base64: await blobParaBase64(b), tipo: "image/png" })));
-    const r = await chamarFuncao({ acao: "mockup", prompt: montarPromptMockup(), imagens });
+    const r = await chamar({ acao: "mockup", prompt: montarPromptMockup(), imagens });
     limparMockup();
     const blob = base64ParaBlob(r.imagem, r.tipo);
     estado.mockup = { blob, url: URL.createObjectURL(blob) };
@@ -316,33 +281,24 @@ async function gerarMockup() {
 
 async function salvarNoAcervo(evento) {
   evento.preventDefault();
-  if (!temArte() || !estado.mockup || precisaToken()) return;
+  if (!temArte() || !estado.mockup) return;
   const titulo = $("#titulo").value.trim();
   if (!titulo) return;
   const categoria = $("#categoria").value;
-  await ocupado("Salvando no acervo (GitHub)…", async () => {
+  await ocupado("Salvando no acervo…", async () => {
     const arte = await comporArte();
-    const id = novoId();
-    const caminhos = caminhosDoItem(id);
     const mini = await miniatura(estado.mockup.blob);
     const lados = projeto.modo === "unica" ? ["unica"] : ["esq", "dir"];
-    const item = {
-      id, titulo, categoria,
-      criadoEm: new Date().toISOString(),
-      arquivos: caminhos,
+    const { item } = await chamar({
+      acao: "salvar", titulo, categoria,
       medidas: { ...estado.config.arte },
       comandos: comandosMarcados().map((c) => c.texto),
       extra: lados.map((l) => projeto.camadas[l].extra.trim()).filter(Boolean).join(" · "),
-    };
-    const r = await estado.repo.salvar(`Acervo: ${titulo}`, [
-      { caminho: caminhos.arte, base64: await blobParaBase64(arte) },
-      { caminho: caminhos.mockup, base64: await blobParaBase64(estado.mockup.blob) },
-      { caminho: caminhos.miniatura, base64: await blobParaBase64(mini) },
-    ], { [CAMINHO_INDICE]: { padrao: indiceVazio(), alterar: (indice) => adicionarItem(indice, item) } });
-    estado.indice = r.json[CAMINHO_INDICE];
-    estado.cache.set(caminhos.arte, URL.createObjectURL(arte));
-    estado.cache.set(caminhos.mockup, URL.createObjectURL(estado.mockup.blob));
-    estado.cache.set(caminhos.miniatura, URL.createObjectURL(mini));
+      arte: await blobParaBase64(arte),
+      mockup: await blobParaBase64(estado.mockup.blob),
+      miniatura: await blobParaBase64(mini),
+    });
+    estado.itens = [item, ...estado.itens];
     novaCriacao();
     aviso(`"${titulo}" salvo no acervo.`);
     irPara("vitrine");
@@ -377,8 +333,8 @@ async function editarLados(blob) {
 function imprimir(arte, medidas) {
   const config = estado.config;
   const tamanho = medidas || config.arte;
-  const acervo = (estado.indice.itens || []).map((item) => ({
-    id: item.id, nome: item.titulo, carregar: () => blobArquivo(item.arquivos.arte, item.criadoEm),
+  const acervo = estado.itens.map((item) => ({
+    id: item.id, nome: item.titulo, carregar: () => blobArquivo(item.arquivos.arte),
   }));
   if (!abrirImpressao({ arte, medidas: tamanho, papel: config.papel, espelhar: config.espelhar, acervo })) {
     aviso(`A arte (${formatarCm(tamanho.largura)} × ${formatarCm(tamanho.altura)} cm) é maior que o papel. Ajuste em Ajustes.`, true);
@@ -403,7 +359,7 @@ function imprimirPronta(arquivo) {
 
 // ---------- vitrine ----------
 function renderVitrine() {
-  const itens = estado.indice.itens || [];
+  const itens = estado.itens;
   const contagem = contarPorCategoria(itens);
   const categorias = [...new Set([...estado.config.categorias, ...Object.keys(contagem)])].filter((c) => contagem[c]);
   const chip = (rotulo, valor) => el("button", {
@@ -419,8 +375,8 @@ function renderVitrine() {
     ? `${filtrados.length} de ${itens.length} arte${itens.length > 1 ? "s" : ""}`
     : "Nenhuma arte salva ainda. Crie a primeira na aba Criar.";
   $("#vitrine").replaceChildren(...filtrados.map((item) => {
-    const img = el("img", { src: urlArquivo(item.arquivos.miniatura, item.criadoEm), alt: item.titulo, loading: "lazy" });
-    img.addEventListener("error", () => { img.src = urlArquivo(item.arquivos.mockup, item.criadoEm); }, { once: true });
+    const img = el("img", { src: urlArquivo(item.arquivos.miniatura), alt: item.titulo, loading: "lazy" });
+    img.addEventListener("error", () => { img.src = urlArquivo(item.arquivos.mockup); }, { once: true });
     return el("button", { class: "card", onclick: () => abrirDetalhe(item) },
       img,
       el("div", { class: "info" },
@@ -435,18 +391,17 @@ function nomeArquivo(item, sufixo, ext) {
 }
 
 function abrirDetalhe(item) {
-  const versao = item.criadoEm;
   const titulo = el("input", { value: item.titulo, maxlength: 120 });
   const categoria = el("select");
   renderCategoriasSelect(categoria, item.categoria);
-  const arte = () => blobArquivo(item.arquivos.arte, versao);
+  const arte = () => blobArquivo(item.arquivos.arte);
   const acao = (rotulo, fn, cls = "") => el("button", { class: cls, onclick: fn }, rotulo);
   const m = item.medidas || estado.config.arte;
   $("#detalhe-conteudo").replaceChildren(
     el("div", { class: "detalhe-grade" },
       el("div", {},
-        el("img", { src: urlArquivo(item.arquivos.mockup, versao), alt: "Mockup" }),
-        el("img", { class: "arte-grande", src: urlArquivo(item.arquivos.arte, versao), alt: "Arte para impressão" })),
+        el("img", { src: urlArquivo(item.arquivos.mockup), alt: "Mockup" }),
+        el("img", { class: "arte-grande", src: urlArquivo(item.arquivos.arte), alt: "Arte para impressão" })),
       el("div", {},
         el("label", { class: "campo" }, "Título", titulo),
         el("label", { class: "campo" }, "Categoria", categoria),
@@ -455,7 +410,7 @@ function abrirDetalhe(item) {
           acao("Salvar alterações", () => salvarDetalhe(item, titulo.value, categoria.value))),
         el("div", { class: "botoes" },
           acao("Baixar arte", async () => baixar(await arte(), nomeArquivo(item, "arte", "webp"))),
-          acao("Baixar mockup", async () => baixar(await blobArquivo(item.arquivos.mockup, versao), nomeArquivo(item, "mockup", "webp")))),
+          acao("Baixar mockup", async () => baixar(await blobArquivo(item.arquivos.mockup), nomeArquivo(item, "mockup", "webp")))),
         el("div", { class: "botoes" },
           acao("Usar como inspiração", async () => {
             const blob = await arte();
@@ -480,12 +435,9 @@ function abrirDetalhe(item) {
 async function salvarDetalhe(item, titulo, categoria) {
   titulo = titulo.trim();
   if (!titulo) { aviso("O título não pode ficar vazio.", true); return; }
-  if (precisaToken()) return;
   await ocupado("Salvando…", async () => {
-    const r = await estado.repo.salvar(`Acervo: edita ${titulo}`, [], {
-      [CAMINHO_INDICE]: { padrao: indiceVazio(), alterar: (i) => alterarItem(i, item.id, { titulo, categoria }) },
-    });
-    estado.indice = r.json[CAMINHO_INDICE];
+    await chamar({ acao: "editar", id: item.id, titulo, categoria });
+    estado.itens = estado.itens.map((x) => (x.id === item.id ? { ...x, titulo, categoria } : x));
     $("#detalhe").close();
     renderVitrine();
     aviso("Alterações salvas.");
@@ -493,12 +445,10 @@ async function salvarDetalhe(item, titulo, categoria) {
 }
 
 async function excluirItem(item) {
-  if (precisaToken() || !window.confirm(`Excluir "${item.titulo}" do acervo? A arte e o mockup serão apagados.`)) return;
+  if (!window.confirm(`Excluir "${item.titulo}" do acervo?`)) return;
   await ocupado("Excluindo…", async () => {
-    const r = await estado.repo.salvar(`Acervo: exclui ${item.titulo}`,
-      Object.values(item.arquivos).map((caminho) => ({ caminho, apagar: true })),
-      { [CAMINHO_INDICE]: { padrao: indiceVazio(), alterar: (i) => removerItem(i, item.id) } });
-    estado.indice = r.json[CAMINHO_INDICE];
+    await chamar({ acao: "excluir", id: item.id });
+    estado.itens = estado.itens.filter((x) => x.id !== item.id);
     $("#detalhe").close();
     renderVitrine();
     aviso("Excluída.");
@@ -555,26 +505,8 @@ function renderCategoriasAjustes() {
     el("span", {}, c),
     el("button", { class: "link perigo", onclick: async () => {
       if (!window.confirm(`Remover a categoria "${c}"? As artes dela continuam salvas.`)) return;
-      await salvarConfig("Remove categoria", (cfg) => ({ ...cfg, categorias: cfg.categorias.filter((x) => x !== c) }));
+      await salvarConfig((cfg) => ({ ...cfg, categorias: cfg.categorias.filter((x) => x !== c) }));
     } }, "remover"))));
-}
-
-async function salvarToken(evento) {
-  evento.preventDefault();
-  const token = $("#token").value.trim();
-  estado.token = token;
-  if (token) localStorage.setItem("caneca.token", token); else localStorage.removeItem("caneca.token");
-  estado.repo = criarRepositorio({ token });
-  $("#aviso-token").hidden = Boolean(token);
-  if (!token) { $("#token-status").textContent = "Token removido deste navegador."; return; }
-  $("#token-status").textContent = "Testando…";
-  try {
-    await chamarFuncao({ acao: "verificar" });
-    $("#token-status").textContent = "✅ Token válido. Pode gerar e salvar.";
-    await carregarDados();
-  } catch (erro) {
-    $("#token-status").textContent = "❌ " + erro.message;
-  }
 }
 
 // ---------- montagem ----------
@@ -611,7 +543,7 @@ function ligarEventos() {
     $("#texto-comando").value = "";
     estado.marcados.add(id);
     gravar("caneca.marcados", [...estado.marcados]);
-    await salvarConfig("Novo comando", (cfg) => ({ ...cfg, comandos: [...cfg.comandos, { id, texto }] }));
+    await salvarConfig((cfg) => ({ ...cfg, comandos: [...cfg.comandos, { id, texto }] }));
   });
   $("#marcar-nenhum").addEventListener("click", () => {
     estado.marcados.clear();
@@ -665,7 +597,7 @@ function ligarEventos() {
       aviso("Use medidas entre 20 e 1000 mm.", true);
       return;
     }
-    if (await salvarConfig("Ajusta medidas", (cfg) => ({ ...cfg, ...m }))) aviso("Medidas salvas.");
+    if (await salvarConfig((cfg) => ({ ...cfg, ...m }))) aviso("Medidas salvas.");
   });
   $("#nova-categoria").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -673,9 +605,8 @@ function ligarEventos() {
     if (!nome) return;
     if (estado.config.categorias.includes(nome)) { aviso("Essa categoria já existe."); return; }
     $("#texto-categoria").value = "";
-    await salvarConfig("Nova categoria", (cfg) => ({ ...cfg, categorias: [...cfg.categorias, nome] }));
+    await salvarConfig((cfg) => ({ ...cfg, categorias: [...cfg.categorias, nome] }));
   });
-  $("#form-token").addEventListener("submit", salvarToken);
 
   window.addEventListener("beforeunload", (e) => {
     if (!estado.salvo && temArte()) e.preventDefault();
@@ -683,8 +614,7 @@ function ligarEventos() {
 }
 
 ligarEventos();
-$("#token").value = estado.token;
-$("#aviso-token").hidden = Boolean(estado.token);
+localStorage.removeItem("caneca.token"); // o token antigo do GitHub não é mais usado
 irPara(["criar", "vitrine", "ajustes"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "criar");
 renderAlvo();
 renderTudo();

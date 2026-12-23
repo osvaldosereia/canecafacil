@@ -1,10 +1,6 @@
-// Modelo do acervo: config (medidas, comandos, categorias) e índice das artes salvas.
+// Ajustes (medidas, comandos, categorias) e busca no acervo.
 
 import { PADRAO } from "./medidas.js";
-
-export const CAMINHO_CONFIG = "acervo/config.json";
-export const CAMINHO_INDICE = "acervo/indice.json";
-export const PASTA_ITENS = "acervo/itens";
 
 export const COMANDOS_INICIAIS = [
   "Fundo branco limpo, deixando o branco da caneca aparecer",
@@ -21,15 +17,6 @@ export const COMANDOS_INICIAIS = [
 
 export const CATEGORIAS_INICIAIS = ["Datas comemorativas", "Profissões", "Times e esportes", "Frases", "Infantil", "Religiosas"];
 
-let contador = 0;
-export function novoId(agora = new Date()) {
-  const p = (n) => String(n).padStart(2, "0");
-  const data = `${agora.getFullYear()}${p(agora.getMonth() + 1)}${p(agora.getDate())}-${p(agora.getHours())}${p(agora.getMinutes())}${p(agora.getSeconds())}`;
-  contador = (contador + 1) % 1296;
-  const sufixo = (Math.floor(Math.random() * 1296) ^ contador).toString(36).padStart(2, "0");
-  return `${data}-${sufixo}`;
-}
-
 export function configPadrao() {
   return {
     papel: { ...PADRAO.papel },
@@ -40,7 +27,7 @@ export function configPadrao() {
   };
 }
 
-/** Completa uma config lida do repositório com os valores padrão. */
+/** Completa uma config salva com os valores padrão. */
 export function normalizarConfig(c) {
   const base = configPadrao();
   if (!c || typeof c !== "object") return base;
@@ -54,28 +41,6 @@ export function normalizarConfig(c) {
       : base.comandos,
     categorias: Array.isArray(c.categorias) ? [...new Set(c.categorias.map((x) => String(x).trim()).filter(Boolean))] : base.categorias,
   };
-}
-
-export function indiceVazio() {
-  return { itens: [] };
-}
-
-export function caminhosDoItem(id) {
-  const pasta = `${PASTA_ITENS}/${id}`;
-  return { arte: `${pasta}/arte.webp`, mockup: `${pasta}/mockup.webp`, miniatura: `${pasta}/miniatura.webp` };
-}
-
-export function adicionarItem(indice, item) {
-  const itens = (indice?.itens || []).filter((x) => x.id !== item.id);
-  return { itens: [item, ...itens].sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm))) };
-}
-
-export function alterarItem(indice, id, mudancas) {
-  return { itens: (indice?.itens || []).map((x) => (x.id === id ? { ...x, ...mudancas, id } : x)) };
-}
-
-export function removerItem(indice, id) {
-  return { itens: (indice?.itens || []).filter((x) => x.id !== id) };
 }
 
 const semAcento = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
