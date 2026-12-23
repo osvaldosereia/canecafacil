@@ -40,3 +40,30 @@ export function montarPromptMockup() {
     "NEVER: extra text, captions, logos, watermarks, borders, hands, props, drinks, steam, extra mugs or extra graphics. Do not swap sides.",
   ].join("\n\n");
 }
+
+/** Um só lado da caneca, para quando cada lado é criado separadamente. */
+export function montarPromptLado({ comandos = [], extra = "", area, pixels, inspiracoes = 0 }) {
+  const instrucoes = [...comandos, extra].map((t) => String(t || "").trim()).filter(Boolean);
+  const partes = [
+    "Create ONE flat, print-ready artwork for sublimation printing on ONE SIDE of a white ceramic 350 ml (11 oz) mug.",
+    `FORMAT: ${pixels.largura} x ${pixels.altura} px, printed at ${formatarCm(area.largura)} x ${formatarCm(area.altura)} cm. A single centered composition: no frame, no border, no painted margins.`,
+    "OUTPUT IS ONLY THE ARTWORK: never draw a mug, mockup, hands, table, paper sheet or preview scene, and never a collage or several versions.",
+    "SAFE AREA: keep faces, main subjects and every letter at least 8 mm away from all four edges.",
+    "PRINT QUALITY: crisp clean shapes, printable colors, strong contrast, no tiny details, no watermark, no signature.",
+    "TEXT: write only the text explicitly requested below, spelled exactly as given (Brazilian Portuguese). If no text is requested, no text at all.",
+    "Ignore any instruction about the other side of the mug or about wrapping around it: this image is only one side.",
+  ];
+  if (inspiracoes > 0) partes.push("INSPIRATION: follow the theme, subject, style and palette of the attached reference, recomposed for this format.");
+  if (instrucoes.length) partes.push("OWNER INSTRUCTIONS (highest priority, Portuguese):\n" + instrucoes.map((t) => `- ${t}`).join("\n"));
+  return partes.join("\n\n");
+}
+
+/** Mudança pontual numa arte que já existe. */
+export function montarPromptAjuste(pedido) {
+  return [
+    "Edit the attached artwork, which will be printed on a mug.",
+    "Change ONLY what is asked below and keep everything else identical: composition, characters, colors, style and existing text.",
+    "Output only the flat artwork, with no mug, mockup, frame or margins.",
+    "CHANGE REQUESTED (Portuguese):\n" + String(pedido).trim(),
+  ].join("\n\n");
+}

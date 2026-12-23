@@ -23,6 +23,24 @@ function canvasParaBlob(canvas, tipo = "image/webp", qualidade = 0.9) {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Falha ao gerar imagem."))), tipo, qualidade));
 }
 
+export function canvasParaWebp(canvas, qualidade = 0.9) {
+  return canvasParaBlob(canvas, "image/webp", qualidade);
+}
+
+/** Limita o maior lado a `maximo` px, mantendo a transparência. */
+export async function reduzirImagem(blob, maximo = 2480) {
+  const bmp = await createImageBitmap(blob);
+  if (Math.max(bmp.width, bmp.height) <= maximo) return blob;
+  const escala = maximo / Math.max(bmp.width, bmp.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * escala);
+  canvas.height = Math.round(bmp.height * escala);
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  return canvasParaBlob(canvas, "image/webp", 0.95);
+}
+
 export async function carregarBitmap(origem) {
   const blob = origem instanceof Blob ? origem : await (await fetch(origem, { cache: "force-cache" })).blob();
   return createImageBitmap(blob);
@@ -122,7 +140,8 @@ export function montarFolha(imagens, { papel, arte, espelhar, ajuste = "inteira"
     ctx.clip();
     ctx.drawImage(bmp, (-bmp.width * escala) / 2, (-bmp.height * escala) / 2, bmp.width * escala, bmp.height * escala);
     ctx.restore();
-    marcasDeCorte(ctx, posicao, plano.caixa, dpi);
+    const cortado = papel.largura - plano.caixa.largura <= 10; // papel já na largura da arte
+    if (!cortado) marcasDeCorte(ctx, posicao, plano.caixa, dpi);
   });
   return canvas;
 }
@@ -138,10 +157,11 @@ export function montarFolhaTeste({ papel, espelhar }, dpi = 300) {
   };
   ctx.strokeStyle = "#000";
   ctx.lineWidth = px(0.25);
-  ctx.strokeRect(px(5), px(5), px(papel.largura - 10), px(papel.altura - 10));
+  // contornos a 1, 2 e 3 mm da borda: mostram até onde a impressora chega de verdade
+  for (const mm of [1, 2, 3]) ctx.strokeRect(px(mm), px(mm), px(papel.largura - 2 * mm), px(papel.altura - 2 * mm));
 
   texto("Folha de teste — Caneca Fácil", 12, 16, 6, "bold");
-  texto("1. O contorno fino deve aparecer inteiro nos quatro lados.", 12, 24);
+  texto("1. Há 3 contornos (a 1, 2 e 3 mm da borda). Veja quais saíram inteiros.", 12, 24);
   texto("2. Meça as duas réguas: cada uma deve ter o tamanho indicado.", 12, 30);
 
   const regua = Math.max(30, Math.min(100, Math.floor((papel.largura - 30) / 10) * 10));

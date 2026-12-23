@@ -1,5 +1,5 @@
-import { PREDEFINICOES, pixelsDaArte, planoFolha, formatarCm, medidaValida } from "./lib/medidas.js";
-import { montarPromptArte, montarPromptMockup } from "./lib/prompt.js";
+import { PADRAO, PREDEFINICOES, pixelsDaArte, planoFolha, formatarCm, medidaValida } from "./lib/medidas.js";
+import { montarPromptArte, montarPromptLado, montarPromptAjuste, montarPromptMockup } from "./lib/prompt.js";
 import { criarRepositorio, urlPublica } from "./lib/github.js";
 import {
   CAMINHO_CONFIG, CAMINHO_INDICE, normalizarConfig, indiceVazio, novoId, caminhosDoItem,
@@ -9,6 +9,10 @@ import {
   blobParaBase64, base64ParaBlob, prepararInspiracao, metadesDaArte, miniatura, baixar,
 } from "./lib/imagem.js";
 import { abrirImpressao, imprimirTeste, ligarImpressao } from "./impressao.js";
+import {
+  NOMES, projeto, alvo, camadaAtiva, temArte, limparProjeto, adicionarVersao, comporArte, renderEditor, ligarEditor,
+} from "./editor.js";
+import { areaDoAlvo, imagemAtual } from "./lib/composicao.js";
 
 const FUNCAO = "https://ssbesxgaijknwsjbsbcz.supabase.co/functions/v1/caneca-studio";
 const CHAVE_PUBLICA = "sb_publishable_tFXHtH0HCXZepVtwgKElIg_DxS76Gu8";
@@ -24,9 +28,6 @@ const estado = {
   config: normalizarConfig(null),
   indice: indiceVazio(),
   marcados: new Set(ler("caneca.marcados", [])),
-  inspiracoes: [], // { blob, url }
-  geradas: [], // { blob, url, comandos, extra, medidas }
-  atual: -1,
   mockup: null, // { blob, url }
   salvo: true,
   filtro: { busca: "", categoria: "" },
@@ -137,15 +138,16 @@ async function salvarConfig(mensagem, alterar) {
   }
 }
 
-// ---------- criar: inspiração ----------
+// ---------- criar: inspiração (uma lista por camada) ----------
 async function adicionarInspiracoes(arquivos) {
   const imagens = [...arquivos].filter((a) => a.type.startsWith("image/"));
   if (!imagens.length) return;
+  const lista = camadaAtiva().inspiracoes;
   for (const arquivo of imagens) {
-    if (estado.inspiracoes.length >= MAX_INSPIRACOES) { aviso(`No máximo ${MAX_INSPIRACOES} imagens de inspiração.`); break; }
+    if (lista.length >= MAX_INSPIRACOES) { aviso(`No máximo ${MAX_INSPIRACOES} imagens de inspiração.`); break; }
     try {
       const blob = await prepararInspiracao(arquivo);
-      estado.inspiracoes.push({ blob, url: URL.createObjectURL(blob) });
+      lista.push({ blob, url: URL.createObjectURL(blob) });
     } catch {
       aviso("Não consegui abrir essa imagem.", true);
     }
@@ -154,15 +156,24 @@ async function adicionarInspiracoes(arquivos) {
 }
 
 function renderInspiracoes() {
-  $("#inspiracoes").replaceChildren(...estado.inspiracoes.map((insp, i) => el("figure", {},
+  const lista = camadaAtiva().inspiracoes;
+  $("#inspiracoes").replaceChildren(...lista.map((insp, i) => el("figure", {},
     el("img", { src: insp.url, alt: `Inspiração ${i + 1}` }),
     el("button", { class: "x", title: "Remover", onclick: () => {
       URL.revokeObjectURL(insp.url);
-      estado.inspiracoes.splice(i, 1);
+      lista.splice(i, 1);
       renderInspiracoes();
     } }, "×"),
   )));
   renderPrevia();
+}
+
+/** Troca de modo ou de lado: cada um tem sua inspiração, instrução e edição. */
+function renderAlvo() {
+  $("#extra").value = camadaAtiva().extra;
+  $("#gerar").textContent = projeto.modo === "unica" ? "Gerar arte com IA" : `Gerar ${NOMES[alvo()]} com IA`;
+  renderInspiracoes();
+  renderEditor();
 }
 
 // ---------- criar: comandos ----------
@@ -207,45 +218,62 @@ async function apagarComando(c) {
   await salvarConfig("Apaga comando", (cfg) => ({ ...cfg, comandos: cfg.comandos.filter((x) => x.id !== c.id) }));
 }
 
-function renderPrevia() {
+/** Medida (mm) e prompt do que será gerado agora: a arte toda ou um lado. */
+function pedidoAtual() {
   const { arte } = estado.config;
+  const camada = camadaAtiva();
+  const parte = areaDoAlvo(alvo(), arte.largura, arte.altura);
+  const area = { largura: parte.w, altura: parte.h };
+  const pixels = pixelsDaArte(area.largura, area.altura);
+  const dados = {
+    comandos: comandosMarcados().map((c) => c.texto),
+    extra: camada.extra.trim(),
+    pixels,
+    inspiracoes: camada.inspiracoes.length,
+  };
+  const prompt = projeto.modo === "unica" ? montarPromptArte({ ...dados, arte }) : montarPromptLado({ ...dados, area });
+  return { area, pixels, prompt };
+}
+
+function renderPrevia() {
   try {
-    const px = pixelsDaArte(arte.largura, arte.altura);
-    $("#previa-prompt").textContent = montarPromptArte({
-      comandos: comandosMarcados().map((c) => c.texto),
-      extra: $("#extra").value,
-      arte,
-      pixels: px,
-      inspiracoes: estado.inspiracoes.length,
-    });
+    const { prompt, area, pixels } = pedidoAtual();
+    $("#previa-prompt").textContent = prompt;
     $("#info-medidas").textContent =
-      `Arte ${formatarCm(arte.largura)} × ${formatarCm(arte.altura)} cm · ${px.largura} × ${px.altura} px (${px.dpi} DPI)` +
-      (px.ajustada ? " · proporção limitada a 3:1 pelo gerador" : "");
+      `${projeto.modo === "unica" ? "Arte" : "Cada lado"}: ${formatarCm(area.largura)} × ${formatarCm(area.altura)} cm (${pixels.dpi} DPI)` +
+      (pixels.ajustada ? " · proporção limitada a 3:1 pelo gerador" : "");
   } catch (erro) {
     $("#info-medidas").textContent = erro.message;
   }
 }
 
 // ---------- criar: gerar arte e mockup ----------
+async function pedirImagem(chave, prompt, tamanho, obterBlobs, texto) {
+  await ocupado(texto, async () => {
+    const blobs = await obterBlobs();
+    const imagens = await Promise.all(blobs.map(async (b) => ({ base64: await blobParaBase64(b), tipo: b.type })));
+    const r = await chamarFuncao({ acao: "arte", prompt, tamanho, imagens });
+    await adicionarVersao(chave, base64ParaBlob(r.imagem, r.tipo));
+  });
+}
+
 async function gerarArte() {
   if (precisaToken()) return;
-  if (!estado.inspiracoes.length && !window.confirm("Nenhuma imagem de inspiração anexada. Gerar mesmo assim?")) return;
-  const { arte } = estado.config;
-  const pixels = pixelsDaArte(arte.largura, arte.altura);
-  const comandos = comandosMarcados().map((c) => c.texto);
-  const extra = $("#extra").value.trim();
-  const prompt = montarPromptArte({ comandos, extra, arte, pixels, inspiracoes: estado.inspiracoes.length });
-  await ocupado("Gerando a arte… (cerca de 30 a 60 s)", async () => {
-    const imagens = await Promise.all(estado.inspiracoes.map(async (i) => ({ base64: await blobParaBase64(i.blob), tipo: i.blob.type })));
-    const r = await chamarFuncao({ acao: "arte", prompt, tamanho: pixels.tamanho, imagens });
-    const blob = base64ParaBlob(r.imagem, r.tipo);
-    estado.geradas.push({ blob, url: URL.createObjectURL(blob), comandos, extra, medidas: { ...arte } });
-    estado.atual = estado.geradas.length - 1;
-    limparMockup();
-    estado.salvo = false;
-    renderResultado();
-    $("#resultado").scrollIntoView({ behavior: "smooth", block: "start" });
-  });
+  const camada = camadaAtiva();
+  if (!camada.inspiracoes.length && !window.confirm("Nenhuma imagem de inspiração anexada. Gerar mesmo assim?")) return;
+  const { prompt, pixels } = pedidoAtual();
+  await pedirImagem(alvo(), prompt, pixels.tamanho, async () => camada.inspiracoes.map((i) => i.blob),
+    `Gerando ${NOMES[alvo()]}… (cerca de 30 a 60 s)`);
+}
+
+async function ajustarComIA(evento) {
+  evento.preventDefault();
+  const pedido = $("#pedido-ajuste").value.trim();
+  const imagem = imagemAtual(camadaAtiva());
+  if (!pedido || !imagem || precisaToken()) return;
+  const { pixels } = pedidoAtual();
+  await pedirImagem(alvo(), montarPromptAjuste(pedido), pixels.tamanho,
+    async () => [await prepararInspiracao(imagem.blob, 2048)], "Ajustando com IA…");
 }
 
 function limparMockup() {
@@ -253,17 +281,13 @@ function limparMockup() {
   estado.mockup = null;
 }
 
-function renderResultado() {
-  const atual = estado.geradas[estado.atual];
-  $("#arte-vazia").hidden = Boolean(atual);
-  $("#arte-area").hidden = !atual;
-  if (atual) $("#arte-img").src = atual.url;
-  $("#variacoes").replaceChildren(...(estado.geradas.length > 1 ? estado.geradas.map((g, i) =>
-    el("img", { src: g.url, class: i === estado.atual ? "ativa" : "", title: `Versão ${i + 1}`, onclick: () => {
-      estado.atual = i;
-      limparMockup();
-      renderResultado();
-    } })) : []));
+/** A arte mudou: o mockup antigo não vale mais. */
+function arteMudou() {
+  if (estado.mockup) { limparMockup(); renderMockup(); }
+  estado.salvo = false;
+}
+
+function renderMockup() {
   const temMockup = Boolean(estado.mockup);
   $("#mockup-cartao").hidden = !temMockup;
   $("#mockup-espera").hidden = temMockup;
@@ -275,16 +299,15 @@ function renderResultado() {
 }
 
 async function gerarMockup() {
-  const atual = estado.geradas[estado.atual];
-  if (!atual || precisaToken()) return;
+  if (!temArte() || precisaToken()) return;
   await ocupado("Gerando o mockup ultra realista…", async () => {
-    const lados = await metadesDaArte(atual.blob);
+    const lados = await metadesDaArte(await comporArte());
     const imagens = await Promise.all(lados.map(async (b) => ({ base64: await blobParaBase64(b), tipo: "image/png" })));
     const r = await chamarFuncao({ acao: "mockup", prompt: montarPromptMockup(), imagens });
     limparMockup();
     const blob = base64ParaBlob(r.imagem, r.tipo);
     estado.mockup = { blob, url: URL.createObjectURL(blob) };
-    renderResultado();
+    renderMockup();
     renderCategoriasSelect($("#categoria"), $("#categoria").value);
     $("#mockup-cartao").scrollIntoView({ behavior: "smooth", block: "start" });
     $("#titulo").focus({ preventScroll: true });
@@ -293,30 +316,31 @@ async function gerarMockup() {
 
 async function salvarNoAcervo(evento) {
   evento.preventDefault();
-  const atual = estado.geradas[estado.atual];
-  if (!atual || !estado.mockup || precisaToken()) return;
+  if (!temArte() || !estado.mockup || precisaToken()) return;
   const titulo = $("#titulo").value.trim();
   if (!titulo) return;
   const categoria = $("#categoria").value;
   await ocupado("Salvando no acervo (GitHub)…", async () => {
+    const arte = await comporArte();
     const id = novoId();
     const caminhos = caminhosDoItem(id);
     const mini = await miniatura(estado.mockup.blob);
+    const lados = projeto.modo === "unica" ? ["unica"] : ["esq", "dir"];
     const item = {
       id, titulo, categoria,
       criadoEm: new Date().toISOString(),
       arquivos: caminhos,
-      medidas: atual.medidas,
-      comandos: atual.comandos,
-      extra: atual.extra,
+      medidas: { ...estado.config.arte },
+      comandos: comandosMarcados().map((c) => c.texto),
+      extra: lados.map((l) => projeto.camadas[l].extra.trim()).filter(Boolean).join(" · "),
     };
     const r = await estado.repo.salvar(`Acervo: ${titulo}`, [
-      { caminho: caminhos.arte, base64: await blobParaBase64(atual.blob) },
+      { caminho: caminhos.arte, base64: await blobParaBase64(arte) },
       { caminho: caminhos.mockup, base64: await blobParaBase64(estado.mockup.blob) },
       { caminho: caminhos.miniatura, base64: await blobParaBase64(mini) },
     ], { [CAMINHO_INDICE]: { padrao: indiceVazio(), alterar: (indice) => adicionarItem(indice, item) } });
     estado.indice = r.json[CAMINHO_INDICE];
-    estado.cache.set(caminhos.arte, URL.createObjectURL(atual.blob));
+    estado.cache.set(caminhos.arte, URL.createObjectURL(arte));
     estado.cache.set(caminhos.mockup, URL.createObjectURL(estado.mockup.blob));
     estado.cache.set(caminhos.miniatura, URL.createObjectURL(mini));
     novaCriacao();
@@ -326,15 +350,27 @@ async function salvarNoAcervo(evento) {
 }
 
 function novaCriacao() {
-  for (const g of estado.geradas) URL.revokeObjectURL(g.url);
-  estado.geradas = [];
-  estado.atual = -1;
-  estado.mockup = null;
+  limparProjeto();
+  limparMockup();
   estado.salvo = true;
   $("#titulo").value = "";
-  $("#extra").value = "";
-  renderResultado();
-  renderPrevia();
+  $("#pedido-ajuste").value = "";
+  renderMockup();
+  renderAlvo();
+}
+
+/** Abre uma arte salva com um lado em cada camada, para trocar ou ajustar. */
+async function editarLados(blob) {
+  if (!estado.salvo && temArte() && !window.confirm("Descartar a arte que está em edição?")) return;
+  const lados = await metadesDaArte(blob);
+  novaCriacao();
+  projeto.modo = "lados";
+  projeto.lado = "esq";
+  await adicionarVersao("esq", lados[0]);
+  await adicionarVersao("dir", lados[1]);
+  $("#detalhe").close();
+  irPara("criar");
+  renderAlvo();
 }
 
 // ---------- impressão ----------
@@ -345,13 +381,18 @@ function imprimir(arte, medidas) {
     id: item.id, nome: item.titulo, carregar: () => blobArquivo(item.arquivos.arte, item.criadoEm),
   }));
   if (!abrirImpressao({ arte, medidas: tamanho, papel: config.papel, espelhar: config.espelhar, acervo })) {
-    aviso(`A arte (${formatarCm(tamanho.largura)} × ${formatarCm(tamanho.altura)} cm) não cabe no papel com margem. Ajuste em Ajustes.`, true);
+    aviso(`A arte (${formatarCm(tamanho.largura)} × ${formatarCm(tamanho.altura)} cm) é maior que o papel. Ajuste em Ajustes.`, true);
   }
 }
 
-function imprimirAtual() {
-  const atual = estado.geradas[estado.atual];
-  if (atual) imprimir({ nome: "caneca", carregar: async () => atual.blob }, atual.medidas);
+async function imprimirAtual() {
+  if (!temArte()) return;
+  const arte = await comporArte();
+  imprimir({ nome: "caneca", carregar: async () => arte });
+}
+
+async function baixarArte() {
+  if (temArte()) baixar(await comporArte(), "caneca-arte.webp");
 }
 
 function imprimirPronta(arquivo) {
@@ -422,6 +463,7 @@ function abrirDetalhe(item) {
             irPara("criar");
             await adicionarInspiracoes([new File([blob], "arte.webp", { type: blob.type || "image/webp" })]);
           }),
+          acao("Editar lados", async () => editarLados(await arte())),
           acao("Excluir", () => excluirItem(item), "perigo")),
         el("p", { class: "mini" },
           `Arte ${formatarCm(m.largura)} × ${formatarCm(m.altura)} cm · criada em ${new Date(item.criadoEm).toLocaleString("pt-BR")}`),
@@ -505,7 +547,7 @@ function renderPreviaFolha() {
   const px = pixelsDaArte(arte.largura, arte.altura);
   texto.textContent = plano.cabe
     ? `${plano.maximo === 1 ? "Cabe 1 arte" : `Cabem ${plano.maximo} artes`} por folha${plano.girar ? ", girada 90°" : ""}${espelhar ? ", espelhada" : ""}. Geradas em ${px.largura} × ${px.altura} px (${px.dpi} DPI).`
-    : "A arte não cabe nesse papel deixando margem para a impressora.";
+    : "A arte é maior que o papel.";
 }
 
 function renderCategoriasAjustes() {
@@ -537,6 +579,7 @@ async function salvarToken(evento) {
 
 // ---------- montagem ----------
 function renderTudo() {
+  renderEditor();
   renderComandos();
   renderCategoriasSelect($("#categoria"), $("#categoria").value);
   renderCategoriasAjustes();
@@ -575,9 +618,14 @@ function ligarEventos() {
     gravar("caneca.marcados", []);
     renderComandos();
   });
-  $("#extra").addEventListener("input", renderPrevia);
+  $("#extra").addEventListener("input", (e) => { camadaAtiva().extra = e.target.value; renderPrevia(); });
   $("#gerar").addEventListener("click", gerarArte);
-  $("#outra").addEventListener("click", gerarArte);
+  $("#form-ajuste").addEventListener("submit", ajustarComIA);
+  $("#baixar-atual").addEventListener("click", baixarArte);
+  $("#recomecar").addEventListener("click", () => {
+    if (!temArte() || window.confirm("Limpar a arte em edição?")) novaCriacao();
+  });
+  ligarEditor({ medidas: () => estado.config.arte, mudou: arteMudou, trocouAlvo: renderAlvo });
   $("#imprimir-atual").addEventListener("click", imprimirAtual);
   $("#arte-pronta").addEventListener("click", () => $("#arquivo-pronto").click());
   $("#arquivo-pronto").addEventListener("change", (e) => { imprimirPronta(e.target.files[0]); e.target.value = ""; });
@@ -598,6 +646,17 @@ function ligarEventos() {
     $("#papel-a").value = p.papel.altura;
     renderPreviaFolha();
   } }, p.nome)));
+  $("#arte-inteira").addEventListener("click", () => {
+    const { papel } = lerMedidasForm();
+    $("#arte-l").value = Math.max(papel.largura, papel.altura);
+    $("#arte-a").value = Math.min(papel.largura, papel.altura);
+    renderPreviaFolha();
+  });
+  $("#arte-caneca").addEventListener("click", () => {
+    $("#arte-l").value = PADRAO.arte.largura;
+    $("#arte-a").value = PADRAO.arte.altura;
+    renderPreviaFolha();
+  });
   $("#form-medidas").addEventListener("input", renderPreviaFolha);
   $("#form-medidas").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -619,7 +678,7 @@ function ligarEventos() {
   $("#form-token").addEventListener("submit", salvarToken);
 
   window.addEventListener("beforeunload", (e) => {
-    if (!estado.salvo && estado.geradas.length) e.preventDefault();
+    if (!estado.salvo && temArte()) e.preventDefault();
   });
 }
 
@@ -627,5 +686,6 @@ ligarEventos();
 $("#token").value = estado.token;
 $("#aviso-token").hidden = Boolean(estado.token);
 irPara(["criar", "vitrine", "ajustes"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "criar");
+renderAlvo();
 renderTudo();
 carregarDados();

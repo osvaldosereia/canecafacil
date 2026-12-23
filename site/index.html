@@ -6,6 +6,8 @@
   <title>Caneca Fácil — Criador de artes</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Dancing+Script:wght@700&family=Fredoka:wght@600&family=Montserrat:wght@800&family=Pacifico&family=Playfair+Display:wght@700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -27,6 +29,17 @@
 
       <div class="criar">
         <div class="coluna">
+          <div class="cartao">
+            <div class="segmentos">
+              <button type="button" data-modo="unica">Arte única</button>
+              <button type="button" data-modo="lados">Dois lados separados</button>
+            </div>
+            <div id="lados" class="segmentos" hidden>
+              <button type="button" data-lado="esq">Lado esquerdo<small>alça à esquerda</small></button>
+              <button type="button" data-lado="dir">Lado direito<small>alça à direita</small></button>
+            </div>
+          </div>
+
           <div class="cartao">
             <h2>1. Inspiração</h2>
             <label id="soltar" class="soltar" tabindex="0">
@@ -53,7 +66,7 @@
             <details class="mini"><summary>Ver prompt que será enviado</summary><pre id="previa-prompt"></pre></details>
           </div>
 
-          <button id="gerar" class="primario grande">Gerar arte</button>
+          <button id="gerar" class="primario grande">Gerar arte com IA</button>
           <p id="info-medidas" class="mini centro"></p>
           <p class="centro"><button type="button" id="arte-pronta" class="link">Já tenho a arte pronta: imprimir</button></p>
           <input id="arquivo-pronto" type="file" accept="image/*" hidden>
@@ -61,16 +74,53 @@
 
         <div class="coluna">
           <div class="cartao" id="resultado">
-            <h2>3. Arte</h2>
-            <div id="arte-vazia" class="vazio">A arte horizontal aparece aqui.</div>
-            <div id="arte-area" hidden>
-              <div class="faixa"><img id="arte-img" alt="Arte gerada"></div>
-              <div id="variacoes" class="miniaturas"></div>
-              <div class="botoes">
-                <button id="aprovar" class="primario">Aprovar e gerar mockup</button>
-                <button id="outra">Gerar outra</button>
-                <button id="imprimir-atual">🖨 Imprimir</button>
+            <div class="titulo-linha">
+              <h2>3. Arte</h2>
+              <button type="button" class="link mini" id="recomecar">começar do zero</button>
+            </div>
+            <div class="faixa"><canvas id="previa-arte" aria-label="Prévia da arte"></canvas></div>
+            <p class="mini">Arraste a imagem ou o texto para posicionar.</p>
+            <div id="variacoes" class="miniaturas"></div>
+            <div class="botoes" id="acoes-arte" hidden>
+              <button type="button" id="aprovar" class="primario">Aprovar e gerar mockup</button>
+              <button type="button" id="imprimir-atual">🖨 Imprimir</button>
+              <button type="button" id="baixar-atual">Baixar arte</button>
+            </div>
+          </div>
+
+          <div class="cartao">
+            <h2 id="editando">Editar arte única</h2>
+            <div class="botoes">
+              <button type="button" id="enviar-imagem">Enviar imagem ou foto</button>
+              <button type="button" id="tirar-imagem">Tirar imagem</button>
+              <button type="button" id="centralizar">Centralizar</button>
+            </div>
+            <input id="arquivo-lado" type="file" accept="image/*" hidden>
+            <p id="aviso-pixels" class="aviso" hidden>Imagem com poucos pixels para este tamanho: pode sair borrada.</p>
+            <div class="grade-campos">
+              <label class="campo">Zoom<input id="zoom" type="range" min="0.3" max="4" step="0.01"></label>
+              <label class="campo">Encaixe
+                <select id="encaixe">
+                  <option value="preencher">Preencher (corta sobras)</option>
+                  <option value="inteira">Imagem inteira</option>
+                </select>
+              </label>
+              <label class="campo">Cor do fundo<input id="fundo" type="color"></label>
+            </div>
+            <form id="form-ajuste" class="campo">Ajustar a imagem com IA
+              <div class="linha">
+                <input id="pedido-ajuste" maxlength="500" placeholder="Ex.: trocar o fundo para azul">
+                <button id="ajustar">Ajustar</button>
               </div>
+            </form>
+            <label class="campo">Texto
+              <textarea id="texto" rows="2" maxlength="200" placeholder="Ex.: Melhor pai do mundo"></textarea>
+            </label>
+            <div class="grade-campos">
+              <label class="campo">Fonte<select id="fonte"></select></label>
+              <label class="campo">Tamanho<input id="tamanho" type="range" min="0.05" max="0.4" step="0.005"></label>
+              <label class="campo">Cor do texto<input id="cor" type="color"></label>
+              <label class="marcar"><input id="contorno" type="checkbox"> Contorno</label>
             </div>
           </div>
 
@@ -110,13 +160,19 @@
       <div class="ajustes">
         <form id="form-medidas" class="cartao">
           <h2>Papel e arte</h2>
-          <p class="mini">Caneca de 350 ml (cerâmica, ~9,5 cm de altura, ~8,2 cm de diâmetro). Área de impressão padrão: 21 × 9,5 cm.</p>
+          <p class="mini">Caneca de 350 ml (cerâmica, ~9,5 cm de altura, ~8,2 cm de diâmetro). Papel em faixas de 10 × 24,7 cm na Epson L1250. Área usual da caneca: 21 × 9,5 cm; a arte pode ir até o tamanho do papel.</p>
           <div class="grade-campos">
             <label class="campo">Largura da arte (mm)<input id="arte-l" type="number" step="0.5" min="20" max="1000" required></label>
             <label class="campo">Altura da arte (mm)<input id="arte-a" type="number" step="0.5" min="20" max="1000" required></label>
             <label class="campo">Largura do papel (mm)<input id="papel-l" type="number" step="0.1" min="20" max="1000" required></label>
             <label class="campo">Altura do papel (mm)<input id="papel-a" type="number" step="0.1" min="20" max="1000" required></label>
           </div>
+          <p class="mini">Tamanho da arte:</p>
+          <div class="chips">
+            <button type="button" id="arte-caneca">Caneca (21 × 9,5 cm)</button>
+            <button type="button" id="arte-inteira">Papel inteiro</button>
+          </div>
+          <p class="mini">Tamanho do papel:</p>
           <div class="chips" id="predefinicoes"></div>
           <label class="marcar"><input id="espelhar" type="checkbox"> Espelhar na impressão (sublimação)</label>
           <div class="previa-folha"><svg id="previa-folha"></svg><p id="previa-texto" class="mini"></p></div>
@@ -178,7 +234,7 @@
         </label>
         <label class="marcar"><input id="imp-espelhar" type="checkbox"> Espelhar (sublimação)</label>
         <p id="imp-aviso" class="aviso" hidden></p>
-        <p class="mini">Na janela de impressão: escala <b>100%</b> e margens <b>Nenhuma</b>.</p>
+        <p class="mini">Na janela de impressão: o mesmo tamanho de papel, escala <b>100%</b> e margens <b>Nenhuma</b> (e <b>sem bordas</b>, se a impressora oferecer). Faixa de 10 × 24,7 cm: cadastre antes como tamanho definido pelo usuário nas preferências da impressora.</p>
         <div class="botoes">
           <button type="button" id="imp-imprimir" class="primario">Imprimir</button>
           <button type="button" id="imp-baixar">Baixar folha (PNG)</button>

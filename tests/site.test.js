@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { crc32 } from "node:zlib";
-import { pixelsDaArte, planoFolha, PADRAO, MARGEM_MINIMA } from "../site/lib/medidas.js";
+import { pixelsDaArte, planoFolha, PADRAO } from "../site/lib/medidas.js";
 import { pngComDpi } from "../site/lib/png.js";
+import { areaDoAlvo, posicaoImagem, camadaVazia } from "../site/lib/composicao.js";
 import { montarPromptArte, montarPromptMockup } from "../site/lib/prompt.js";
 import {
   normalizarConfig, configPadrao, adicionarItem, alterarItem, removerItem, filtrarItens, novoId, caminhosDoItem,
@@ -29,32 +30,58 @@ test("arte grande é reduzida e proporção > 3 é limitada", () => {
   assert.throws(() => pixelsDaArte(5, 95));
 });
 
-test("folha A4 padrão: duas artes giradas, sem encostar nas bordas nem uma na outra", () => {
+test("faixa de 10 × 24,7 cm: a arte padrão sai em tamanho real, centralizada", () => {
   const plano = planoFolha(PADRAO.papel, PADRAO.arte);
-  assert.equal(plano.maximo, 2);
+  assert.equal(plano.maximo, 1);
   assert.equal(plano.girar, true);
   assert.deepEqual(plano.caixa, { largura: 95, altura: 210 });
+  assert.deepEqual(plano.posicoes, [{ x: 2.5, y: 18.5 }]);
+});
+
+test("a arte pode ocupar o papel inteiro, sem margem", () => {
+  const plano = planoFolha(PADRAO.papel, { largura: 247, altura: 100 });
+  assert.equal(plano.maximo, 1);
+  assert.deepEqual(plano.caixa, { largura: 100, altura: 247 });
+  assert.deepEqual(plano.posicoes, [{ x: 0, y: 0 }]);
+  assert.equal(planoFolha(PADRAO.papel, { largura: 248, altura: 100 }).cabe, false);
+});
+
+test("folha A4: duas artes giradas, sem encostar nas bordas nem uma na outra", () => {
+  const plano = planoFolha({ largura: 210, altura: 297 }, PADRAO.arte);
+  assert.equal(plano.maximo, 2);
   const [a, b] = plano.posicoes;
   assert.ok(a.x >= 5 && a.y >= 5);
   assert.ok(b.x + plano.caixa.largura <= 205);
   assert.ok(b.x - (a.x + plano.caixa.largura) >= 4 - 1e-9);
 });
 
-test("nenhuma posição passa da margem que a impressora exige", () => {
-  for (const papel of [{ largura: 210, altura: 297 }, { largura: 215.9, altura: 279.4 }, { largura: 106, altura: 247 }]) {
+test("os dois lados dividem a arte ao meio e a imagem nunca é esticada", () => {
+  assert.deepEqual(areaDoAlvo("esq", 2480, 1110), { x: 0, y: 0, w: 1240, h: 1110 });
+  assert.deepEqual(areaDoAlvo("dir", 2480, 1110), { x: 1240, y: 0, w: 1240, h: 1110 });
+  const area = areaDoAlvo("dir", 2000, 1000);
+  for (const encaixe of ["preencher", "inteira"]) {
+    const p = posicaoImagem({ ...camadaVazia(), encaixe }, area, 400, 200);
+    assert.equal(p.w / p.h, 2);
+    assert.equal(p.x + p.w / 2, 1500);
+  }
+  assert.equal(posicaoImagem({ ...camadaVazia(), encaixe: "inteira", dx: 0.1 }, area, 400, 200).x, 1100);
+});
+
+test("nenhuma posição sai do papel", () => {
+  for (const papel of [PADRAO.papel, { largura: 210, altura: 297 }, { largura: 215.9, altura: 279.4 }]) {
     for (const arte of [PADRAO.arte, { largura: 200, altura: 85 }, { largura: 100, altura: 50 }]) {
       const plano = planoFolha(papel, arte);
       for (const { x, y } of plano.posicoes) {
-        assert.ok(x >= MARGEM_MINIMA - 1e-9 && y >= MARGEM_MINIMA - 1e-9);
-        assert.ok(x + plano.caixa.largura <= papel.largura - MARGEM_MINIMA + 1e-9);
-        assert.ok(y + plano.caixa.altura <= papel.altura - MARGEM_MINIMA + 1e-9);
+        assert.ok(x >= -1e-9 && y >= -1e-9);
+        assert.ok(x + plano.caixa.largura <= papel.largura + 1e-9);
+        assert.ok(y + plano.caixa.altura <= papel.altura + 1e-9);
       }
     }
   }
 });
 
-test("folha onde a arte não cabe com margem é recusada", () => {
-  assert.equal(planoFolha({ largura: 210, altura: 148.5 }, PADRAO.arte).cabe, false);
+test("arte maior que o papel é recusada", () => {
+  assert.equal(planoFolha({ largura: 90, altura: 297 }, PADRAO.arte).cabe, false);
   assert.equal(planoFolha({ largura: 100, altura: 100 }, PADRAO.arte).maximo, 0);
 });
 
@@ -89,7 +116,7 @@ test("config normalizada completa campos e limpa lixo", () => {
   assert.deepEqual(normalizarConfig(null), configPadrao());
   const c = normalizarConfig({ papel: { largura: "106", altura: -1 }, comandos: [{ id: 1, texto: " oi " }, { texto: "" }], categorias: ["A", "A", " "] });
   assert.equal(c.papel.largura, 106);
-  assert.equal(c.papel.altura, 297);
+  assert.equal(c.papel.altura, 247);
   assert.deepEqual(c.comandos, [{ id: "1", texto: "oi" }]);
   assert.deepEqual(c.categorias, ["A"]);
 });

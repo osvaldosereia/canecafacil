@@ -1,17 +1,17 @@
 // Medidas da arte e do papel (em milímetros) e o tamanho em pixels pedido ao gerador.
 
 // Caneca de cerâmica 325–350 ml: ~9,5–9,7 cm de altura, ~8,2 cm de diâmetro.
-// A área de impressão padrão de mercado é 21 × 9,5 cm (folha A4 serve).
+// Papel usado: faixas já cortadas de 10 × 24,7 cm. A arte pode ocupar o papel inteiro.
 export const PADRAO = Object.freeze({
-  papel: { largura: 210, altura: 297 },
+  papel: { largura: 100, altura: 247 },
   arte: { largura: 210, altura: 95 },
   espelhar: true,
 });
 
 export const PREDEFINICOES = [
+  { nome: "Faixa 10 × 24,7 cm", papel: { largura: 100, altura: 247 } },
   { nome: "A4 (21 × 29,7 cm)", papel: { largura: 210, altura: 297 } },
   { nome: "Meia A4 (21 × 14,85 cm)", papel: { largura: 210, altura: 148.5 } },
-  { nome: "Faixa 10,6 × 24,7 cm", papel: { largura: 106, altura: 247 } },
   { nome: "Carta (21,6 × 27,9 cm)", papel: { largura: 215.9, altura: 279.4 } },
 ];
 
@@ -46,18 +46,17 @@ export function pixelsDaArte(larguraMm, alturaMm) {
   return { largura: l, altura: a, tamanho: `${l}x${a}`, dpi: Math.round(l / (larguraMm / 25.4)), ajustada };
 }
 
-// Margens da folha: 5 mm com folga; 3 mm é o mínimo que uma jato de tinta comum imprime.
+// Folga nas bordas quando sobra papel; sem sobra, a arte pode ir até a beirada.
 export const MARGEM_FOLHA = 5;
-export const MARGEM_MINIMA = 3;
 export const VAO_ENTRE_ARTES = 4;
 
 /**
- * Quantas artes cabem na folha e onde cada uma entra, sem encostar nas bordas.
+ * Quantas artes cabem na folha e onde cada uma entra (até o tamanho total do papel).
  * Gira 90° quando assim cabem mais (ou só assim cabe). O conjunto fica centralizado.
  */
 export function planoFolha(papel, arte) {
   const quantos = (sobra, lado) => Math.max(0, Math.floor((sobra + VAO_ENTRE_ARTES) / (lado + VAO_ENTRE_ARTES) + 1e-9));
-  for (const margem of [MARGEM_FOLHA, MARGEM_MINIMA]) {
+  for (const margem of [MARGEM_FOLHA, 0]) {
     const opcoes = [false, true].map((girar) => {
       const caixa = girar
         ? { largura: arte.altura, altura: arte.largura }
@@ -79,7 +78,7 @@ export function planoFolha(papel, arte) {
     }
     return { cabe: true, girar: melhor.girar, margem, caixa, posicoes, maximo: melhor.maximo };
   }
-  return { cabe: false, girar: false, margem: MARGEM_MINIMA, caixa: { ...arte }, posicoes: [], maximo: 0 };
+  return { cabe: false, girar: false, margem: 0, caixa: { ...arte }, posicoes: [], maximo: 0 };
 }
 
 export function formatarCm(mm) {

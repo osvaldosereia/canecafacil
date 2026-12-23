@@ -18,16 +18,20 @@ Todas as imagens são geradas em qualidade `low`.
 | Item | Padrão | Por quê |
 | --- | --- | --- |
 | Arte | 210 × 95 mm | área de impressão de mercado para caneca de cerâmica 325–350 ml (~9,5 cm de altura, ~8,2 cm de diâmetro) |
-| Papel | A4, 210 × 297 mm | folha comum de sublimação |
+| Papel | 100 × 247 mm | faixas já cortadas |
 | Espelhar | ligado | a sublimação transfere a imagem invertida |
 | Pixels | 2480 × 1120 px | 300 DPI, múltiplos de 16 (exigência do gerador), até 2560 × 1440 px |
 
+## Editor
+
+Em **Criar**, escolha **Arte única** ou **Dois lados separados**. Cada lado tem sua inspiração, instrução, imagem (gerada, enviada ou ajustada com IA), fundo, zoom, posição e texto. Na Vitrine, **Editar lados** reabre uma arte salva com um lado em cada camada (o texto já vem gravado na imagem).
+
 ## Impressão
 
-O botão **Imprimir** (na aba Criar ou na Vitrine) abre uma prévia da folha. No A4 com a arte padrão cabem **duas artes**, giradas 90°, com 5 mm de margem (mínimo de 3 mm) e marcas de corte. Cada posição pode receber a arte atual, uma do acervo, uma imagem do computador ou ficar vazia.
+O botão **Imprimir** (na aba Criar ou na Vitrine) abre uma prévia da folha. O padrão é a faixa já cortada de 10 × 24,7 cm numa Epson L1250, com uma arte de 21 × 9,5 cm. A arte pode ocupar o papel inteiro (**Ajustes → Papel inteiro**, 24,7 × 10 cm); o que a impressora alcança nas bordas aparece na folha de teste. No A4 cabem duas, com marcas de corte. Cada posição pode receber a arte atual, uma do acervo, uma imagem do computador ou ficar vazia.
 
 - **Já tenho a arte pronta**: imprime uma imagem sem gerar nada. A imagem nunca é esticada.
-- **Ajustes → Imprimir folha de teste**: confere margem, medida, cores e o sentido do texto.
+- **Ajustes → Imprimir folha de teste**: confere bordas, medida, cores e o sentido do texto.
 - Na janela do navegador, use escala **100%** e margens **Nenhuma**.
 
 ## Peças
