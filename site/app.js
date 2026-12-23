@@ -6,7 +6,7 @@ import {
   normalizarConfig, filtrarItens, contarPorCategoria,
 } from "./lib/acervo.js";
 import {
-  blobParaBase64, base64ParaBlob, prepararInspiracao, metadesDaArte, miniatura, marcarArea, baixar,
+  blobParaBase64, base64ParaBlob, prepararInspiracao, metadesDaArte, miniatura, marcarArea, baixarJpg,
 } from "./lib/imagem.js";
 import { abrirImpressao, imprimirTeste, ligarImpressao } from "./impressao.js";
 import { ligarCatalogo, carregarCatalogo, guardarNoCatalogo } from "./catalogo.js";
@@ -458,7 +458,7 @@ async function imprimirAtual() {
 }
 
 async function baixarArte() {
-  if (temArte()) baixar(await comporArte(), "caneca-arte.webp");
+  if (temArte()) await baixarJpg(await comporArte(), "caneca-arte", estado.config.arte.largura);
 }
 
 function imprimirPronta(arquivo) {
@@ -495,9 +495,9 @@ function renderVitrine() {
   }));
 }
 
-function nomeArquivo(item, sufixo, ext) {
+function nomeArquivo(item, sufixo) {
   const base = item.titulo.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
-  return `${base || "caneca"}-${sufixo}.${ext}`;
+  return `${base || "caneca"}-${sufixo}`;
 }
 
 function abrirDetalhe(item) {
@@ -516,11 +516,11 @@ function abrirDetalhe(item) {
         el("label", { class: "campo" }, "Título", titulo),
         el("label", { class: "campo" }, "Categoria", categoria),
         el("div", { class: "botoes" },
-          acao("🖨 Imprimir", () => imprimir({ id: item.id, nome: nomeArquivo(item, "arte", "webp").replace(/-arte\.webp$/, ""), rotulo: item.titulo, carregar: arte }, item.medidas), "primario"),
+          acao("🖨 Imprimir", () => imprimir({ id: item.id, nome: nomeArquivo(item, "arte").replace(/-arte$/, ""), rotulo: item.titulo, carregar: arte }, item.medidas), "primario"),
           acao("Salvar alterações", () => salvarDetalhe(item, titulo.value, categoria.value))),
         el("div", { class: "botoes" },
-          acao("Baixar arte", async () => baixar(await arte(), nomeArquivo(item, "arte", "webp"))),
-          acao("Baixar mockup", async () => baixar(await blobArquivo(item.arquivos.mockup), nomeArquivo(item, "mockup", "webp")))),
+          acao("Baixar arte", async () => baixarJpg(await arte(), nomeArquivo(item, "arte"), m.largura)),
+          acao("Baixar mockup", async () => baixarJpg(await blobArquivo(item.arquivos.mockup), nomeArquivo(item, "mockup")))),
         el("div", { class: "botoes" },
           acao("Usar como inspiração", async () => {
             const blob = await arte();
@@ -719,7 +719,10 @@ function ligarEventos() {
 }
 
 ligarEventos();
-ligarCatalogo({ el, aviso, ocupado, blobArquivo, usar: usarGerada, imprimir: imprimirGerada });
+ligarCatalogo({
+  el, aviso, ocupado, blobArquivo, usar: usarGerada, imprimir: imprimirGerada,
+  larguraMm: (lado) => areaDoAlvo(lado, estado.config.arte.largura, estado.config.arte.altura).w,
+});
 localStorage.removeItem("caneca.token"); // o token antigo do GitHub não é mais usado
 irPara(["criar", "vitrine", "ajustes"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "criar");
 renderAlvo();

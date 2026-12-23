@@ -1,7 +1,7 @@
 // Catálogo das artes geradas pela IA (guardadas automaticamente), no fim da aba Criar.
 
 import { chamar, urlArquivo } from "./lib/nuvem.js";
-import { miniatura, blobParaBase64, baixar } from "./lib/imagem.js";
+import { miniatura, blobParaBase64, baixarJpg } from "./lib/imagem.js";
 
 const $ = (s) => document.querySelector(s);
 const LADOS = { unica: "Arte única", esq: "Lado esquerdo", dir: "Lado direito" };
@@ -72,7 +72,7 @@ function abrir(item) {
     el("div", { class: "botoes" },
       acao("Abrir no editor", com((blob) => app.usar(item, blob)), "primario"),
       acao("🖨 Imprimir", com((blob) => app.imprimir(item, blob))),
-      acao("Baixar", com((blob) => baixar(blob, `arte-${item.id}.webp`))),
+      acao("Baixar JPG", com((blob) => baixarJpg(blob, `arte-${item.id}`, app.larguraMm(item.lado)))),
       acao("Excluir", () => excluir(item), "perigo")),
     el("p", { class: "mini" }, `Criada em ${quando(item)}`),
     item.ajuste ? el("p", { class: "mini" }, `Observações do ajuste: ${item.ajuste}`) : null,

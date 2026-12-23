@@ -6,6 +6,7 @@ import { pngComDpi } from "../site/lib/png.js";
 import { areaDoAlvo, posicaoImagem, camadaVazia } from "../site/lib/composicao.js";
 import { montarPromptArte, montarPromptMockup } from "../site/lib/prompt.js";
 import { normalizarConfig, configPadrao, filtrarItens } from "../site/lib/acervo.js";
+import { jpgComDpi } from "../site/lib/jpg.js";
 import { areaNaImagem, areaNaTela } from "../site/lib/marca.js";
 import { montarPromptArea } from "../site/lib/prompt.js";
 import { BIBLIOTECA, GRUPOS, listarComandos, agruparComandos } from "../site/lib/comandos.js";
@@ -170,4 +171,11 @@ test("correção de área soletra o nome entre aspas", () => {
   const prompt = montarPromptArea('escrever "Ana Lia" em rosa');
   assert.ok(prompt.includes("magenta rectangle"));
   assert.ok(prompt.includes('Write exactly "Ana Lia", spelled A-n-a-(space)-L-i-a.'));
+});
+
+test("JPG baixado leva a resolução", () => {
+  const jfif = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]);
+  const saida = jpgComDpi(jfif, 299.96);
+  assert.deepEqual([...saida.subarray(13, 18)], [1, 1, 44, 1, 44]); // 300 DPI
+  assert.equal(jfif[13], 0, "não altera o original");
 });

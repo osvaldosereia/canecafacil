@@ -1,6 +1,7 @@
 // Utilidades de imagem no navegador (canvas).
 
 import { planoFolha } from "./medidas.js";
+import { jpgComDpi } from "./jpg.js";
 
 export function blobParaBase64(blob) {
   return new Promise((resolve, reject) => {
@@ -214,6 +215,21 @@ export function montarFolhaTeste({ papel, espelhar }, dpi = 300) {
 
 export function canvasParaPng(canvas) {
   return canvasParaBlob(canvas, "image/png");
+}
+
+/** Baixa como JPG (fundo branco). Com a largura em mm, o arquivo leva a resolução certa. */
+export async function baixarJpg(blob, nome, larguraMm) {
+  const bmp = await createImageBitmap(blob);
+  const canvas = document.createElement("canvas");
+  canvas.width = bmp.width;
+  canvas.height = bmp.height;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bmp, 0, 0);
+  let bytes = new Uint8Array(await (await canvasParaBlob(canvas, "image/jpeg", 0.95)).arrayBuffer());
+  if (larguraMm) bytes = jpgComDpi(bytes, bmp.width / (larguraMm / 25.4));
+  baixar(new Blob([bytes], { type: "image/jpeg" }), `${nome}.jpg`);
 }
 
 export function baixar(blob, nome) {
