@@ -22,7 +22,7 @@
 .gente { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; border-top: 1px solid var(--linha); padding: .8rem 0; } .gente > :first-child { margin-right: auto; }
 .gente:first-of-type { border: 0; }
 .bloco { display: block; }
-.robo .botoes { margin: 0; }
+.robo .botoes { margin: 0; } a.botao-arquivo { color: inherit; text-decoration: none; }
 .temas { border: 0; padding: 0; margin: 1rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0 1rem; } fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 details.cartao { margin-top: .75rem; } details.cartao > summary { cursor: pointer; font-weight: 600; min-height: var(--toque); align-content: center; }
 .robo { display: grid; grid-template-columns: 96px 1fr auto; gap: 1rem; align-items: center; margin-top: .75rem; }
