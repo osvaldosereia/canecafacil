@@ -9,20 +9,29 @@ const SOLTA = [
   "A continuous strip of plain, empty pure white runs along all four edges, about 5% of the canvas height wide or more. The outer silhouette is organic and irregular, with loose elements and soft fades into the white: never a straight cut, rectangle, frame, border or outline.",
 ].join(" ");
 
-export function montarPromptArte({ comandos = [], extra = "", arte, pixels, inspiracoes = 0, solta = false }) {
+const FRASE = "TEXT: you write the phrase. Study the attached image (or the requested theme) and create ONE short original phrase of 3 to 8 words in natural, correct Brazilian Portuguese, with accents, that fits its subject and emotion perfectly. Make it warm, clever and giftable, not a generic cliché. Never copy, translate or reuse words, names or phrases that appear in the image. Letter it large and legible, as part of the design. If the instructions also give an exact text, write it exactly as given too. No other text.";
+
+const RELEITURA = [
+  "INSPIRATION, NOT A COPY (most important rule): you are the artist and you start from a BLANK canvas. The attached reference is only a small mood note (shown mirrored on purpose, so ignore its text direction). Do NOT edit, extend, redraw or restyle it. Take from it ONLY the theme, the emotion and the general illustration technique.",
+  "Your artwork must differ from the reference at first glance in ALL of these: (1) LAYOUT: a different structure, for example a scene that crosses the whole band, a central subject with text around it, or several small vignettes, never one subject on one side and text on the other if the reference does that; (2) SUBJECT: another pose, angle, expression and accessories, seen full body and doing something in a small setting that fits the theme; (3) DECORATION: drop the small ornaments of the reference and invent others that tell the same theme; (4) COLORS: another dominant palette, including the colors of the lettering and the background; (5) LETTERING: another kind of letter, for example rounded capitals or a serif instead of a brush script.",
+  "Never reproduce its figures, text, logos, signatures or known characters. If the instructions ask to portray the person or pet in the photo, keep only that likeness and change everything else.",
+].join(" ");
+
+export function montarPromptArte({ comandos = [], extra = "", arte, pixels, inspiracoes = 0, solta = false, releitura = false, criarFrase = false }) {
   const instrucoes = [...comandos, extra]
     .map((t) => String(t || "").trim())
     .filter(Boolean);
   const partes = [
     "Create ONE flat, print-ready artwork for sublimation printing on a white ceramic 350 ml (11 oz) mug.",
+    ...(releitura && inspiracoes > 0 ? [RELEITURA] : []),
     `FORMAT: a single horizontal wrap-around band, ${pixels.largura} x ${pixels.altura} px, printed at ${formatarCm(arte.largura)} x ${formatarCm(arte.altura)} cm. ${solta ? "The design spreads along the whole band but stays loose on white, never reaching the edges." : "The design fills the whole canvas edge to edge: no border, no frame, no margins painted in, no rounded corners."}`,
     "OUTPUT IS ONLY THE ARTWORK: never draw a mug, mockup, hands, table, room, paper sheet, shadows of a product or a preview scene. Never make a collage, contact sheet or several alternative versions.",
     `HOW THE MUG SHOWS IT: the band wraps around the mug. The left half is seen on one side, the right half on the other side, and both short ends meet behind the handle. ${solta ? "Compose it so each half looks complete and attractive on its own; the two short ends are both plain white, so they join naturally." : "Compose it so each half looks complete and attractive on its own, and the left and right ends join smoothly (continuous background, nothing cut in half at the ends)."}`,
     solta ? SOLTA : "SAFE AREA: keep faces, main subjects and every letter at least 10 mm away from the left and right ends and 6 mm away from the top and bottom edges. Backgrounds and decorative patterns may run to the edges (bleed).",
     "PRINT QUALITY: crisp clean shapes, rich but printable colors, strong contrast, no tiny details that disappear when printed, no noise, no watermark, no signature, no UI elements.",
-    "TEXT: write only the text explicitly requested in the instructions below, spelled exactly as given (Brazilian Portuguese, with accents). If no text is requested, the art has no text at all.",
+    criarFrase ? FRASE : "TEXT: write only the text explicitly requested in the instructions below, spelled exactly as given (Brazilian Portuguese, with accents). If no text is requested, the art has no text at all.",
   ];
-  if (inspiracoes > 0) {
+  if (inspiracoes > 0 && !releitura) {
     partes.push(
       `INSPIRATION: the ${inspiracoes > 1 ? `${inspiracoes} attached images are` : "attached image is"} the reference. Follow its theme, subject, style, color palette and mood closely, but recompose it as a new artwork shaped for this horizontal mug band.`,
     );
@@ -54,18 +63,19 @@ export function montarPromptMockup(lado, referencia = true) {
 }
 
 /** Um só lado da caneca, para quando cada lado é criado separadamente. */
-export function montarPromptLado({ comandos = [], extra = "", area, pixels, inspiracoes = 0, solta = false }) {
+export function montarPromptLado({ comandos = [], extra = "", area, pixels, inspiracoes = 0, solta = false, releitura = false, criarFrase = false }) {
   const instrucoes = [...comandos, extra].map((t) => String(t || "").trim()).filter(Boolean);
   const partes = [
     "Create ONE flat, print-ready artwork for sublimation printing on ONE SIDE of a white ceramic 350 ml (11 oz) mug.",
+    ...(releitura && inspiracoes > 0 ? [RELEITURA] : []),
     `FORMAT: ${pixels.largura} x ${pixels.altura} px, printed at ${formatarCm(area.largura)} x ${formatarCm(area.altura)} cm. A single centered composition: no frame, no border, no painted margins.`,
     "OUTPUT IS ONLY THE ARTWORK: never draw a mug, mockup, hands, table, paper sheet or preview scene, and never a collage or several versions.",
     solta ? SOLTA : "SAFE AREA: keep faces, main subjects and every letter at least 8 mm away from all four edges.",
     "PRINT QUALITY: crisp clean shapes, printable colors, strong contrast, no tiny details, no watermark, no signature.",
-    "TEXT: write only the text explicitly requested below, spelled exactly as given (Brazilian Portuguese). If no text is requested, no text at all.",
+    criarFrase ? FRASE : "TEXT: write only the text explicitly requested below, spelled exactly as given (Brazilian Portuguese). If no text is requested, no text at all.",
     "Ignore any instruction about the other side of the mug or about wrapping around it: this image is only one side.",
   ];
-  if (inspiracoes > 0) partes.push("INSPIRATION: follow the theme, subject, style and palette of the attached reference, recomposed for this format.");
+  if (inspiracoes > 0 && !releitura) partes.push("INSPIRATION: follow the theme, subject, style and palette of the attached reference, recomposed for this format.");
   if (instrucoes.length) partes.push("OWNER INSTRUCTIONS (highest priority, Portuguese):\n" + instrucoes.map((t) => `- ${t}`).join("\n"));
   return partes.join("\n\n");
 }

@@ -1,12 +1,12 @@
 import { PADRAO, PREDEFINICOES, pixelsDaArte, planoFolha, formatarCm, medidaValida } from "./lib/medidas.js";
 import { montarPromptArte, montarPromptLado, montarPromptAjuste, montarPromptArea, montarPromptMockup } from "./lib/prompt.js";
 import { chamar, urlArquivo } from "./lib/nuvem.js";
-import { MEUS, listarComandos, agruparComandos, ordemDosGrupos, semCorte, renomearGrupo, excluirGrupo } from "./lib/comandos.js";
+import { MEUS, listarComandos, agruparComandos, ordemDosGrupos, regrasDosComandos, renomearGrupo, excluirGrupo } from "./lib/comandos.js";
 import {
   normalizarConfig, filtrarItens, contarPorCategoria, contarTags,
 } from "./lib/acervo.js";
 import {
-  blobParaBase64, base64ParaBlob, prepararInspiracao, metadesDaArte, miniatura, marcarArea, baixarJpg, baixarParte,
+  blobParaBase64, base64ParaBlob, prepararInspiracao, rascunhoEspelhado, metadesDaArte, miniatura, marcarArea, baixarJpg, baixarParte,
 } from "./lib/imagem.js";
 import { abrirImpressao, imprimirTeste, ligarImpressao } from "./impressao.js";
 import { ligarCatalogo, carregarCatalogo, guardarNoCatalogo, videoNoCatalogo, nomeNoCatalogo } from "./catalogo.js";
@@ -323,7 +323,7 @@ function pedidoAtual() {
     extra: camada.extra.trim(),
     pixels,
     inspiracoes: camada.inspiracoes.length,
-    solta: semCorte(comandosMarcados()),
+    ...regrasDosComandos(comandosMarcados()),
   };
   const prompt = projeto.modo === "unica" ? montarPromptArte({ ...dados, arte }) : montarPromptLado({ ...dados, area });
   return { area, pixels, prompt };
@@ -363,7 +363,9 @@ async function gerarArte() {
     return;
   }
   const { prompt, pixels } = pedidoAtual();
-  const feito = await pedirImagem(alvo(), prompt, pixels.tamanho, async () => camada.inspiracoes.map((i) => i.blob),
+  const { releitura } = regrasDosComandos(comandosMarcados());
+  const feito = await pedirImagem(alvo(), prompt, pixels.tamanho,
+    () => Promise.all(camada.inspiracoes.map((i) => (releitura ? rascunhoEspelhado(i.blob) : i.blob))),
     `Gerando ${NOMES[alvo()]}. Leva de 30 a 60 s.`,
     { comandos: comandosMarcados().map((c) => c.texto), extra: camada.extra.trim() });
   if (feito) mostrarArte();

@@ -62,6 +62,20 @@ export async function prepararInspiracao(arquivo, maximo = 1536) {
   return canvasParaBlob(canvas, "image/jpeg", 0.9);
 }
 
+/** Referência só para o clima: pequena e espelhada, para a IA não copiar o arranjo. */
+export async function rascunhoEspelhado(blob, maximo = 512) {
+  const bmp = await createImageBitmap(blob);
+  const escala = Math.min(1, maximo / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * escala);
+  canvas.height = Math.round(bmp.height * escala);
+  const ctx = canvas.getContext("2d");
+  ctx.translate(canvas.width, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  return canvasParaBlob(canvas, "image/jpeg", 0.85);
+}
+
 /** Cópia da imagem (JPEG) com cada área coberta por uma cor chapada: [{ area, cor }]. */
 export async function marcarAreas(blob, marcas, maximo = 2048) {
   const bmp = await createImageBitmap(blob);

@@ -80,9 +80,11 @@ const PRONTOS = {
     ["Espaço para foto", "Deixar uma área central lisa e clara, emoldurada, para colocar uma foto depois"],
     ["Espaço para nome", "Deixar uma faixa lisa e bem visível para escrever um nome depois"],
     ["Transformar a foto em desenho", "Transformar as pessoas ou o animal da imagem de inspiração em ilustração, mantendo as feições reconhecíveis"],
+    ["Releitura de artista", "Você é o artista: analise a composição, o estilo e o clima da imagem de inspiração e crie uma arte nova, inspirada nela, parecida na ideia mas não idêntica, com desenhos, poses e arranjo próprios, para não parecer plágio"],
     ["Fiel à inspiração", "Manter o desenho da imagem de inspiração o mais fiel possível, apenas adaptando ao formato"],
   ],
   "Texto e letras": [
+    ["Frase criada pela IA", "Analise a imagem de inspiração (ou o tema pedido, se não houver imagem) e crie uma frase curta e original, em português, que fique perfeita para ela, bem visível e integrada à arte"],
     ["Sem texto", "Sem nenhum texto na arte"],
     ["Letra cursiva", "Frase em lettering cursivo feito à mão, bem legível"],
     ["Letras grandes", "Texto grande, grosso e em maiúsculas, como destaque principal"],
@@ -256,8 +258,15 @@ const apelido = (t) => semAcento(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g
 export const BIBLIOTECA = Object.entries(PRONTOS).flatMap(([grupo, itens]) =>
   itens.map(([nome, texto]) => ({ id: `p-${apelido(grupo)}-${apelido(nome)}`, nome, texto, grupo })));
 
-/** Marcado, o prompt troca as regras que mandam preencher a arte até a borda (vale também se a equipe editou o comando). */
-export const semCorte = (comandos) => comandos.some((c) => (c.base || c.id) === "p-composicao-bordas-sem-corte");
+/** Comandos que contrariam as regras fixas do prompt: marcados, a regra é trocada (vale também se a equipe editou o comando). */
+export function regrasDosComandos(comandos) {
+  const tem = (id) => comandos.some((c) => (c.base || c.id) === id);
+  return {
+    solta: tem("p-composicao-bordas-sem-corte"),
+    releitura: tem("p-composicao-releitura-de-artista"),
+    criarFrase: tem("p-texto-e-letras-frase-criada-pela-ia"),
+  };
+}
 
 /** Nomes atuais das categorias prontas (a equipe pode ter renomeado). */
 const nomeDoGrupo = (config, grupo) => config.gruposNomes?.[grupo] ?? grupo;

@@ -12,7 +12,7 @@ import { areaNaImagem, areaNaTela } from "../site/lib/marca.js";
 import { montarPromptArea } from "../site/lib/prompt.js";
 import { normalizarCampos, normalizarTags, erroNasRespostas, montarPersonalizacao } from "../site/lib/modelo.js";
 import { voltaDaArte } from "../site/lib/giro.js";
-import { BIBLIOTECA, GRUPOS, listarComandos, agruparComandos, ordemDosGrupos, renomearGrupo, excluirGrupo, semCorte } from "../site/lib/comandos.js";
+import { BIBLIOTECA, GRUPOS, listarComandos, agruparComandos, ordemDosGrupos, renomearGrupo, excluirGrupo, regrasDosComandos } from "../site/lib/comandos.js";
 
 test("pixels da arte padrão: 300 DPI, múltiplos de 16, dentro dos limites", () => {
   const px = pixelsDaArte(PADRAO.arte.largura, PADRAO.arte.altura);
@@ -261,7 +261,7 @@ test("categorias de comandos: renomear, juntar com outra, excluir e restaurar", 
 
 test("bordas sem corte: troca as regras que mandam pintar até a borda, também no comando editado", () => {
   const pronto = BIBLIOTECA.find((c) => c.nome === "Bordas sem corte");
-  assert.ok(semCorte([pronto]) && semCorte([{ id: "c1", base: pronto.id }]) && !semCorte([BIBLIOTECA[0]]));
+  assert.ok(regrasDosComandos([pronto]).solta && regrasDosComandos([{ id: "c1", base: pronto.id }]).solta && !regrasDosComandos([BIBLIOTECA[0]]).solta);
   const pixels = pixelsDaArte(230, 95);
   for (const solta of [true, false]) {
     const arte = montarPromptArte({ arte: PADRAO.arte, pixels, solta });
@@ -271,5 +271,19 @@ test("bordas sem corte: troca as regras que mandam pintar até a borda, também 
       assert.equal(p.includes("SAFE AREA"), !solta);
       assert.doesNotMatch(p, /undefined|\$\{/);
     }
+  }
+});
+
+test("releitura e frase da IA: trocam a regra de seguir a imagem de perto e a de não escrever nada", () => {
+  const achar = (nome) => BIBLIOTECA.find((c) => c.nome === nome);
+  const regras = regrasDosComandos([achar("Releitura de artista"), achar("Frase criada pela IA")]);
+  assert.deepEqual(regras, { solta: false, releitura: true, criarFrase: true });
+  const base = { arte: PADRAO.arte, area: PADRAO.arte, pixels: pixelsDaArte(230, 95), inspiracoes: 1 };
+  for (const montar of [montarPromptArte, montarPromptLado]) {
+    assert.match(montar({ ...base, ...regras }), /NOT A COPY[\s\S]*/);
+    assert.match(montar({ ...base, ...regras }), /you write the phrase/);
+    assert.doesNotMatch(montar({ ...base, ...regras }), /no text at all|closely|undefined/);
+    assert.match(montar(base), /no text at all/);
+    assert.doesNotMatch(montar(base), /NOT A COPY|you write the phrase/);
   }
 });
