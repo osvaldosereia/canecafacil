@@ -7,13 +7,13 @@ Site simples (sem build) em `site/`, publicado em **canecafacil.com.br** pelo Gi
 Não há login: abra o site e use.
 
 1. **Criar**: anexe a imagem de inspiração (arrastar, colar com Ctrl+V ou escolher), escreva o que quer e marque os comandos (há uma biblioteca pronta por categoria, com busca; dá para criar, editar e apagar) e clique em **Gerar arte com IA**. No celular a aba tem duas etapas: **Pedido** e **Arte e impressão**.
-2. **Aprovar e gerar mockup**: gera a foto quadrada com os dois lados da caneca.
+2. **Aprovar e gerar mockup**: gera duas fotos quadradas (1536 × 1536), uma de cada lado da caneca, em qualidade `high`. A caneca 3D com a arte exata vai como referência. Cada foto conta como uma imagem no limite diário e pode ser refeita sozinha.
 3. Dê um **título** e uma **categoria** e clique em **Salvar no acervo**. O acervo é o mesmo para toda a equipe.
 4. **Vitrine**: pesquise, filtre por categoria, abra, **imprima**, baixe, edite ou exclua.
 
 **Acesso aberto:** quem tiver o endereço gera imagens (pagas na conta da OpenAI), vê, altera e exclui artes. O que limita o estrago: no máximo 60 imagens por dia (`LIMITE_DIARIO` na função) e excluir apenas esconde a arte (coluna `excluida_em`).
 
-Todas as imagens são geradas com o modelo `gpt-image-2.6-flare` em qualidade `low`. Depois de gerar, dá para escrever observações e pedir uma nova versão; as anteriores continuam disponíveis. Os downloads de arte e mockup saem em JPG (a arte com 300 DPI). Para corrigir um nome ou detalhe, use **Marcar a área a corrigir**: a área é apagada antes do envio, o que obriga a IA a desenhá-la de novo.
+As artes são geradas com o modelo `gpt-image-2.6-flare` em qualidade `low`; as fotos do mockup, em `high`. Depois de gerar, dá para escrever observações e pedir uma nova versão; as anteriores continuam disponíveis. Os downloads de arte e mockup saem em JPG (a arte com 300 DPI, inteira ou só o lado esquerdo ou direito). Para corrigir um nome ou detalhe, use **Marcar a área a corrigir**: a área é apagada antes do envio, o que obriga a IA a desenhá-la de novo.
 
 Toda arte gerada é guardada automaticamente e aparece em **Artes criadas**, no fim da aba Criar (abrir no editor, imprimir, baixar ou excluir). A cópia guardada é a imagem da IA, sem o texto escrito no editor.
 

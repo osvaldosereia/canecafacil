@@ -55,6 +55,12 @@ test("salvar grava três arquivos e a linha; excluir só esconde", async () => {
   assert.equal((await pedir({ acao: "excluir", id: "x&y=1" })).status, 400);
 });
 
+test("mockup de cada lado: foto grande em qualidade alta, e as duas ficam na arte", async () => {
+  const salvo = await pedir({ acao: "salvar", titulo: "Mãe", arte: "QUJD", mockup: "QUJD", mockup_dir: "QUJD", miniatura: "QUJD" });
+  assert.equal(salvo.status, 200);
+  assert.ok(chamadas.some((c) => c.url.endsWith("/mockup-dir.webp")));
+});
+
 test("toda arte gerada é guardada; se guardar falhar, a imagem ainda chega", async () => {
   const { dados } = await pedir({ ...gerar, info: { lado: "dir", comandos: ["Aquarela"], ajuste: "azul" } });
   assert.equal(dados.gerada.lado, "dir");

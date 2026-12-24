@@ -1,9 +1,9 @@
 // Catálogo das artes geradas pela IA (guardadas automaticamente), no fim da aba Criar.
 
 import { chamar, urlArquivo } from "./lib/nuvem.js";
-import { miniatura, blobParaBase64, baixarJpg } from "./lib/imagem.js";
+import { miniatura, blobParaBase64, baixarParte } from "./lib/imagem.js";
 import { gerarVideo, guardarVideo, mostrarVideo, situacaoDoVideo } from "./video.js";
-import { el, icone, aviso, ocupado, perguntar } from "./ui.js";
+import { el, icone, aviso, ocupado, perguntar, escolherParte } from "./ui.js";
 
 const $ = (s) => document.querySelector(s);
 const LADOS = { unica: "Arte única", esq: "Lado esquerdo", dir: "Lado direito" };
@@ -91,6 +91,13 @@ async function excluir(item) {
   });
 }
 
+async function baixarArte(item) {
+  const parte = item.lado === "unica" ? await escolherParte() : "unica"; // arte de um lado só não se divide
+  if (!parte) return;
+  await ocupado("Abrindo…", async () =>
+    baixarParte(await app.blobArquivo(item.arquivos.arte), parte, `arte-${item.id}`, app.medidasMm(item.lado).largura));
+}
+
 function abrir(item) {
   const com = (fn) => () => ocupado("Abrindo…", async () => fn(await app.blobArquivo(item.arquivos.arte)));
   const acao = (rotulo, fn, cls = "", desenho) => el("button", { type: "button", class: cls, onclick: fn }, desenho && icone(desenho), rotulo);
@@ -100,7 +107,7 @@ function abrir(item) {
     el("div", { class: "botoes acoes" },
       acao("Abrir no editor", com((blob) => app.usar(item, blob)), "primario"),
       acao("Imprimir", com((blob) => app.imprimir(item, blob)), "", "imprimir"),
-      acao("Baixar JPG", com((blob) => baixarJpg(blob, `arte-${item.id}`, app.medidasMm(item.lado).largura)), "", "baixar"),
+      acao("Baixar JPG", () => baixarArte(item), "", "baixar"),
       acao(item.arquivos.video ? "Ver vídeo" : "Vídeo girando", () => verVideo(item), "", "video")),
     el("p", { class: "mini" }, `Criada em ${quando(item)}`),
     item.ajuste ? el("p", { class: "mini" }, `Observações do ajuste: ${item.ajuste}`) : null,

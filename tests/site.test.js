@@ -112,7 +112,8 @@ test("prompt da arte leva comandos marcados, extra e inspiração", () => {
   assert.match(p, /21 x 9,5 cm/);
   assert.doesNotMatch(p, /- \s*$/m);
   assert.doesNotMatch(montarPromptArte({ arte: { largura: 210, altura: 95 }, pixels: pixelsDaArte(210, 95) }), /INSPIRATION|OWNER/);
-  assert.match(montarPromptMockup(), /SQUARE 1:1/);
+  assert.match(montarPromptMockup("esq"), /SQUARE 1:1[^]*handle on the LEFT/);
+  assert.match(montarPromptMockup("dir", false), /points to the RIGHT/);
 });
 
 test("config normalizada completa campos e limpa lixo", () => {

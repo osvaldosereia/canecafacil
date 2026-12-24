@@ -26,18 +26,23 @@ export function montarPromptArte({ comandos = [], extra = "", arte, pixels, insp
   return partes.join("\n\n");
 }
 
-export function montarPromptMockup() {
+/**
+ * Foto de estúdio de um lado da caneca. Com `referencia`, a 1ª imagem é a caneca 3D
+ * com a arte exata, já no ângulo da foto; a última é sempre a arte plana daquele lado.
+ */
+export function montarPromptMockup(lado, referencia = true) {
+  const alca = lado === "esq" ? "LEFT" : "RIGHT";
   return [
-    "One single photorealistic commercial product photograph in SQUARE 1:1 format, as shot by a professional studio product photographer for an e-commerce listing.",
-    "SUBJECT: the SAME white glossy ceramic mug (350 ml / 11 oz, classic straight cylinder, C-shaped handle) shown TWICE side by side, so both printed sides of one wrap-around design are visible.",
-    "INPUTS: Image 1 is the exact print for the LEFT side of the mug. Image 2 is the exact print for the RIGHT side. They are the ONLY graphics allowed on the mugs.",
-    "LAYOUT: two mugs of identical size and height, standing on the same surface, centered with a small gap between them, nothing cropped, comfortable margin around both. LEFT mug: handle pointing to the LEFT, its visible body shows Image 1. RIGHT mug: handle pointing to the RIGHT, its visible body shows Image 2.",
-    "PRINT PLACEMENT (most important): each image covers the visible face of its mug as a sublimation print, between a small margin under the rim and above the base. Keep the full composition and original proportions; never crop, stretch, mirror, recolor, redraw or reinterpret it. Every letter and element stays exactly as in the print file. Follow the cylinder with natural subtle curvature and foreshortening toward the edges. Ink is fused into the glaze: no sticker edge, no paper, no film. White areas of the print merge with the white ceramic.",
-    "CAMERA: 85 mm lens equivalent, f/8, camera at mid-mug height tilted slightly down (5-10 degrees), straight on, no wide-angle distortion, tack sharp, high detail, no noise.",
-    "LIGHT: large softbox key light from upper left at 45 degrees, white bounce fill on the right, thin rim light behind. One long soft specular highlight along each glossy cylinder that never washes out the print. True-to-file colors, accurate whites.",
-    "MATERIAL: real glazed ceramic with very fine surface texture, rounded rim, visible interior at the rim, natural handle thickness and inner shadow.",
-    "BACKGROUND: seamless warm light-gray studio backdrop with a gentle gradient, soft contact shadows and a faint reflection under each mug.",
-    "NEVER: extra text, captions, logos, watermarks, borders, hands, props, drinks, steam, extra mugs or extra graphics. Do not swap sides.",
+    "One real photograph in SQUARE 1:1 format of ONE white glossy ceramic mug (350 ml / 11 oz), taken by a professional product photographer with a full-frame camera. It must be indistinguishable from a real photo: never a 3D render, illustration or CGI look.",
+    referencia
+      ? `INPUTS: Image 1 is a 3D layout of the photo: it defines the exact mug shape, its size and position in the frame, the camera angle, the handle on the ${alca} and exactly where each part of the print sits on the cylinder. Image 2 is the flat print file, for the fine detail of the same print. Reshoot Image 1 as a real photograph.`
+      : `INPUT: the attached image is the flat print for this side of the mug. The handle points to the ${alca} and the visible face shows the whole print, following the cylinder with natural curvature.`,
+    "PRINT (most important): keep it identical to the input. Same characters, faces, expressions, colors, positions and crop at the edges; every letter spelled and shaped exactly the same. Never redraw, simplify, move, mirror, add or remove anything. It is sublimated INTO the glaze: no sticker edge, no relief, no paper; white areas of the print are the white ceramic itself.",
+    "CERAMIC: real glazed porcelain. Tiny natural irregularities in the glaze, soft wavy reflections, slightly uneven rounded rim, glaze pooling where the handle meets the body, subtle depth inside the mug.",
+    "LIGHT: large softbox from the upper left and white bounce on the right. A soft-edged window-like highlight runs down the glossy body and passes OVER the print without hiding faces or letters. Real falloff, gentle shading toward the edges of the cylinder, accurate whites with detail, no blown areas.",
+    "SCENE: the mug stands directly on a light natural stone tabletop with fine visible texture, softly blurred warm neutral background. Realistic contact shadow and a faint reflection of the mug on the surface. No turntable, no plate, no props.",
+    "CAMERA: 100 mm macro lens, f/8, ISO 100, tripod. Tack-sharp focus on the whole print and rim, fine micro-contrast, natural optical depth of field behind the mug, no noise, no oversharpening halos.",
+    "NEVER: extra text, logos, watermarks, borders, hands, drinks, steam, a second mug or extra graphics.",
   ].join("\n\n");
 }
 

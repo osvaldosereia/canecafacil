@@ -243,6 +243,13 @@ export async function baixarJpg(blob, nome, larguraMm) {
   baixar(new Blob([bytes], { type: "image/jpeg" }), `${nome}.jpg`);
 }
 
+/** Baixa a arte inteira ("unica") ou só a metade de um lado da caneca. */
+export async function baixarParte(blob, parte, nome, larguraMm) {
+  if (parte === "unica") return baixarJpg(blob, nome, larguraMm);
+  const lados = await metadesDaArte(blob);
+  return baixarJpg(lados[parte === "esq" ? 0 : 1], `${nome}-lado-${parte === "esq" ? "esquerdo" : "direito"}`, larguraMm / 2);
+}
+
 export function baixar(blob, nome) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

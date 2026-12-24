@@ -121,7 +121,7 @@ function alca(T, material) {
   return new T.Mesh(g, dosDoisLados);
 }
 
-async function montarCena(T, { arte, largura, altura, lado }) {
+async function montarCena(T, { arte, largura, altura, lado, base = true }) {
   const volta = voltaDaArte(largura, lado);
   const render = new T.WebGLRenderer({ antialias: true });
   render.setPixelRatio(1);
@@ -167,13 +167,13 @@ async function montarCena(T, { arte, largura, altura, lado }) {
   estampa.receiveShadow = true;
   giro.add(estampa);
 
-  por(new T.Mesh(
+  if (base) por(new T.Mesh(
     new T.LatheGeometry([[0, -8], [58.5, -8], [60, -6.5], [60, -1.5], [58.5, 0], [0, 0]].map((v) => new T.Vector2(...v)), 160),
     new T.MeshPhysicalMaterial({ color: 0xf0eeeb, roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.3 }),
   ));
   const piso = new T.Mesh(new T.PlaneGeometry(900, 900), new T.ShadowMaterial({ opacity: 0.3 }));
   piso.rotation.x = -Math.PI / 2;
-  piso.position.y = -10;
+  piso.position.y = base ? -10 : 0;
   piso.receiveShadow = true;
   cena.add(piso);
   const sombra = (raio, y, forca) => {
@@ -186,10 +186,15 @@ async function montarCena(T, { arte, largura, altura, lado }) {
     cena.add(m);
   };
   sombra(54, 0.15, 0.34);
-  sombra(96, -9.8, 0.38);
+  if (base) sombra(96, -9.8, 0.38);
 
   return {
     canvas: render.domElement,
+    /** Para no lado esquerdo ou direito da arte (ou de frente, se ela é de um lado só). */
+    parar(qual) {
+      giro.rotation.y = lado === "unica" ? (qual === "esq" ? 1 : -1) * volta.arco / 4 : -volta.centro;
+      render.render(cena, camera);
+    },
     desenhar(fracao) {
       // gira para a esquerda: a arte passa na ordem em que se lê
       giro.rotation.y = volta.inicio - fracao * 2 * Math.PI;
@@ -254,4 +259,19 @@ export async function criarVideo({ arte, largura, altura, lado = "unica", progre
     cena?.fechar();
     acordado?.release();
   }
+}
+
+/** Uma imagem PNG da caneca 3D parada em cada lado pedido, como referência para o mockup. */
+export async function fotosDaCaneca({ arte, largura, altura }, lados) {
+  const libs = await import("../vendor/giro-libs.js");
+  const cena = await montarCena(libs, { arte, largura, altura, lado: "unica", base: false });
+  try {
+    const fotos = [];
+    for (const lado of lados) {
+      cena.parar(lado);
+      // toBlob logo depois de desenhar: a tela 3D é apagada quando o navegador retoma a vez
+      fotos.push(await new Promise((ok, falha) => cena.canvas.toBlob((b) => (b ? ok(b) : falha(new Error("Foto vazia."))), "image/png")));
+    }
+    return fotos;
+  } finally { cena.fechar(); }
 }

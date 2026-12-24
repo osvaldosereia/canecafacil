@@ -79,6 +79,14 @@ export function perguntar({ titulo, texto = "", ok = "Confirmar", perigo = false
   });
 }
 
+/** Pergunta qual parte da arte baixar: "unica", "esq", "dir" ou "" (nada). */
+export function escolherParte() {
+  const janela = document.querySelector("#baixar");
+  janela.returnValue = "";
+  janela.showModal();
+  return new Promise((ok) => janela.addEventListener("close", () => ok(janela.returnValue), { once: true }));
+}
+
 export function ligarJanelas() {
   $("#ocupado").addEventListener("cancel", (e) => e.preventDefault());
   // clicar fora fecha

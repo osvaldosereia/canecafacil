@@ -4,6 +4,7 @@
 
 const IMAGE_MODEL = "gpt-image-2.6-flare";
 const IMAGE_QUALITY = "low";
+const MOCKUP = { tamanho: "1536x1536", qualidade: "high" }; // foto de um lado da caneca
 const LIMITE_DIARIO = 60; // imagens geradas por dia; 0 = sem limite
 const BUCKET = "caneca-facil";
 const MAX_LADO = 3840;
@@ -37,6 +38,8 @@ type Pedido = {
   extra?: unknown;
   arte?: string;
   mockup?: string;
+  mockup_dir?: string;
+  lado?: unknown;
   miniatura?: string;
   info?: { lado?: unknown; comandos?: unknown; extra?: unknown; ajuste?: unknown };
   antes?: unknown;
@@ -92,13 +95,16 @@ async function supabase(caminho: string, opcoes: RequestInit & { headers?: Recor
 
 type Linha = {
   id: string; titulo: string; categoria: string; criado_em: string;
-  medidas: unknown; comandos: unknown; extra: string; video?: string | null;
+  medidas: unknown; comandos: unknown; extra: string; video?: string | null; mockup_dir?: boolean;
 };
 
 const item = (l: Linha) => ({
   id: l.id, titulo: l.titulo, categoria: l.categoria, criadoEm: l.criado_em,
   medidas: l.medidas, comandos: l.comandos, extra: l.extra,
-  arquivos: { arte: `${l.id}/arte.webp`, mockup: `${l.id}/mockup.webp`, miniatura: `${l.id}/miniatura.webp`, video: l.video ?? null },
+  arquivos: {
+    arte: `${l.id}/arte.webp`, miniatura: `${l.id}/miniatura.webp`, video: l.video ?? null,
+    mockup: `${l.id}/mockup.webp`, mockupDir: l.mockup_dir ? `${l.id}/mockup-dir.webp` : null,
+  },
 });
 
 const texto = (v: unknown, maximo: number) => (typeof v === "string" ? v.trim().slice(0, maximo) : "");
@@ -141,10 +147,11 @@ async function salvarAjustes(config: unknown) {
 async function salvarArte(pedido: Pedido) {
   const titulo = texto(pedido.titulo, 120);
   if (!titulo) throw new ErroPedido(400, "Informe o título.");
-  const nomes = ["arte", "mockup", "miniatura"] as const;
-  const arquivos = nomes.map((nome) => decodificar([{ base64: pedido[nome], tipo: "image/webp" }], 1)[0]);
+  // mockup: a foto do lado esquerdo (ou do único lado); mockup_dir: a do lado direito
+  const nomes = (["arte", "mockup", "miniatura", "mockup_dir"] as const).filter((n) => n !== "mockup_dir" || pedido.mockup_dir);
+  const arquivos = nomes.map((nome) => decodificar([{ base64: pedido[nome] as string, tipo: "image/webp" }], 1)[0]);
   const id = novoId();
-  for (const [i, nome] of nomes.entries()) await enviarArquivo(`${id}/${nome}.webp`, arquivos[i]);
+  for (const [i, nome] of nomes.entries()) await enviarArquivo(`${id}/${nome.replace("_", "-")}.webp`, arquivos[i]);
   const linhas = await supabase("/rest/v1/caneca_facil_artes", {
     method: "POST",
     headers: { Prefer: "return=representation" },
@@ -154,6 +161,7 @@ async function salvarArte(pedido: Pedido) {
       medidas: pedido.medidas ?? null,
       comandos: listaDeComandos(pedido.comandos),
       extra: texto(pedido.extra, 3000),
+      mockup_dir: Boolean(pedido.mockup_dir),
     }),
   }) as Linha[];
   return item(linhas[0]);
@@ -302,7 +310,7 @@ async function chaveOpenAI(): Promise<string> {
   return typeof chave === "string" ? chave.trim() : "";
 }
 
-async function gerarImagem(prompt: string, tamanho: string, imagens: File[], compressao: number): Promise<string> {
+async function gerarImagem(prompt: string, tamanho: string, imagens: File[], compressao: number, qualidade = IMAGE_QUALITY): Promise<string> {
   const apiKey = await chaveOpenAI();
   if (!apiKey) throw new ErroPedido(500, "Chave da OpenAI não configurada no Supabase.");
   let resposta: Response;
@@ -311,7 +319,7 @@ async function gerarImagem(prompt: string, tamanho: string, imagens: File[], com
     form.set("model", IMAGE_MODEL);
     form.set("prompt", prompt);
     form.set("size", tamanho);
-    form.set("quality", IMAGE_QUALITY);
+    form.set("quality", qualidade);
     form.set("output_format", "webp");
     form.set("output_compression", String(compressao));
     form.set("background", "opaque");
@@ -330,7 +338,7 @@ async function gerarImagem(prompt: string, tamanho: string, imagens: File[], com
         model: IMAGE_MODEL,
         prompt,
         size: tamanho,
-        quality: IMAGE_QUALITY,
+        quality: qualidade,
         output_format: "webp",
         output_compression: compressao,
         background: "opaque",
@@ -351,7 +359,7 @@ async function gerarImagem(prompt: string, tamanho: string, imagens: File[], com
     throw new ErroPedido(502, motivo);
   }
   // tokens de cada imagem, para saber quanto custa (aparece nos logs da função)
-  console.log("[caneca-studio] uso", IMAGE_MODEL, tamanho, imagens.length, JSON.stringify(corpo.usage ?? null));
+  console.log("[caneca-studio] uso", IMAGE_MODEL, qualidade, tamanho, imagens.length, JSON.stringify(corpo.usage ?? null));
   const b64 = corpo.data?.[0]?.b64_json;
   if (!b64) throw new ErroPedido(502, "O gerador não devolveu imagem. Tente de novo.");
   return b64;
@@ -408,7 +416,9 @@ Deno.serve(async (req) => {
       const prompt = validarPrompt(pedido.prompt);
       const imagens = decodificar(pedido.imagens, 1);
       await contarImagem();
-      const imagem = await gerarImagem(prompt, "1024x1024", imagens, 88);
+      const imagem = pedido.lado
+        ? await gerarImagem(prompt, MOCKUP.tamanho, imagens, 92, MOCKUP.qualidade)
+        : await gerarImagem(prompt, "1024x1024", imagens, 88); // abas abertas antes da foto por lado
       return json(origem, 200, { imagem, tipo: "image/webp" });
     }
     throw new ErroPedido(400, "Ação desconhecida.");

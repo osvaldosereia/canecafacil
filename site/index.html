@@ -213,7 +213,7 @@
           <div class="cartao" id="mockup-cartao" hidden>
             <h2>Mockup</h2>
             <div class="mockup-grade">
-              <img id="mockup-img" class="mockup" alt="Mockup da caneca">
+              <div id="mockup-fotos" class="mockup-fotos"></div>
               <form id="salvar" class="salvar">
                 <p class="mini">Dê um nome para guardar na Vitrine.</p>
                 <label class="campo">Título
@@ -224,7 +224,7 @@
                 </label>
                 <div class="botoes acoes">
                   <button class="primario">Salvar no acervo</button>
-                  <button type="button" id="refazer-mockup">Refazer mockup</button>
+                  <button type="button" id="refazer-mockup">Refazer as fotos</button>
                 </div>
               </form>
             </div>
@@ -363,6 +363,19 @@
       <button type="button" id="video-baixar" class="primario"><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg>Baixar vídeo</button>
       <button type="button" id="video-enviar"><svg class="ic" aria-hidden="true"><use href="#i-enviar"/></svg>Compartilhar</button>
     </div>
+  </dialog>
+
+  <dialog id="baixar" class="pergunta">
+    <form method="dialog">
+      <h2>Baixar em JPG</h2>
+      <p>O que você quer baixar?</p>
+      <div class="opcoes-baixar">
+        <button value="unica"><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg>Arte inteira</button>
+        <button value="esq"><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg>Lado esquerdo</button>
+        <button value="dir"><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg>Lado direito</button>
+        <button value="" class="link">Cancelar</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="pergunta" class="pergunta">

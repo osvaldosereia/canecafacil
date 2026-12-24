@@ -171,7 +171,11 @@ main { max-width: 1320px; margin: 0 auto; padding: 1.25rem var(--lateral) 3rem; 
 .setas button:nth-child(5) { grid-area: 3 / 2; }
 .mover p { margin-top: .3rem; }
 .mockup-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-top: .8rem; }
-.mockup { display: block; width: 100%; border-radius: 11px; }
+.mockup-fotos { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; align-content: start; }
+.mockup-fotos figure { margin: 0; display: grid; gap: .45rem; align-content: start; }
+.mockup-fotos figure:only-child { grid-column: 1 / -1; }
+.mockup-fotos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 11px; }
+.opcoes-baixar { display: grid; gap: .5rem; }
 
 /* listas de artes */
 .catalogo-secao { margin-top: 2.5rem; }

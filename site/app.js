@@ -6,7 +6,7 @@ import {
   normalizarConfig, filtrarItens, contarPorCategoria,
 } from "./lib/acervo.js";
 import {
-  blobParaBase64, base64ParaBlob, prepararInspiracao, metadesDaArte, miniatura, marcarArea, baixarJpg,
+  blobParaBase64, base64ParaBlob, prepararInspiracao, metadesDaArte, miniatura, marcarArea, baixarJpg, baixarParte,
 } from "./lib/imagem.js";
 import { abrirImpressao, imprimirTeste, ligarImpressao } from "./impressao.js";
 import { ligarCatalogo, carregarCatalogo, guardarNoCatalogo, videoNoCatalogo } from "./catalogo.js";
@@ -14,8 +14,9 @@ import { gerarVideo, guardarVideo, ligarVideo, mostrarVideo, situacaoDoVideo } f
 import {
   NOMES, projeto, usarFerramenta, geradaAtual, alvo, camadaAtiva, temArte, limparProjeto, adicionarVersao, comporArte, renderEditor, ligarEditor, marcaAtual, tirarMarca,
 } from "./editor.js";
-import { areaDoAlvo, imagemAtual } from "./lib/composicao.js";
-import { el, icone, aviso, ocupado, perguntar, ligarJanelas } from "./ui.js";
+import { areaDoAlvo, imagemAtual, temConteudo } from "./lib/composicao.js";
+import { fotosDaCaneca } from "./lib/giro.js";
+import { el, icone, aviso, ocupado, perguntar, escolherParte, ligarJanelas } from "./ui.js";
 
 const MAX_INSPIRACOES = 4;
 
@@ -30,7 +31,7 @@ const estado = {
   marcados: new Set(ler("caneca.marcados", [])),
   grupo: ler("caneca.grupo", null), // categoria de comandos aberta
   gerenciar: false, // mostra os botões de editar e apagar comandos
-  mockup: null, // { blob, url }
+  mockup: null, // { esq: { blob, url }, dir: { blob, url } }; só os lados com foto
   video: null, // vídeo girando da arte em edição (Blob)
   salvo: true,
   filtro: { busca: "", categoria: "" },
@@ -396,7 +397,7 @@ function videoNoAcervo(id, caminho) {
 }
 
 function limparMockup() {
-  if (estado.mockup) URL.revokeObjectURL(estado.mockup.url);
+  for (const foto of Object.values(estado.mockup || {})) URL.revokeObjectURL(foto.url);
   estado.mockup = null;
 }
 
@@ -407,37 +408,60 @@ function arteMudou() {
   estado.salvo = false;
 }
 
+/** Lados que têm arte: os dois na arte única; em "dois lados", só os preenchidos. */
+const ladosComArte = () => ["esq", "dir"].filter((l) => projeto.modo === "unica" || temConteudo(projeto.camadas[l]));
+
 function renderMockup() {
   const temMockup = Boolean(estado.mockup);
   $("#mockup-cartao").hidden = !temMockup;
-  if (temMockup) $("#mockup-img").src = estado.mockup.url;
+  $("#mockup-fotos").replaceChildren(...ladosComArte().filter(() => temMockup).map((lado) => {
+    const foto = estado.mockup[lado];
+    const nome = lado === "esq" ? "esquerdo" : "direito";
+    return el("figure", {},
+      foto ? el("img", { src: foto.url, alt: `Foto do ${NOMES[lado]} da caneca` }) : el("p", { class: "mini" }, `A foto do ${NOMES[lado]} falhou.`),
+      foto ? el("button", { type: "button", "aria-label": `Baixar foto do ${NOMES[lado]}`, onclick: () => baixarJpg(foto.blob, `caneca-mockup-${nome}`) }, icone("baixar"), "Baixar") : null,
+      el("button", { type: "button", "aria-label": `Refazer foto do ${NOMES[lado]}`, onclick: () => gerarMockup([lado]) }, "Refazer"));
+  }));
   $("#aprovar").textContent = temMockup ? "Ver mockup e salvar" : "Aprovar e gerar mockup";
 }
 
-async function gerarMockup() {
+async function gerarMockup(lados = ladosComArte()) {
   if (!temArte()) return;
-  (await ocupado("Gerando o mockup. Leva de 30 a 60 s.", async () => {
-    const lados = await metadesDaArte(await comporArte());
-    const imagens = await Promise.all(lados.map(async (b) => ({ base64: await blobParaBase64(b), tipo: "image/png" })));
-    const r = await chamar({ acao: "mockup", prompt: montarPromptMockup(), imagens });
-    limparMockup();
-    const blob = base64ParaBlob(r.imagem, r.tipo);
-    estado.mockup = { blob, url: URL.createObjectURL(blob) };
+  const feito = await ocupado(lados.length > 1 ? "Fotografando os dois lados da caneca. Leva cerca de 1 minuto." : "Fotografando a caneca. Leva cerca de 1 minuto.", async () => {
+    const arte = await comporArte();
+    const partes = await metadesDaArte(arte);
+    // a caneca 3D mostra à IA onde fica cada parte da arte; sem 3D no aparelho, vai só a arte
+    const bases = await fotosDaCaneca({ arte, ...estado.config.arte }, lados).catch((erro) => { console.warn(erro); return null; });
+    const pedidos = await Promise.allSettled(lados.map(async (lado, i) => {
+      const blobs = [bases?.[i], partes[lado === "esq" ? 0 : 1]].filter(Boolean);
+      const imagens = await Promise.all(blobs.map(async (b) => ({ base64: await blobParaBase64(b), tipo: "image/png" })));
+      const r = await chamar({ acao: "mockup", lado, prompt: montarPromptMockup(lado, Boolean(bases)), imagens });
+      const blob = base64ParaBlob(r.imagem, r.tipo);
+      if (estado.mockup?.[lado]) URL.revokeObjectURL(estado.mockup[lado].url);
+      estado.mockup = { ...estado.mockup, [lado]: { blob, url: URL.createObjectURL(blob) } };
+    }));
+    // uma foto que falhou não joga fora a que deu certo
+    const falha = pedidos.find((p) => p.status === "rejected")?.reason;
+    if (falha && !estado.mockup) throw falha;
     renderMockup();
     renderCategoriasSelect($("#categoria"), $("#categoria").value);
+    if (falha) aviso(`Uma das fotos falhou: ${falha.message}`, true);
     return true;
-  })) && mostrar("#mockup-cartao");
+  });
+  if (feito) mostrar("#mockup-cartao");
 }
 
 async function salvarNoAcervo(evento) {
   evento.preventDefault();
   if (!temArte() || !estado.mockup) return;
+  if (ladosComArte().some((l) => !estado.mockup[l])) { aviso("Falta a foto de um lado. Toque em Refazer nela.", true); return; }
   const titulo = $("#titulo").value.trim();
   if (!titulo) return;
   const categoria = $("#categoria").value;
   await ocupado("Salvando no acervo…", async () => {
     const arte = await comporArte();
-    const mini = await miniatura(estado.mockup.blob);
+    const [foto, outra] = ladosComArte().map((l) => estado.mockup[l].blob);
+    const mini = await miniatura(foto);
     const lados = projeto.modo === "unica" ? ["unica"] : ["esq", "dir"];
     const { item } = await chamar({
       acao: "salvar", titulo, categoria,
@@ -445,7 +469,8 @@ async function salvarNoAcervo(evento) {
       comandos: comandosMarcados().map((c) => c.texto),
       extra: lados.map((l) => projeto.camadas[l].extra.trim()).filter(Boolean).join(" · "),
       arte: await blobParaBase64(arte),
-      mockup: await blobParaBase64(estado.mockup.blob),
+      mockup: await blobParaBase64(foto),
+      ...(outra && { mockup_dir: await blobParaBase64(outra) }),
       miniatura: await blobParaBase64(mini),
     });
     estado.itens = [item, ...estado.itens];
@@ -524,7 +549,9 @@ async function imprimirAtual() {
 }
 
 async function baixarArte() {
-  if (temArte()) await baixarJpg(await comporArte(), "caneca-arte", estado.config.arte.largura);
+  if (!temArte()) return;
+  const parte = await escolherParte();
+  if (parte) await ocupado("Preparando o arquivo…", async () => baixarParte(await comporArte(), parte, "caneca-arte", estado.config.arte.largura));
 }
 
 function imprimirPronta(arquivo) {
@@ -578,6 +605,10 @@ function abrirDetalhe(item) {
   const abrindo = (fn) => () => ocupado("Abrindo…", fn);
   const m = item.medidas || estado.config.arte;
   const umLado = m.largura < estado.config.arte.largura * 0.75; // ex.: a marca da empresa
+  const { mockup, mockupDir } = item.arquivos;
+  const fotos = mockupDir // artes antigas têm uma foto só, com os dois lados
+    ? [["mockup-esquerdo", mockup, "Mockup, lado esquerdo"], ["mockup-direito", mockupDir, "Mockup, lado direito"]]
+    : [["mockup", mockup, "Mockup"]];
   const noLado = (lado) => acao(`Colocar no ${NOMES[lado]}`, abrindo(async () => usarGerada({ lado }, await arte())));
   const salvar = acao("Salvar alterações", () => salvarDetalhe(item, titulo.value, categoria.value));
   const conferir = () => { salvar.hidden = titulo.value.trim() === item.titulo && categoria.value === (item.categoria || ""); };
@@ -588,7 +619,7 @@ function abrirDetalhe(item) {
     el("h2", {}, item.titulo),
     el("div", { class: "detalhe-grade" },
       el("div", { class: "detalhe-fotos" },
-        el("img", { src: urlArquivo(item.arquivos.mockup), alt: "Mockup" }),
+        ...fotos.map(([, caminho, rotulo]) => el("img", { src: urlArquivo(caminho), alt: rotulo })),
         el("img", { src: urlArquivo(item.arquivos.arte), alt: "Arte para impressão" })),
       el("div", {},
         el("div", { class: "botoes acoes" },
@@ -609,8 +640,10 @@ function abrirDetalhe(item) {
           }))),
         el("h3", {}, "Baixar em JPG"),
         el("div", { class: "botoes" },
-          acao("Arte", abrindo(async () => baixarJpg(await arte(), nomeArquivo(item, "arte"), m.largura)), { desenho: "baixar" }),
-          acao("Mockup", abrindo(async () => baixarJpg(await blobArquivo(item.arquivos.mockup), nomeArquivo(item, "mockup"))), { desenho: "baixar" })),
+          ...(umLado ? [["unica", "Arte"]] : [["unica", "Arte inteira"], ["esq", "Arte, lado esquerdo"], ["dir", "Arte, lado direito"]]).map(([parte, rotulo]) =>
+            acao(rotulo, abrindo(async () => baixarParte(await arte(), parte, nomeArquivo(item, "arte"), m.largura)), { desenho: "baixar" })),
+          ...fotos.map(([sufixo, caminho, rotulo]) =>
+            acao(rotulo, abrindo(async () => baixarJpg(await blobArquivo(caminho), nomeArquivo(item, sufixo))), { desenho: "baixar" }))),
         el("h3", {}, "Título e categoria"),
         el("label", { class: "campo" }, "Título", titulo),
         el("label", { class: "campo" }, "Categoria", categoria),
@@ -763,7 +796,7 @@ function ligarEventos() {
   ligarVideo();
   $("#video-atual").addEventListener("click", videoAtual);
   $("#aprovar").addEventListener("click", () => (estado.mockup ? mostrar("#mockup-cartao") : gerarMockup()));
-  $("#refazer-mockup").addEventListener("click", gerarMockup);
+  $("#refazer-mockup").addEventListener("click", () => gerarMockup());
   $("#salvar").addEventListener("submit", salvarNoAcervo);
 
   $("#busca").addEventListener("input", (e) => { estado.filtro.busca = e.target.value; renderVitrine(); });
