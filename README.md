@@ -51,6 +51,8 @@ O pedido para a IA sai de `site/lib/modelo.js`: textos são cobertos na arte ant
 
 O botão **Vídeo girando** (na arte em edição, em Artes criadas e na Vitrine) cria um MP4 quadrado de 8 s, com a caneca dando uma volta completa sobre uma base. É uma caneca 3D (`site/lib/giro.js`) com a arte exata, feita no próprio aparelho: não usa a IA nem conta no limite diário. O vídeo fica guardado junto da arte.
 
+Ao aprovar uma arte (**Aprovar e ver mockup**), o vídeo dela é criado sozinho em segundo plano (`site/lib/giro-fundo.js`, um Web Worker), um de cada vez, e guardado na Vitrine quando a arte é salva. O andamento aparece no topo. Mudar a arte cancela o vídeo que ainda não foi salvo; fechar a página antes do fim também.
+
 As bibliotecas (three.js e mp4-muxer) estão juntas em `site/vendor/giro-libs.js` e só são baixadas quando se cria um vídeo. Para atualizar, crie um arquivo que reexporte o que `giro.js` usa das duas e rode `esbuild --bundle --minify --format=esm`.
 
 ## Peças

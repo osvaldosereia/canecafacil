@@ -49,7 +49,7 @@ const socorro = `<script>
 for (const [i, arquivo] of arquivos.entries()) {
   if (arquivo.includes("vendor/") || arquivo.endsWith(".css")) continue;
   const novo = arquivo.endsWith(".js")
-    ? conteudos[i].replace(/((?:from|import)\s*\(?\s*")(\.{1,2}\/[^"?]+\.js)"/g, `$1$2?v=${versao}"`)
+    ? conteudos[i].replace(/((?:from|import|URL)\s*\(?\s*")(\.{1,2}\/[^"?]+\.js)"/g, `$1$2?v=${versao}"`)
     : conteudos[i]
       .replace(/((?:src|href)=")((?!https?:|\/\/)[^"?#]+\.(?:js|css))"/g, `$1$2?v=${versao}"`)
       .replace("</title>", () => `</title>\n${socorro}`);

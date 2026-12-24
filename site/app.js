@@ -10,7 +10,7 @@ import {
 } from "./lib/imagem.js";
 import { abrirImpressao, imprimirTeste, ligarImpressao } from "./impressao.js";
 import { ligarCatalogo, carregarCatalogo, guardarNoCatalogo, videoNoCatalogo, nomeNoCatalogo } from "./catalogo.js";
-import { gerarVideo, guardarVideo, ligarVideo, mostrarVideo, situacaoDoVideo } from "./video.js";
+import { gerarVideo, guardarVideo, ligarVideo, mostrarVideo, situacaoDoVideo, videoNaFila, cancelarVideo, videoDaArte, temVideoNaFila } from "./video.js";
 import {
   NOMES, projeto, usarFerramenta, geradaAtual, alvo, camadaAtiva, temArte, limparProjeto, adicionarVersao, comporArte, renderEditor, ligarEditor, marcaAtual, tirarMarca,
 } from "./editor.js";
@@ -37,6 +37,7 @@ const estado = {
   fotos: { "3d": {}, ia: {} }, // de cada tipo: { esq: { blob, url }, dir: { blob, url } }; só os lados com foto
   tipoFoto: "3d", // o que aparece no mockup; um lado sem foto da IA mostra a 3D
   video: null, // vídeo girando da arte em edição (Blob)
+  videoVindo: null, // o mesmo vídeo, ainda sendo criado em segundo plano
   salvo: true,
   filtro: { busca: "", categoria: "", tag: "", modelos: false },
 };
@@ -416,13 +417,56 @@ async function ajustarComIA(evento) {
 }
 
 function trocarVideo(blob) {
+  if (estado.videoVindo && !blob) cancelarVideo(estado.videoVindo);
   estado.video = blob;
-  $("#video-atual span").textContent = blob ? "Ver vídeo" : "Vídeo girando";
+  estado.videoVindo = null;
+  renderBotaoVideo();
+}
+
+function renderBotaoVideo() {
+  $("#video-atual span").textContent = estado.video ? "Ver vídeo" : estado.videoVindo ? "Criando vídeo…" : "Vídeo girando";
+}
+
+const porcento = (tarefa) => `${Math.round(tarefa.parte * 100)}%`;
+const avisarVideoVindo = (tarefa) => aviso(`O vídeo está sendo criado (${porcento(tarefa)}). Pode continuar trabalhando.`);
+
+/** Situação dos vídeos em segundo plano, no topo da página. */
+function renderFilaDeVideos(fila) {
+  $("#fila-video").hidden = !fila.length;
+  if (!fila.length) return;
+  $("#fila-video span").textContent = (fila[0].blob ? "Guardando vídeo" : `Vídeo ${porcento(fila[0])}`) + (fila.length > 1 ? ` +${fila.length - 1}` : "");
+}
+
+/** Arte aprovada: o vídeo dela é criado e guardado enquanto a pessoa segue trabalhando. */
+function criarVideoDaAprovada(arte) {
+  if (estado.video || estado.videoVindo || !globalThis.VideoEncoder) return;
+  const gerada = geradaAtual();
+  estado.videoVindo = videoNaFila({
+    dados: { arte, ...estado.config.arte },
+    async pronto(blob) {
+      if (this.id) { await guardarNaVitrine(this.id, blob); return; }
+      if (estado.videoVindo === this) trocarVideo(blob);
+      aviso("Vídeo pronto. Toque em Ver vídeo.");
+      if (gerada) videoNoCatalogo(gerada, await guardarVideo("gerada", gerada, blob));
+    },
+    falhou() {
+      if (estado.videoVindo === this) trocarVideo(null);
+      aviso(this.id ? `O vídeo de "${this.nome}" não foi guardado. Crie-o pela Vitrine.`
+        : this.blob ? "O vídeo não foi guardado em Artes criadas. Ele será guardado quando você salvar no acervo."
+          : "O vídeo não foi criado. Tente pelo botão Vídeo girando.", true);
+    },
+  });
+  renderBotaoVideo();
+}
+
+async function guardarNaVitrine(id, blob) {
+  videoNoAcervo(id, await guardarVideo("acervo", id, blob));
 }
 
 async function videoAtual() {
   if (!temArte()) return;
   if (estado.video) { mostrarVideo(estado.video, "caneca"); return; }
+  if (estado.videoVindo) { avisarVideoVindo(estado.videoVindo); return; }
   const blob = await gerarVideo(async () => ({ arte: await comporArte(), ...estado.config.arte }));
   if (!blob) return;
   trocarVideo(blob);
@@ -438,7 +482,10 @@ async function videoAtual() {
 }
 
 /** Vídeo de uma arte do acervo: abre o que existe ou cria e guarda. */
-async function videoDoItem(item, medidas, lado) {
+async function videoDoItem({ id }, medidas, lado) {
+  const item = estado.itens.find((i) => i.id === id); // o vídeo pode ter chegado com a janela aberta
+  const vindo = videoDaArte(id);
+  if (vindo) { avisarVideoVindo(vindo); return; }
   const nome = nomeArquivo(item, "caneca");
   if (item.arquivos.video) {
     const blob = await ocupado("Abrindo…", () => blobArquivo(item.arquivos.video));
@@ -522,8 +569,10 @@ async function fotografarEm3D() {
   if (lados.some((l) => !estado.fotos["3d"][l])) {
     const feito = await ocupado("Fotografando a caneca. Leva alguns segundos.", async () => {
       try {
-        const fotos = await fotosDaCaneca({ arte: await comporArte(), ...estado.config.arte }, lados, { mesa: true });
+        const arte = await comporArte();
+        const fotos = await fotosDaCaneca({ arte, ...estado.config.arte }, lados, { mesa: true });
         lados.forEach((lado, i) => guardarFoto("3d", lado, fotos[i]));
+        criarVideoDaAprovada(arte);
         return "sim";
       } catch (erro) { console.error(erro); return "sem 3d"; }
     });
@@ -590,9 +639,17 @@ async function salvarNoAcervo(evento) {
     });
     estado.itens = [item, ...estado.itens];
     let recado = `"${titulo}" salvo no acervo.`;
-    if (estado.video) {
-      try { videoNoAcervo(item.id, await guardarVideo("acervo", item.id, estado.video)); }
-      catch (erro) { console.error(erro); recado = `"${titulo}" salvo, mas sem o vídeo. Crie-o de novo pela Vitrine.`; }
+    if (estado.videoVindo) {
+      // o vídeo ainda está sendo criado: ele vai para esta arte quando ficar pronto
+      Object.assign(estado.videoVindo, { id: item.id, nome: titulo });
+      estado.videoVindo = null;
+      recado += " O vídeo entra nela quando ficar pronto.";
+    } else if (estado.video) {
+      videoNaFila({
+        id: item.id, blob: estado.video,
+        pronto: (blob) => guardarNaVitrine(item.id, blob),
+        falhou: () => aviso(`"${titulo}" foi salvo, mas sem o vídeo. Crie-o de novo pela Vitrine.`, true),
+      });
     }
     novaCriacao();
     aviso(recado);
@@ -967,7 +1024,7 @@ function ligarEventos() {
     await imprimirTeste({ papel, espelhar });
   });
   ligarImpressao();
-  ligarVideo();
+  ligarVideo(renderFilaDeVideos);
   ligarNovaCategoria($("#categoria"));
   ligarModelo({
     blobArquivo, guardarNoCatalogo, usar: usarGerada,
@@ -1017,7 +1074,7 @@ function ligarEventos() {
   });
 
   window.addEventListener("beforeunload", (e) => {
-    if (!estado.salvo && temArte()) e.preventDefault();
+    if ((!estado.salvo && temArte()) || temVideoNaFila()) e.preventDefault();
   });
 }
 

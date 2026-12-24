@@ -18,6 +18,11 @@ const CODECS = [
   { codec: "vp09.00.40.08", mp4: "vp9" },
 ];
 
+/** Tela de desenho; em segundo plano não existe página, só a OffscreenCanvas. */
+const novaTela = (width, height) => (globalThis.document
+  ? Object.assign(document.createElement("canvas"), { width, height })
+  : new OffscreenCanvas(width, height));
+
 /**
  * Onde a arte fica em volta da caneca, em radianos (0 = oposto à alça), e o giro inicial.
  * A arte inteira começa mostrando o começo dela; a de um lado só começa de frente.
@@ -30,9 +35,8 @@ export function voltaDaArte(larguraMm, lado = "unica") {
 
 async function texturaDaArte(T, blob, alturaMm) {
   const img = await createImageBitmap(blob);
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.min(img.width, 3072);
-  canvas.height = Math.round((img.height * canvas.width) / img.width);
+  const l = Math.min(img.width, 3072);
+  const canvas = novaTela(l, Math.round((img.height * l) / img.width));
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -73,8 +77,7 @@ function estudio(T) {
 }
 
 function degrade(T, lado, centro, raio, cores) {
-  const c = document.createElement("canvas");
-  c.width = c.height = lado;
+  const c = novaTela(lado, lado);
   const ctx = c.getContext("2d");
   const g = ctx.createRadialGradient(lado / 2, centro, 0, lado / 2, centro, raio);
   for (const [onde, cor] of cores) g.addColorStop(onde, cor);
@@ -137,8 +140,7 @@ function mancha(ctx, x, y, raio, cor, forca) {
 
 /** Parede clara e desfocada, com a luz vindo da esquerda. */
 function parede(T) {
-  const c = document.createElement("canvas");
-  c.width = c.height = 1024;
+  const c = novaTela(1024, 1024);
   const ctx = c.getContext("2d"), n = sorteio(7);
   const g = ctx.createLinearGradient(0, 0, 1024, 500);
   g.addColorStop(0, "#e9ddcd");
@@ -152,9 +154,7 @@ function parede(T) {
 const MESA = { largura: 1100, fundo: -190, frente: 330 }; // milímetros
 /** Tampo de pedra clara, que some aos poucos no fundo, como fora de foco. */
 function pedra(T) {
-  const c = document.createElement("canvas");
-  c.width = 2048;
-  c.height = Math.round((2048 * (MESA.frente - MESA.fundo)) / MESA.largura);
+  const c = novaTela(2048, Math.round((2048 * (MESA.frente - MESA.fundo)) / MESA.largura));
   const ctx = c.getContext("2d"), n = sorteio(21), { width: w, height: h } = c;
   ctx.fillStyle = "#d9ccbb";
   ctx.fillRect(0, 0, w, h);
@@ -182,7 +182,7 @@ function pedra(T) {
 /** `mesa`: foto pronta, com tampo de pedra, reflexo e parede. `transparente`: sem fundo nem piso, com a caneca ocupando o quadro (para pôr sobre qualquer cor). */
 async function montarCena(T, { arte, largura, altura, lado, base = true, transparente = false, mesa = false, px = LADO }) {
   let volta, reflexo;
-  const render = new T.WebGLRenderer({ antialias: true, alpha: transparente });
+  const render = new T.WebGLRenderer({ canvas: novaTela(px, px), antialias: true, alpha: transparente });
   render.setPixelRatio(1);
   render.setSize(px, px, false);
   render.toneMapping = T.NeutralToneMapping;
@@ -317,7 +317,7 @@ async function montarCena(T, { arte, largura, altura, lado, base = true, transpa
   };
 }
 
-async function gravar({ Muxer, ArrayBufferTarget }, cena, opcao, config, progresso) {
+async function gravar({ Muxer, ArrayBufferTarget }, cena, opcao, config, progresso, folga) {
   const destino = new ArrayBufferTarget();
   const mp4 = new Muxer({ target: destino, fastStart: "in-memory", video: { codec: opcao.mp4, width: LADO, height: LADO, frameRate: POR_SEGUNDO } });
   let falha = null;
@@ -332,7 +332,7 @@ async function gravar({ Muxer, ArrayBufferTarget }, cena, opcao, config, progres
       quadro.close();
       progresso(i / QUADROS);
       // devolve a vez à tela e espera o codificador alcançar
-      do { await new Promise((ok) => setTimeout(ok, 0)); } while (!falha && codificador.encodeQueueSize > 3);
+      do { await new Promise((ok) => setTimeout(ok, folga)); } while (!falha && codificador.encodeQueueSize > 3);
       if (falha) throw falha;
     }
     await codificador.flush();
@@ -346,9 +346,10 @@ async function gravar({ Muxer, ArrayBufferTarget }, cena, opcao, config, progres
 
 /**
  * Cria o vídeo MP4 de uma volta completa, que emenda o fim com o começo.
- * arte: Blob; largura e altura em mm; lado: "unica", "esq" ou "dir"; progresso(0 a 1).
+ * arte: Blob; largura e altura em mm; lado: "unica", "esq" ou "dir"; progresso(0 a 1);
+ * folga: milissegundos de descanso entre os quadros, para não pesar no aparelho.
  */
-export async function criarVideo({ arte, largura, altura, lado = "unica", progresso = () => {} }) {
+export async function criarVideo({ arte, largura, altura, lado = "unica", progresso = () => {}, folga = 0 }) {
   if (!globalThis.VideoEncoder) throw new Error("Este navegador não cria vídeos. Atualize-o ou use o Chrome ou o Edge.");
   const comum = { width: LADO, height: LADO, bitrate: BITS, framerate: POR_SEGUNDO };
   const opcoes = [];
@@ -365,13 +366,38 @@ export async function criarVideo({ arte, largura, altura, lado = "unica", progre
     try { cena = await montarCena(libs, { arte, largura, altura, lado }); }
     catch (erro) { console.error(erro); throw new Error("Não consegui montar a caneca 3D neste aparelho. Tente em outro."); }
     for (const [i, [opcao, config]] of opcoes.entries()) {
-      try { return await gravar(libs, cena, opcao, config, progresso); }
+      try { return await gravar(libs, cena, opcao, config, progresso, folga); }
       catch (erro) { console.error(opcao.codec, erro); if (i === opcoes.length - 1) throw new Error("Não consegui gravar o vídeo neste aparelho. Tente em outro."); }
     }
   } finally {
     cena?.fechar();
     acordado?.release();
   }
+}
+
+/** O mesmo vídeo, sem travar a tela. `sinal` (AbortSignal) interrompe. */
+export async function criarVideoEmSegundoPlano({ progresso = () => {}, sinal, ...dados }) {
+  const parar = () => { if (sinal?.aborted) throw new DOMException("Vídeo cancelado.", "AbortError"); };
+  parar();
+  let processo;
+  try {
+    processo = new Worker(new URL("./giro-fundo.js", import.meta.url), { type: "module" });
+    return await new Promise((ok, falha) => {
+      sinal?.addEventListener("abort", falha, { once: true });
+      processo.addEventListener("error", falha);
+      processo.addEventListener("message", ({ data }) => {
+        if (data.video) ok(data.video);
+        else if (data.erro) falha(new Error(data.erro));
+        else progresso(data.progresso);
+      });
+      processo.postMessage(dados);
+    });
+  } catch (erro) {
+    parar();
+    // navegador sem 3D em segundo plano: cria na própria página, com mais descanso entre os quadros
+    console.warn("Vídeo em segundo plano:", erro.message);
+    return await criarVideo({ ...dados, folga: 25, progresso: (p) => { parar(); progresso(p); } });
+  } finally { processo?.terminate(); }
 }
 
 /** Caneca 3D para mostrar na tela, sem fundo. Quem usa desenha com angulo() e fecha no fim. */
