@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
-import { camposComLugar, encomendar, lerEstrategias, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDasEstrategias, pedidoDasPropostas, pedidoDasVariacoes, visualDaIdeia } from "../supabase/functions/caneca-robo/ideias.js";
+import { camposComLugar, encomendar, lerEstrategias, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDasEstrategias, pedidoDasPropostas, pedidoDasVariacoes, tamanhoDoTexto, visualDaIdeia } from "../supabase/functions/caneca-robo/ideias.js";
 import { andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia } from "../site/lib/robo.js";
 import { montarPersonalizacao } from "../site/lib/modelo.js";
 
@@ -153,6 +153,9 @@ test("imagem de inspiração: o robô lê, planeja perto dela e a manda em todas
   assert.match(linha.motivo, /longe da imagem/);
   assert.match(body.get("prompt"), /LETTERS: every letter is one complete, solid shape/);
   assert.match(motivoDaRecusa({ textos: [] }, boa({ letras_falhadas: true, problemas: ["Riscos em Sofia"] })), /Letras com falhas: Riscos em Sofia/);
+  assert.match(body.get("prompt"), /no wider than 32%/);
+  assert.match(tamanhoDoTexto({ jeito: "letras grandes como protagonistas, com poucos desenhos em volta" }), /lettering leads/);
+  assert.match(motivoDaRecusa({ textos: [] }, boa({ texto_exagerado: true })), /Texto grande demais/);
   assert.match(motivoDaRecusa({ textos: [] }, boa({ partes_falhadas: true })), /Partes da arte/);
   assert.match(motivoDaRecusa({ textos: [] }, boa({ inspiracao: "copia" })), /igual demais/);
   assert.equal(motivoDaRecusa({ textos: [] }, boa({ inspiracao: "perto" })), "");
