@@ -48,6 +48,7 @@ type Pedido = {
   tags?: unknown;
   modelo?: unknown;
   personalizar?: unknown;
+  fotos?: unknown;
 };
 
 class ErroPedido extends Error {
@@ -99,13 +100,13 @@ async function supabase(caminho: string, opcoes: RequestInit & { headers?: Recor
 type Linha = {
   id: string; titulo: string; categoria: string; criado_em: string;
   medidas: unknown; comandos: unknown; extra: string; video?: string | null; mockup_dir?: boolean;
-  tags?: string[]; modelo?: boolean; personalizar?: unknown[];
+  tags?: string[]; modelo?: boolean; personalizar?: unknown[]; fotos_loja?: string[];
 };
 
 const item = (l: Linha) => ({
   id: l.id, titulo: l.titulo, categoria: l.categoria, criadoEm: l.criado_em,
   medidas: l.medidas, comandos: l.comandos, extra: l.extra,
-  tags: l.tags ?? [], modelo: l.modelo ?? false, personalizar: l.personalizar ?? [],
+  tags: l.tags ?? [], modelo: l.modelo ?? false, personalizar: l.personalizar ?? [], fotosLoja: l.fotos_loja ?? [],
   arquivos: {
     arte: `${l.id}/arte.webp`, miniatura: `${l.id}/miniatura.webp`, video: l.video ?? null,
     mockup: `${l.id}/mockup.webp`, mockupDir: l.mockup_dir ? `${l.id}/mockup-dir.webp` : null,
@@ -192,6 +193,20 @@ async function salvarArte(pedido: Pedido) {
 
 async function mudarArte(id: string, mudancas: Record<string, unknown>) {
   await supabase(`/rest/v1/caneca_facil_artes?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(mudancas) });
+}
+
+/** Fotos da caneca sem fundo, feitas no navegador da equipe, que a loja mostra na vitrine. */
+async function guardarFotosDaLoja(id: string, fotos: unknown) {
+  const lista = Array.isArray(fotos) ? fotos : [];
+  if (lista.length > 2) throw new ErroPedido(400, "Quantidade de imagens inválida.");
+  const arquivos = decodificar(lista.map((base64) => ({ base64, tipo: "image/webp" })), 1);
+  const linhas = await supabase(`/rest/v1/caneca_facil_artes?select=id&id=eq.${id}&excluida_em=is.null`) as unknown[];
+  if (!linhas.length) throw new ErroPedido(400, "Arte inválida.");
+  const nome = crypto.randomUUID().slice(0, 8); // nome novo: o navegador guarda os arquivos por um ano
+  const caminhos = arquivos.map((_, i) => `${id}/loja-${nome}-${i + 1}.webp`);
+  for (const [i, arquivo] of arquivos.entries()) await enviarArquivo(caminhos[i], arquivo);
+  await mudarArte(id, { fotos_loja: caminhos });
+  return caminhos;
 }
 
 // ---- catálogo: toda imagem gerada fica guardada ----
@@ -433,6 +448,9 @@ Deno.serve(async (req) => {
         ...(pedido.personalizar !== undefined && { personalizar: listaDeCampos(pedido.personalizar) }),
       });
       return json(origem, 200, { ok: true });
+    }
+    if (pedido.acao === "fotos_loja") {
+      return json(origem, 200, { fotos: await guardarFotosDaLoja(validarId(pedido.id), pedido.fotos) });
     }
     if (pedido.acao === "excluir") {
       await mudarArte(validarId(pedido.id), { excluida_em: new Date().toISOString() });

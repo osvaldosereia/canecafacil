@@ -1,4 +1,4 @@
-import { PADRAO, PREDEFINICOES, pixelsDaArte, planoFolha, formatarCm, medidaValida } from "./lib/medidas.js";
+import { PADRAO, PREDEFINICOES, pixelsDaArte, planoFolha, formatarCm, medidaValida, ladoDaArte } from "./lib/medidas.js";
 import { montarPromptArte, montarPromptLado, montarPromptAjuste, montarPromptArea, montarPromptMockup } from "./lib/prompt.js";
 import { chamar, urlArquivo } from "./lib/nuvem.js";
 import { MEUS, listarComandos, agruparComandos, ordemDosGrupos, regrasDosComandos, avisosDeCombinacao, secaoDoGrupo, NOMES_SECOES, SECAO_MEUS, renomearGrupo, excluirGrupo } from "./lib/comandos.js";
@@ -18,7 +18,7 @@ import { areaDoAlvo, imagemAtual, temConteudo } from "./lib/composicao.js";
 import { semAcento } from "./lib/texto.js";
 import { normalizarTags } from "./lib/modelo.js";
 import { abrirModelo, ligarModelo } from "./modelo.js";
-import { fotosDaCaneca } from "./lib/giro.js";
+import { fotosDaCaneca, fotosDeVitrine } from "./lib/giro.js";
 import { el, icone, aviso, ocupado, perguntar, escolherParte, ligarJanelas } from "./ui.js";
 
 const MAX_INSPIRACOES = 4;
@@ -84,6 +84,24 @@ async function carregarDados() {
     aviso("Não consegui carregar o acervo: " + erro.message, true);
   }
   renderTudo();
+  prepararLoja();
+}
+
+let preparo = Promise.resolve();
+/** Fotos prontas das canecas que estão no site, uma por vez. Sem elas, a loja monta o 3D no aparelho do cliente, que é lento. */
+function prepararLoja() {
+  preparo = preparo.then(async () => {
+    for (const { id } of estado.itens.filter((i) => i.modelo && !i.fotosLoja?.length)) {
+      try {
+        const { arquivos, medidas } = estado.itens.find((i) => i.id === id);
+        const m = medidas || estado.config.arte;
+        const fotos = await fotosDeVitrine({ arte: await blobArquivo(arquivos.arte), largura: m.largura, altura: m.altura, lado: ladoDaArte(m) });
+        const r = await chamar({ acao: "fotos_loja", id, fotos: await Promise.all(fotos.map(blobParaBase64)) });
+        estado.itens = estado.itens.map((i) => (i.id === id ? { ...i, fotosLoja: r.fotos } : i));
+      } catch (erro) { console.warn("Foto da loja:", erro); } // a loja ainda sabe fazer a foto
+    }
+  });
+  return preparo;
 }
 
 async function salvarConfig(alterar) {
@@ -787,6 +805,7 @@ function mostrarNoSite(id, modelo) {
     await chamar({ acao: "editar", id, titulo, categoria, modelo });
     estado.itens = estado.itens.map((i) => (i.id === id ? { ...i, modelo } : i));
     renderVitrine();
+    prepararLoja();
     aviso(modelo
       ? `"${titulo}" está no site${personalizar?.length ? "." : ", como arte pronta. Para o cliente trocar algo, abra a arte e use Personalização."}`
       : estado.itens.some((i) => i.modelo) ? `"${titulo}" saiu do site.` : `"${titulo}" saiu do site. Sem nenhuma caneca sua, ele mostra as de exemplo.`);
@@ -1051,7 +1070,7 @@ function ligarEventos() {
   ligarNovaCategoria($("#categoria"));
   ligarModelo({
     blobArquivo, guardarNoCatalogo, usar: usarGerada,
-    salvou: (id, mudancas) => { estado.itens = estado.itens.map((i) => (i.id === id ? { ...i, ...mudancas } : i)); renderVitrine(); },
+    salvou: (id, mudancas) => { estado.itens = estado.itens.map((i) => (i.id === id ? { ...i, ...mudancas } : i)); renderVitrine(); prepararLoja(); },
   });
   $("#video-atual").addEventListener("click", videoAtual);
   $("#aprovar").addEventListener("click", () => (temMockup() ? mostrar("#mockup-cartao") : fotografarEm3D()));

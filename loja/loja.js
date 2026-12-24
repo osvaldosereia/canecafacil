@@ -2,12 +2,12 @@
 // As bibliotecas em lib/ e vendor/ são as mesmas do admin (ferramentas/montar-loja.mjs junta tudo).
 
 import { filtrarItens } from "./lib/acervo.js";
-import { montarCaneca } from "./lib/giro.js";
+import { PX_VITRINE, aquecer3d, fotosDaCena, montarCaneca } from "./lib/giro.js";
 import { base64ParaBlob, blobParaBase64, marcarAreas, prepararInspiracao } from "./lib/imagem.js";
-import { pixelsDaArte } from "./lib/medidas.js";
+import { ladoDaArte, pixelsDaArte } from "./lib/medidas.js";
 import { TIPOS, aceitaFoto, erroNasRespostas, montarPersonalizacao } from "./lib/modelo.js";
 import { urlArquivo } from "./lib/nuvem.js";
-import { $, aparelho, el, pedir, recado } from "./base.js";
+import { $, aparelho, el, lembrar, pedir, recado } from "./base.js";
 import { telaFinalizar, telaMeusPedidos, telaPedido } from "./compra.js";
 import { ampliar } from "./ampliar.js";
 import { abrirCarrinho, ajustarQtd, artesDoModelo, emReais, guardaNoAparelho, guardar, itensDoCarrinho, resumir } from "./carrinho.js";
@@ -29,9 +29,8 @@ function baixarArte(caminho) {
   return artes.get(caminho);
 }
 
-// arte de um lado só, como no admin
-const umLado = (m) => m.largura < 210 * 0.75;
-const medidasDe = (m) => ({ largura: m.medidas.largura, altura: m.medidas.altura, lado: umLado(m.medidas) ? "dir" : "unica" });
+const medidasDe = (m) => ({ largura: m.medidas.largura, altura: m.medidas.altura, lado: ladoDaArte(m.medidas) });
+const temMouse = matchMedia("(hover:hover)").matches;
 const paraBlob = (canvas) => new Promise((ok, falha) => canvas.toBlob((b) => (b ? ok(b) : falha(new Error("sem imagem"))), "image/webp", 0.88));
 
 // ---------- vitrine ----------
@@ -49,12 +48,8 @@ async function fotografar(m) {
   if (fotos.has(m.id)) return fotos.get(m.id);
   const pecas = { arte: await baixarArte(m.arte), ...medidasDe(m) };
   if (canecaDaVitrine) await canecaDaVitrine.vestir(pecas);
-  else canecaDaVitrine = await montarCaneca({ ...pecas, px: 560 });
-  const urls = [];
-  for (const ponto of pecas.lado === "unica" ? [0.25, 0.75] : [0.5]) {
-    canecaDaVitrine.angulo(canecaDaVitrine.anguloDe(ponto));
-    urls.push(URL.createObjectURL(await paraBlob(canecaDaVitrine.canvas)));
-  }
+  else canecaDaVitrine = await montarCaneca({ ...pecas, px: PX_VITRINE });
+  const urls = (await fotosDaCena(canecaDaVitrine, pecas.lado)).map((b) => URL.createObjectURL(b));
   fotos.set(m.id, urls);
   return urls;
 }
@@ -76,6 +71,16 @@ function mostrarFotos(quadro, m) {
   });
 }
 
+/** Fotos prontas, que o admin fez ao pôr a caneca no site. A do outro lado só aparece com o mouse em cima. */
+function fotosProntas(quadro, m) {
+  const falhou = () => { m.fotos = []; quadro.replaceChildren(); olheiro.observe(quadro); }; // volta a fotografar aqui
+  quadro.replaceChildren(...m.fotos.slice(0, temMouse ? 2 : 1).map((caminho, i) => el("img", {
+    // `loading` antes de `src`, senão o navegador já começa a baixar
+    loading: modelos.indexOf(m) < 4 && !i ? "eager" : "lazy", fetchpriority: i ? "low" : null,
+    src: urlArquivo(caminho), alt: i ? "" : `Caneca ${m.titulo}`, width: PX_VITRINE, height: PX_VITRINE, onerror: i ? () => {} : falhou,
+  })));
+}
+
 const olheiro = new IntersectionObserver((vistos) => {
   for (const { isIntersecting, target } of vistos) {
     if (!isIntersecting) continue;
@@ -93,8 +98,10 @@ function oQueTroca(m) {
 
 function cartao(m) {
   const quadro = el("span", { class: "f", style: `background:${corDe(m)}`, "data-id": m.id });
-  olheiro.observe(quadro);
-  return el("a", { class: "card", href: `#modelo/${m.id}` }, quadro,
+  if (m.fotos?.length) fotosProntas(quadro, m); else olheiro.observe(quadro);
+  // o dedo ou o mouse em cima já adianta o que a página da caneca usa
+  const adiantar = () => { aquecer3d(); baixarArte(m.arte).catch(() => {}); };
+  return el("a", { class: "card", href: `#modelo/${m.id}`, onpointerdown: adiantar, onfocus: adiantar, onpointerenter: (e) => { if (e.pointerType === "mouse") adiantar(); } }, quadro,
     el("h3", {}, m.titulo), el("span", { class: "t" }, oQueTroca(m)), el("strong", {}, PRECO));
 }
 
@@ -109,13 +116,27 @@ function renderVitrine() {
 }
 
 function carregarModelos() {
-  carregando ??= pedir({ acao: "modelos" }).then((r) => { modelos = r.modelos; renderVitrine(); });
+  carregando ??= pedir({ acao: "modelos" }).then((r) => {
+    const novos = JSON.stringify(r.modelos);
+    if (modelos.length && novos === JSON.stringify(modelos)) return;
+    modelos = r.modelos;
+    lembrar("caneca-modelos", novos);
+    renderVitrine();
+  });
   return carregando.catch((e) => {
     carregando = null;
     $("#grade").replaceChildren(el("div", { class: "vazio" }, el("p", {}, e.message),
       el("button", { type: "button", onclick: carregarModelos }, "Tentar de novo")));
     throw e;
   });
+}
+
+/** Quem já veio vê na hora os modelos da última visita, enquanto chega a lista nova. */
+function mostrarUltimaVisita() {
+  try {
+    modelos = JSON.parse(lembrar("caneca-modelos")) || [];
+    if (modelos.length) renderVitrine();
+  } catch { modelos = []; }
 }
 
 // ---------- personalização ----------
@@ -291,6 +312,7 @@ async function vestirCaneca(a, arte, url) {
       a.cena = cena;
       cena.canvas.setAttribute("role", "img");
       cena.canvas.setAttribute("aria-label", "Caneca que gira ao arrastar");
+      $(".espera", a.tela.giro)?.remove();
       a.tela.giro.prepend(cena.canvas);
     }
     // arte inteira: do lado esquerdo ao direito; de um lado só: uma volta completa
@@ -403,6 +425,7 @@ async function abrirModelo(id) {
   telaDoModelo(a);
   renderTentativas(a);
   $("h1", $("#personalizar")).focus({ preventScroll: true });
+  if (modelo.fotos?.length) a.tela.giro.prepend(el("img", { class: "espera", src: urlArquivo(modelo.fotos[0]), alt: `Caneca ${modelo.titulo}` })); // até o 3D chegar
   if (!modelo.personalizar.length) { await abrirPronta(a); return; }
   lerTentativas(a);
   // artes já criadas neste aparelho voltam, mesmo que a página tenha sido fechada
@@ -512,9 +535,10 @@ $("#busca").addEventListener("input", (e) => { busca = e.target.value; renderVit
 addEventListener("hashchange", navegar);
 // evita perder uma arte ao fechar a página sem querer
 addEventListener("beforeunload", (e) => { if (aberto?.ocupado || (aberto?.versoes.length && !guardaNoAparelho())) e.preventDefault(); });
+mostrarUltimaVisita();
+carregarModelos().catch(() => {}); // sem esperar o carrinho
 await abrirCarrinho();
 renderSacola();
 // favoritos de quando a ferramenta de artes ficava neste endereço
 if (/^#(criar|vitrine|ajustes)$/.test(location.hash)) location.replace(`admin/artes/${location.hash}`);
 else navegar();
-carregarModelos().catch(() => {});

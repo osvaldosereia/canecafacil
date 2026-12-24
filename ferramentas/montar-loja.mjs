@@ -46,6 +46,17 @@ const socorro = `<script>
   addEventListener("load", () => removeEventListener("error", socorrer, true));
 })();
 </script>`;
+// a loja avisa logo no começo todos os programas de que precisa: o navegador baixa todos juntos, e não em escada
+const texto = (arquivo) => conteudos[arquivos.indexOf(arquivo)];
+const usados = new Set(["loja.js"]);
+for (const arquivo of usados) {
+  for (const [, caminho] of texto(arquivo).matchAll(/^(?:import|export)\b[^;]*?from\s*"(\.[^"]+)";/gm)) {
+    usados.add(new URL(caminho, "http://x/" + arquivo).pathname.slice(1));
+  }
+}
+const adiantados = [...usados].map((a) => `<link rel="modulepreload" href="${a}">`).join("\n");
+conteudos[arquivos.indexOf("index.html")] = texto("index.html").replace('<script type="module"', () => `${adiantados}\n<script type="module"`);
+
 for (const [i, arquivo] of arquivos.entries()) {
   if (arquivo.includes("vendor/") || arquivo.endsWith(".css")) continue;
   const novo = arquivo.endsWith(".js")

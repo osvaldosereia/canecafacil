@@ -78,6 +78,9 @@ export function planoFolha(papel, arte) {
   return { cabe: false, girar: false, margem: 0, caixa: { ...arte }, posicoes: [], maximo: 0 };
 }
 
+/** Arte de um lado só (como a marca de uma empresa) ou da caneca inteira, para a caneca 3D. */
+export const ladoDaArte = (medidas) => (medidas.largura < 210 * 0.75 ? "dir" : "unica");
+
 /** Quanto ampliar a arte para ela passar `sangria` mm de todas as bordas do papel. */
 export function escalaParaCobrir(papel, caixa, sangria = 2) {
   return Math.max((papel.largura + 2 * sangria) / caixa.largura, (papel.altura + 2 * sangria) / caixa.altura);

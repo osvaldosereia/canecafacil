@@ -405,6 +405,27 @@ export async function montarCaneca(opcoes) {
   return montarCena(await import("../vendor/giro-libs.js"), { ...opcoes, base: false, transparente: true });
 }
 
+/** Fotos sem fundo de uma caneca já montada, para a vitrine da loja: os dois lados, ou só o que tem arte. */
+export async function fotosDaCena(cena, lado) {
+  const fotos = [];
+  for (const ponto of lado === "unica" ? [0.25, 0.75] : [0.5]) {
+    cena.angulo(cena.anguloDe(ponto));
+    fotos.push(await new Promise((ok, falha) => cena.canvas.toBlob((b) => (b ? ok(b) : falha(new Error("Foto vazia."))), "image/webp", 0.88)));
+  }
+  return fotos;
+}
+
+export const PX_VITRINE = 560;
+
+/** As mesmas fotos, a partir da arte: { arte, largura, altura, lado }. */
+export async function fotosDeVitrine(pecas) {
+  const cena = await montarCaneca({ ...pecas, px: PX_VITRINE });
+  try { return await fotosDaCena(cena, pecas.lado); } finally { cena.fechar(); }
+}
+
+/** Adianta o download do 3D quando ele vai ser usado logo. */
+export const aquecer3d = () => import("../vendor/giro-libs.js").catch(() => {});
+
 /**
  * Uma imagem da caneca 3D parada em cada lado pedido. Sem `mesa`, é a referência (PNG) da foto com IA;
  * com `mesa`, é a foto pronta, feita no aparelho e sem custo.

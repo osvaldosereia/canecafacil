@@ -37,10 +37,10 @@ const EXEMPLOS = [
     campo("personagem", "Churrasqueiro", "senhor de bigode branco, chapéu e avental vermelho", [0, 0, 0.38, 1], FOTO, false)]),
 ];
 
-type Modelo = { id: string; titulo: string; categoria: string; tags: string[]; personalizar: unknown; medidas: { largura: number; altura: number }; arte: string; miniatura: string | null };
+type Modelo = { id: string; titulo: string; categoria: string; tags: string[]; personalizar: unknown; medidas: { largura: number; altura: number }; arte: string; miniatura: string | null; fotos?: string[] };
 
 async function lerModelos(): Promise<Modelo[]> {
-  const linhas = await banco("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,medidas&modelo=is.true&excluida_em=is.null&order=criado_em.desc&limit=500");
+  const linhas = await banco("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,medidas,fotos:fotos_loja&modelo=is.true&excluida_em=is.null&order=criado_em.desc&limit=500");
   if (!linhas.length) return EXEMPLOS;
   return linhas.map((l: Modelo) => ({ ...l, medidas: l.medidas ?? { largura: 210, altura: 95 }, arte: `${l.id}/arte.webp`, miniatura: `${l.id}/miniatura.webp` }));
 }

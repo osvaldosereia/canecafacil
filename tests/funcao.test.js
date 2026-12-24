@@ -17,6 +17,7 @@ globalThis.fetch = async (url, opcoes = {}) => {
     return Response.json([{ ...JSON.parse(opcoes.body), criado_em: "2026-12-23T00:00:00Z" }]);
   }
   if (url.includes("select=video")) return Response.json(url.includes("sumiu") ? [] : [{ video: "geradas/velho.mp4" }]);
+  if (url.includes("artes?select=id&")) return Response.json(url.includes("sumiu") ? [] : [{ id: "x" }]);
   if (url.includes("/rest/v1/")) return opcoes.method ? new Response("") : Response.json([]);
   return Response.json({});
 };
@@ -104,4 +105,15 @@ test("modelo: guarda tags e campos limpos, e uma aba antiga não apaga nada", as
   assert.deepEqual(Object.keys(JSON.parse(chamadas[0].corpo)), ["titulo", "categoria"]);
   assert.equal((await pedir({ acao: "editar_gerada", id: "arte-1234", titulo: " Ana " })).status, 200);
   assert.deepEqual(JSON.parse(chamadas[0].corpo), { titulo: "Ana" });
+});
+
+test("fotos da vitrine da loja: guardadas na arte, com nome novo a cada vez", async () => {
+  const { status, dados } = await pedir({ acao: "fotos_loja", id: "arte-1234", fotos: ["QUJD", "QUJD"] });
+  assert.equal(status, 200);
+  assert.match(dados.fotos[1], /^arte-1234\/loja-[0-9a-f]{8}-2\.webp$/);
+  assert.deepEqual(JSON.parse(chamadas.at(-1).corpo), { fotos_loja: dados.fotos });
+  for (const errado of [{ fotos: [] }, { fotos: ["QUJD", "QUJD", "QUJD"] }, { id: "sumiu-123" }, { id: "../x" }]) {
+    assert.equal((await pedir({ acao: "fotos_loja", id: "arte-1234", fotos: ["QUJD"], ...errado })).status, 400);
+    assert.ok(!chamadas.some((c) => c.url.includes("/storage/")));
+  }
 });
