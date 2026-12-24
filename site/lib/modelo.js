@@ -1,5 +1,5 @@
 // Modelos: o que o cliente pode trocar numa arte, e o pedido que vai para a IA.
-// Sem tela: serve para o admin, para a loja e para a função caneca-loja (que leva uma cópia deste arquivo).
+// Sem tela: serve para o admin, para a loja e para a função caneca-loja.
 
 import { semAcento, soletrar } from "./texto.js";
 
