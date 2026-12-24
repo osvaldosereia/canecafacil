@@ -28,7 +28,7 @@ Toda arte gerada é guardada automaticamente e aparece em **Artes criadas**, no 
 
 ## Editor
 
-Em **Criar**, escolha **Arte única** ou **Dois lados**. Abaixo da arte, **Corrigir** pede mudanças à IA, **Imagem** e **Texto** ajustam na hora, sem custo; no celular, só nessas duas o dedo arrasta a arte (em **Corrigir** ele rola a página). Cada lado tem sua inspiração, instrução, imagem (gerada, enviada ou ajustada com IA), fundo, zoom, posição e texto. Na Vitrine, **Editar lados** reabre uma arte salva com um lado em cada camada (o texto já vem gravado na imagem).
+Em **Criar**, escolha **Arte única** ou **Dois lados**. Abaixo da arte, **Corrigir** pede mudanças à IA, **Imagem** e **Texto** ajustam na hora, sem custo (em **Imagem** há zoom e setas que movem 1 mm por toque, em cada lado ou na arte única); no celular, só nessas duas o dedo arrasta a arte (em **Corrigir** ele rola a página). Cada lado tem sua inspiração, instrução, imagem (gerada, enviada ou ajustada com IA), fundo, zoom, posição e texto. Na Vitrine, **Editar lados** reabre uma arte salva com um lado em cada camada (o texto já vem gravado na imagem).
 
 ## Impressão
 

@@ -144,8 +144,7 @@ export function renderEditor() {
   $("#lados").hidden = projeto.modo !== "lados";
   for (const b of document.querySelectorAll("[data-ferramenta]")) b.setAttribute("aria-selected", String(b.dataset.ferramenta === ferramenta));
   for (const d of document.querySelectorAll("[data-painel]")) d.hidden = d.dataset.painel !== ferramenta;
-  $("#editando").hidden = projeto.modo === "unica";
-  $("#editando").textContent = `Você está editando o ${NOMES[alvo()]}.`;
+  $(".escolha-lado").hidden = projeto.modo === "unica";
   const temImagem = Boolean(imagemAtual(camada));
   $("#tirar-imagem").disabled = $("#centralizar").disabled = !temImagem;
   $("#zoom").disabled = $("#encaixe").disabled = !temImagem;
@@ -161,6 +160,8 @@ export function renderEditor() {
   $("#dica-palco").textContent = marcacao.ativa ? "Arraste o dedo ou o mouse em volta do erro"
     : ferramenta !== "corrigir" && temConteudo(camada) ? "Arraste a imagem ou o texto para posicionar" : "";
   $("#rotulo-versoes").hidden = camada.versoes.length < 2;
+  for (const b of document.querySelectorAll(".setas button")) b.disabled = !temImagem;
+  rotuloPosicao(camada);
   $("#zoom").value = camada.zoom;
   $("#encaixe").value = camada.encaixe;
   $("#fundo").value = camada.fundo;
@@ -183,6 +184,53 @@ export function renderEditor() {
   }) : []));
   $("#acoes-arte").hidden = !temArte();
   desenharPrevia();
+}
+
+/** Medidas (mm) da parte em edição: a arte toda ou um lado. */
+function areaEmMm() {
+  const { largura, altura } = opcoes.medidas();
+  const { w, h } = areaDoAlvo(alvo(), largura, altura);
+  return { w, h };
+}
+
+function rotuloPosicao(camada) {
+  const { w, h } = areaEmMm();
+  const parte = (mm, menos, mais) => {
+    const v = Math.round(Math.abs(mm) * 10) / 10;
+    return v ? `${v.toLocaleString("pt-BR")} mm para ${mm < 0 ? menos : mais}` : "";
+  };
+  $("#mover-valor").textContent = [parte(camada.dx * w, "a esquerda", "a direita"), parte(camada.dy * h, "cima", "baixo")].filter(Boolean).join(", ") || "No centro";
+  $("#zoom-valor").textContent = `${Math.round(camada.zoom * 100)}%`;
+}
+
+function mover(x, y) {
+  const camada = camadaAtiva();
+  if (!imagemAtual(camada)) return;
+  const { w, h } = areaEmMm();
+  mudar({ dx: camada.dx + x / w, dy: camada.dy + y / h });
+}
+
+/** Setas: um toque move 1 mm; segurando, repete. */
+function ligarSetas() {
+  let espera, repete, segurou = false;
+  const parar = () => { clearTimeout(espera); clearInterval(repete); };
+  for (const b of document.querySelectorAll("[data-mover]")) {
+    const [x, y] = b.dataset.mover.split(",").map(Number);
+    b.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      parar();
+      segurou = false;
+      espera = setTimeout(() => { segurou = true; repete = setInterval(() => mover(x, y), 60); }, 350);
+    });
+    for (const fim of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(fim, parar);
+    b.addEventListener("contextmenu", (e) => e.preventDefault());
+    b.addEventListener("click", (e) => {
+      if (segurou && e.detail) { segurou = false; return; } // o clique que encerra o "segurar" não conta
+      mover(x, y);
+    });
+  }
+  window.addEventListener("blur", parar);
+  $("#mover-centro").addEventListener("click", () => mudar({ dx: 0, dy: 0 }));
 }
 
 function mudar(mudancas) {
@@ -234,6 +282,7 @@ function ligarArraste() {
     camada[ex] = arraste.x + (p.x - inicio.x) / area.w;
     camada[ey] = arraste.y + (p.y - inicio.y) / area.h;
     opcoes.mudou();
+    rotuloPosicao(camada);
     desenharPrevia();
   });
   const soltar = (e) => {
@@ -291,5 +340,6 @@ export function ligarEditor(novas) {
     try { await adicionarVersao(alvo(), arquivo); } catch { $("#aviso-pixels").hidden = false; }
   });
   ligarArraste();
+  ligarSetas();
   carregarFontes().then(renderEditor);
 }

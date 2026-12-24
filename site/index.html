@@ -139,6 +139,11 @@
                 <button type="button" role="tab" data-ferramenta="texto"><svg class="ic" aria-hidden="true"><use href="#i-texto"/></svg>Texto</button>
               </div>
 
+              <div class="segmentos escolha-lado" role="group" aria-label="Lado que você está editando" hidden>
+                <button type="button" data-lado="esq">Lado esquerdo</button>
+                <button type="button" data-lado="dir">Lado direito</button>
+              </div>
+
               <div data-painel="corrigir">
                 <p id="sem-correcao" class="mini">Gere ou envie uma arte para poder corrigi-la com a IA.</p>
                 <form id="form-ajuste" class="ajuste" hidden>
@@ -155,15 +160,23 @@
               </div>
 
               <div data-painel="imagem">
-                <h3 id="editando" class="mini"></h3>
-                <div class="botoes">
-                  <button type="button" id="enviar-imagem"><svg class="ic" aria-hidden="true"><use href="#i-imagem"/></svg>Enviar imagem</button>
-                  <button type="button" id="centralizar">Centralizar</button>
-                  <button type="button" id="tirar-imagem">Tirar imagem</button>
-                </div>
                 <input id="arquivo-lado" type="file" accept="image/*" hidden>
                 <p id="aviso-pixels" class="aviso" hidden>Imagem com poucos pixels para este tamanho: pode sair borrada.</p>
-                <label class="campo">Zoom<input id="zoom" type="range" min="0.3" max="4" step="0.01"></label>
+                <label class="campo"><span>Zoom <output id="zoom-valor"></output></span><input id="zoom" type="range" min="0.3" max="4" step="0.01"></label>
+                <div class="mover" role="group" aria-label="Mover a imagem">
+                  <div class="setas">
+                    <button type="button" data-mover="0,-1" aria-label="Mover para cima"><svg class="ic" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
+                    <button type="button" data-mover="-1,0" aria-label="Mover para a esquerda"><svg class="ic" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
+                    <button type="button" id="mover-centro" aria-label="Pôr no centro"><svg class="ic" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 4v3m0 10v3M4 12h3m10 0h3"/></svg></button>
+                    <button type="button" data-mover="1,0" aria-label="Mover para a direita"><svg class="ic" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+                    <button type="button" data-mover="0,1" aria-label="Mover para baixo"><svg class="ic" aria-hidden="true"><path d="M12 5v14m6-6-6 6-6-6"/></svg></button>
+                  </div>
+                  <div>
+                    <h3>Mover a imagem</h3>
+                    <p id="mover-valor" class="mini" role="status"></p>
+                    <p class="mini">Cada toque move 1 mm. Segure para ir mais rápido.</p>
+                  </div>
+                </div>
                 <div class="grade-campos">
                   <label class="campo">Encaixe
                     <select id="encaixe">
@@ -172,6 +185,11 @@
                     </select>
                   </label>
                   <label class="campo">Cor do fundo<input id="fundo" type="color"></label>
+                </div>
+                <div class="botoes">
+                  <button type="button" id="enviar-imagem"><svg class="ic" aria-hidden="true"><use href="#i-imagem"/></svg>Enviar imagem</button>
+                  <button type="button" id="centralizar">Voltar ao normal</button>
+                  <button type="button" id="tirar-imagem">Tirar imagem</button>
                 </div>
               </div>
 
