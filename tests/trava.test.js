@@ -18,15 +18,16 @@ const AREA = { x: 0.5, y: 0.25, w: 0.25, h: 0.25 }; // de 400 a 600, de 80 a 160
 const [CREME, VINHO, PRETO] = [[240, 230, 210], [120, 30, 40], [20, 20, 20]];
 
 test("trava: entra a letra nova inteira, some a antiga, e o resto fica como na original", () => {
-  const original = pintar(CREME, [420, 90, 150, 60, VINHO], [100, 220, 500, 40, PRETO], [480, 60, 24, 24, PRETO]);
+  const original = pintar(CREME, [420, 90, 150, 60, VINHO], [100, 220, 500, 40, PRETO], [480, 60, 24, 24, PRETO], [640, 90, 40, 40, PRETO]);
   // nome novo passa da área; a frase mudou; o enfeite que entra um pouco na área andou 8 pixels; o fundo veio um tom mais claro
-  const nova = pintar([246, 236, 216], [404, 100, 240, 40, VINHO], [100, 220, 300, 40, PRETO], [488, 60, 24, 24, PRETO]);
+  const nova = pintar([246, 236, 216], [404, 100, 216, 40, VINHO], [100, 220, 300, 40, PRETO], [488, 60, 24, 24, PRETO], [604, 145, 40, 14, PRETO]);
   const copia = original.slice();
   const pronta = encaixar(original, nova, W, H, [AREA]);
   assert.deepEqual(original, copia, "não mexe na arte que recebeu");
-  assert.ok(cor(pronta, 636, 120)[0] < 140, "a ponta que passou da área entra");
+  assert.ok(cor(pronta, 612, 120)[0] < 140, "a ponta que passou da área entra");
   assert.deepEqual(cor(pronta, 500, 94).map((v, k) => Math.abs(v - CREME[k]) <= 2), [true, true, true], "a letra antiga some, no tom do fundo original");
   assert.deepEqual(cor(pronta, 550, 240), PRETO, "a frase é a original");
+  assert.deepEqual(cor(pronta, 606, 150), CREME, "o que a IA pôs na folga não deixa sombra");
   assert.deepEqual(cor(pronta, 482, 70), PRETO);
   assert.deepEqual(cor(pronta, 508, 70), CREME, "o enfeite não fica dobrado");
 });

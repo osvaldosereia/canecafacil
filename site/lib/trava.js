@@ -40,6 +40,7 @@ function pesos(original, nova, w, h, area, cor) {
   for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) peso[y * cw + x] = rampa(x + 0.5, y + 0.5, fx, fy, fx, fy);
 
   const visto = new Uint8Array(cw * ch);
+  const [trocas, alheias] = [[], []];
   for (let inicio = 0; inicio < mudou.length; inicio++) {
     if (!mudou[inicio] || visto[inicio]) continue;
     const mancha = [inicio];
@@ -54,9 +55,11 @@ function pesos(original, nova, w, h, area, cor) {
         if (mudou[v] && !visto[v]) { visto[v] = 1; mancha.push(v); }
       }
     }
-    if (!dentro) continue; // longe da troca: o peso ali já é zero, ou a folga
-    const entra = dentro > mancha.length / 2;
-    for (const c of mancha) {
+    (dentro > mancha.length / 2 ? trocas : alheias).push(mancha);
+  }
+  // primeiro sai o que não é da troca, também da folga; depois entram as letras, que têm a última palavra
+  for (const [manchas, entra] of [[alheias, false], [trocas, true]]) {
+    for (const c of manchas.flat()) {
       const x = c % cw;
       const y = c / cw | 0;
       for (let vy = Math.max(0, y - 1); vy <= Math.min(ch - 1, y + 1); vy++) for (let vx = Math.max(0, x - 1); vx <= Math.min(cw - 1, x + 1); vx++) {
@@ -65,8 +68,6 @@ function pesos(original, nova, w, h, area, cor) {
       }
     }
   }
-  // na folga, o que mudou e não é da troca também fica como era
-  for (let c = 0; c < mudou.length; c++) if (mudou[c] && peso[c] < 1 && peso[c] > 0 && peso[c] === rampa(c % cw + 0.5, (c / cw | 0) + 0.5, fx, fy, fx, fy)) peso[c] = 0;
   return { peso, cw, ch };
 }
 
