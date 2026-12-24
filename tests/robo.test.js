@@ -1,0 +1,128 @@
+// O robô de artes no Node, com o Supabase, a OpenAI e o GitHub simulados.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
+import { camposComLugar, datasPerto, lerIdeia, motivoDaRecusa, pedidoDaIdeia, sortear } from "../supabase/functions/caneca-robo/ideias.js";
+import { montarPersonalizacao } from "../site/lib/modelo.js";
+
+const ID = "11111111-2222-3333-4444-555555555555";
+let handler;
+let linha;
+let vez;
+let publicar;
+let respostas;
+let feitos;
+const env = { SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "servico", OPENAI_API_KEY: "falsa" };
+globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { handler = h; } };
+const { publicKey, privateKey } = await webcrypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+const jwk = { ...await webcrypto.subtle.exportKey("jwk", publicKey), kid: "k1" };
+const b64url = (v) => Buffer.from(v).toString("base64url");
+async function cracha(mais = {}) {
+  const corpo = { iss: "https://token.actions.githubusercontent.com", aud: "caneca-robo", repository: "osvaldosereia/canecafacil", event_name: "schedule", exp: Date.now() / 1000 + 300, ...mais };
+  const t = `${b64url(JSON.stringify({ alg: "RS256", kid: "k1" }))}.${b64url(JSON.stringify(corpo))}`;
+  return `${t}.${b64url(new Uint8Array(await webcrypto.subtle.sign("RSASSA-PKCS1-v1_5", privateKey, Buffer.from(t))))}`;
+}
+const WEBP = Buffer.from("RIFF0000WEBPVP8 ").toString("base64");
+const MP4 = Buffer.from("\0\0\0\x18ftypisom").toString("base64");
+
+globalThis.fetch = async (url, { method = "GET", body, headers } = {}) => {
+  feitos.push({ url, method, body, headers });
+  if (url.includes("jwks")) return Response.json({ keys: [jwk] });
+  if (url.endsWith("/responses")) return Response.json({ output: [{ content: [{ type: "output_text", text: JSON.stringify(respostas.shift()) }] }], usage: { input_tokens: 9 } });
+  if (url.endsWith("/images/generations")) return Response.json({ data: [{ b64_json: WEBP }], usage: {} });
+  if (url.includes("/storage/")) return Response.json({});
+  if (url.includes("robo_vez")) return Response.json(vez);
+  if (url.includes("robo_ajustes")) return Response.json([{ chave: "certa", publicar }]);
+  if (url.includes("caneca_facil_ajustes")) return Response.json([{ dados: { categorias: ["Pet", "Famosos"], arte: { largura: 230, altura: 95 } } }]);
+  if (url.includes("caneca_facil_robo")) {
+    if (method === "PATCH") { Object.assign(linha, JSON.parse(body)); return Response.json([linha]); }
+    return Response.json(url.includes("situacao=eq.gerada") && linha.situacao === "gerada" ? [linha] : []);
+  }
+  if (url.includes("caneca_facil_artes")) return Response.json([]);
+  throw new Error("pedido inesperado: " + url);
+};
+await import("../supabase/functions/caneca-robo/index.ts");
+const pedir = async (corpo, headers = {}) => {
+  const r = await handler(new Request("https://f", { method: "POST", headers: { origin: "https://www.canecafacil.com.br", ...headers }, body: JSON.stringify(corpo) }));
+  return { status: r.status, dados: await r.json() };
+};
+test.beforeEach(() => { feitos = []; linha = { id: ID, situacao: "criando", tentativas: 0 }; vez = ID; publicar = false; respostas = []; });
+
+const ideiaDaIA = (campos) => ({ titulo: "Dono do sofá", categoria: "Pet", tags: ["Pet", "sofá"], desenho: "Um gato no sofá.", textos: ["O sofá é do Tico"], campos });
+const boa = (mais) => ({ texto_lido: ["O SOFÁ É DO TICO!"], problemas: [], cortado: false, marca_ou_famoso: false, defeito_no_desenho: false, e_so_a_arte: true, nota: 8, areas: [], ...mais });
+
+test("sorteio: personalizáveis são a maioria, sem repetir tema recente nem data fora de época", () => {
+  const hoje = new Date("2026-04-20T12:00:00Z");
+  const s = [];
+  for (let i = 0; i < 400; i++) s.unshift(sortear({ hoje, recentes: s }));
+  const trocam = s.filter((x) => x.campos.length).length / s.length;
+  assert.ok(trocam > 0.75 && trocam < 0.95, String(trocam));
+  assert.ok(new Set(s.map((x) => x.tema)).size > 100);
+  assert.ok(s.every((x, i) => i === 399 || x.estilo !== s[i + 1].estilo));
+  assert.ok(s.some((x) => x.tema === "Dia das Mães") && !s.some((x) => /Natal|Halloween|Pet da foto|Torcedor/.test(x.tema)));
+  assert.deepEqual(datasPerto(hoje), ["Dia do Trabalhador", "Dia das Mães", ]);
+  assert.ok(datasPerto(new Date("2027-01-05")).includes("Carnaval") && datasPerto(new Date("2026-12-24")).includes("Ano Novo"));
+});
+
+test("ideia: cria os campos sorteados, prontos para o cliente", () => {
+  const base = { sorteio: sortear({ acaso: () => 0.3 }), categorias: ["Pet"] };
+  base.sorteio.campos = ["personagem", "nome"];
+  const ideia = lerIdeia({ ...ideiaDaIA([{ tipo: "nome", rotulo: "Nome do gato", instrucao: "Curto.", atual: "Tico" }, { tipo: "personagem", rotulo: "Seu gato", instrucao: "Foto.", atual: "gato laranja" }]), categoria: "Inventada" }, base);
+  assert.deepEqual(ideia.campos.map((c) => [c.tipo, c.atual, c.obrigatorio, c.resposta]), [["personagem", "gato laranja", false, "ambos"], ["nome", "Tico", true, undefined]]);
+  assert.equal(ideia.categoria, "");
+  assert.deepEqual(ideia.textos, ["O sofá é do Tico"]);
+  assert.match(montarPersonalizacao(camposComLugar(ideia.campos, [{ campo: 2, x1: 500, y1: 0, x2: 990, y2: 300 }]), { r2: { texto: "Mia" } }).prompt, /"Mia"/);
+  assert.throws(() => lerIdeia(ideiaDaIA([]), base), /personalizável/);
+  assert.match(pedidoDaIdeia({ ...base, titulos: ["Gato X"] }).texto, /Gato X/);
+});
+
+test("revisor: escrita errada, defeito ou nota baixa não passam", () => {
+  const ideia = { textos: ["O sofá é do Tico"] };
+  assert.equal(motivoDaRecusa(ideia, boa()), "");
+  assert.match(motivoDaRecusa(ideia, boa({ texto_lido: ["O sofa é do Tico"] })), /Texto errado/);
+  assert.match(motivoDaRecusa(ideia, boa({ cortado: true })), /cortada/);
+  assert.match(motivoDaRecusa(ideia, boa({ marca_ou_famoso: true })), /marca/);
+  assert.match(motivoDaRecusa(ideia, boa({ nota: 6, problemas: ["sem graça"] })), /Nota 6: sem graça/);
+});
+
+test("criar: só o relógio chama, respeita o limite do dia e usa a qualidade low", async () => {
+  assert.equal((await pedir({ acao: "criar" }, { "x-robo": "errada" })).status, 403);
+  assert.ok(!feitos.some((f) => f.url.includes("openai")));
+  vez = null;
+  assert.equal((await pedir({ acao: "criar" }, { "x-robo": "certa" })).status, 429);
+  vez = ID;
+  const todos = ["nome", "personagem", "frase", "data"].map((tipo) => ({ tipo, rotulo: tipo, instrucao: "", atual: "Tico" }));
+  respostas = [ideiaDaIA(todos), boa({ areas: [{ campo: 1, x1: 500, y1: 100, x2: 900, y2: 400 }] })];
+  assert.equal((await pedir({ acao: "criar" }, { "x-robo": "certa" })).status, 200);
+  assert.equal(linha.situacao, "gerada", linha.motivo);
+  const pedido = JSON.parse(feitos.find((f) => f.url.endsWith("/images/generations")).body);
+  assert.equal(pedido.quality, "low");
+  assert.equal(pedido.size, "2720x1120");
+  assert.match(pedido.prompt, /O sofá é do Tico/);
+  assert.ok(!feitos.some((f) => f.body?.includes?.("Famosos")));
+  respostas = [ideiaDaIA(todos), boa({ nota: 3 })];
+  await pedir({ acao: "criar" }, { "x-robo": "certa" });
+  assert.equal(linha.situacao, "reprovada");
+  respostas = [{}];
+  await pedir({ acao: "criar" }, { "x-robo": "certa" });
+  assert.equal(linha.situacao, "falhou");
+});
+
+test("concluir: só com o crachá do nosso repositório; guarda vídeo e campos, escondida até liberar", async () => {
+  linha = { id: ID, situacao: "gerada", tentativas: 0, sorteio: { comandos: ["a"] }, ideia: { titulo: "T", categoria: "Pet", tags: ["pet"], desenho: "d", textos: [], medidas: { largura: 230, altura: 95 }, campos: [{ id: "r1", tipo: "nome" }] } };
+  const pecas = { acao: "concluir", id: ID, mockup: WEBP, mockup_dir: WEBP, miniatura: WEBP, fotos: [WEBP, WEBP], video: MP4 };
+  for (const errado of [{ repository: "outro/canecafacil" }, { aud: "outra" }, { exp: 1 }, { event_name: "pull_request" }]) {
+    assert.equal((await pedir({ ...pecas, cracha: await cracha(errado) })).status, 403);
+  }
+  assert.equal((await pedir({ ...pecas, cracha: (await cracha()).slice(0, -8) + "AAAAAAAA" })).status, 403);
+  assert.equal((await pedir({ ...pecas, cracha: await cracha(), video: WEBP })).status, 400);
+  assert.equal((await pedir({ acao: "pendentes", cracha: await cracha() })).dados.itens[0].arte, `${ID}/arte.webp`);
+  assert.equal((await pedir({ ...pecas, cracha: await cracha() })).status, 200);
+  const gravada = JSON.parse(feitos.find((f) => f.method === "POST" && f.url.endsWith("caneca_facil_artes")).body);
+  assert.equal(gravada.modelo, false);
+  assert.match(gravada.video, /video-.*\.mp4$/);
+  assert.equal(gravada.fotos_loja.length, 2);
+  assert.equal(gravada.personalizar.length, 1);
+  assert.equal(linha.situacao, "pronta");
+  assert.equal((await pedir({ ...pecas, cracha: await cracha() })).status, 404, "não guarda duas vezes");
+});

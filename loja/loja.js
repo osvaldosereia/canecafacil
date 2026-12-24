@@ -106,14 +106,28 @@ function cartao(m) {
     el("h3", {}, m.titulo), el("span", { class: "t" }, oQueTroca(m)), el("strong", {}, PRECO));
 }
 
+const POR_VEZ = 24;
+let visiveis = POR_VEZ;
+let filtroVisto = "|";
+
 function renderVitrine() {
   const categorias = [...new Set(modelos.map((m) => m.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   $("#categorias").replaceChildren(...(categorias.length > 1 ? ["", ...categorias] : []).map((c) =>
     el("button", { type: "button", "aria-pressed": String(c === categoria), onclick: () => { categoria = c; renderVitrine(); } }, c || "Todas")));
   olheiro.disconnect();
   const achados = filtrarItens(modelos, { busca, categoria });
-  $("#grade").replaceChildren(...(achados.length ? achados.map(cartao)
+  const filtro = `${categoria}|${busca}`;
+  if (filtro !== filtroVisto) { filtroVisto = filtro; visiveis = POR_VEZ; }
+  $("#grade").replaceChildren(...(achados.length ? achados.slice(0, visiveis).map(cartao)
     : [el("p", { class: "vazio" }, modelos.length ? "Nenhum modelo com essa busca. Tente outra palavra." : "Os modelos estão chegando. Volte em breve.")]));
+  $("#mais").hidden = achados.length <= visiveis;
+  $("#mais").textContent = `Ver mais canecas (${achados.length - visiveis})`;
+  $("#mais").onclick = () => {
+    const antes = visiveis;
+    visiveis += POR_VEZ;
+    renderVitrine();
+    $("#grade").children[antes]?.focus({ preventScroll: true });
+  };
 }
 
 function carregarModelos() {

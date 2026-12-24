@@ -5,7 +5,7 @@
 import { erroNasRespostas, montarPersonalizacao, normalizarCampos } from "../../../site/lib/modelo.js";
 import { resumir, ajustarQtd } from "../../../loja/carrinho.js";
 import { MAX_ARTES, conferirDados } from "../../../loja/pedido.js";
-import { Erro, atender, banco, conexao, contar, env, guardarArte, linksDasArtes, sortear, texto } from "../_comum/base.ts";
+import { Erro, atender, banco, chaveOpenAI, conexao, contar, env, guardarArte, linksDasArtes, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente } from "../_comum/email.ts";
 
 const MODELO_IA = "gpt-image-2.6-flare";
@@ -40,7 +40,7 @@ const EXEMPLOS = [
 type Modelo = { id: string; titulo: string; categoria: string; tags: string[]; personalizar: unknown; medidas: { largura: number; altura: number }; arte: string; miniatura: string | null; fotos?: string[] };
 
 async function lerModelos(): Promise<Modelo[]> {
-  const linhas = await banco("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,medidas,fotos:fotos_loja&modelo=is.true&excluida_em=is.null&order=criado_em.desc&limit=500");
+  const linhas = await banco("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,medidas,fotos:fotos_loja&modelo=is.true&excluida_em=is.null&order=criado_em.desc&limit=1000");
   if (!linhas.length) return EXEMPLOS;
   return linhas.map((l: Modelo) => ({ ...l, medidas: l.medidas ?? { largura: 210, altura: 95 }, arte: `${l.id}/arte.webp`, miniatura: `${l.id}/miniatura.webp` }));
 }
@@ -74,12 +74,6 @@ function lerTamanho(tamanho: unknown): string {
   const m = typeof tamanho === "string" && /^(\d{3,4})x(\d{3,4})$/.exec(tamanho);
   if (!m || +m[1] % 16 || +m[2] % 16 || +m[1] * +m[2] > MAX_PIXELS) throw new Erro(400, "Tamanho inválido.");
   return m[0];
-}
-
-async function chaveOpenAI(): Promise<string> {
-  const chave = env("OPENAI_API_KEY") || await banco("rpc/get_conversation_worker_provider_secret_v1", {});
-  if (typeof chave !== "string" || !chave.trim()) throw new Erro(500, "A personalização está fora do ar.");
-  return chave.trim();
 }
 
 async function desenhar(prompt: string, tamanho: string, imagens: File[]): Promise<string> {

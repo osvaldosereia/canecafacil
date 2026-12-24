@@ -1,0 +1,35 @@
+name: Robô de artes
+
+# O relógio do banco cria a arte aos 11 minutos de cada hora; aqui ela ganha as fotos e o vídeo.
+# Se o GitHub atrasar ou pular um horário, a execução seguinte acaba o que ficou.
+on:
+  schedule:
+    - cron: '19,49 * * * *'
+  workflow_dispatch:
+  push: # confere o robô quando ele muda
+    branches: [claude/loja]
+    paths: ['robo/**', '.github/workflows/robo.yml']
+
+permissions:
+  contents: read
+  id-token: write # o crachá que a função confere
+  actions: write # para não ser desligado depois de 60 dias sem mudança no repositório
+
+concurrency:
+  group: robo-de-artes
+
+jobs:
+  acabar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+      - run: node robo/acabar.mjs
+      - if: always() && github.event_name == 'schedule'
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/robo.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

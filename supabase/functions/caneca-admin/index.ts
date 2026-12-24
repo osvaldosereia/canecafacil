@@ -152,6 +152,32 @@ async function mudar(pedido: Pedido, pessoa: Pessoa) {
   return { pedido: (await comLinks(linhas))[0], email };
 }
 
+// ---------- robô que cria artes ----------
+async function robo() {
+  const [[ajustes], linhas] = await Promise.all([
+    banco("caneca_facil_robo_ajustes?select=ligado,publicar"),
+    banco("caneca_facil_robo?select=id,criado_em,situacao,motivo,titulo:ideia->>titulo,campos:ideia->campos&order=criado_em.desc&limit=48"),
+  ]);
+  const prontas = linhas.filter((l: { situacao: string }) => l.situacao === "pronta").map((l: { id: string }) => l.id);
+  const artes = prontas.length ? await banco(`caneca_facil_artes?select=id,titulo,categoria,tags,modelo,excluida_em&id=in.(${prontas.join(",")})`) : [];
+  return { ajustes, itens: linhas.map((l: { id: string }) => ({ ...l, arte: artes.find((a: { id: string }) => a.id === l.id) ?? null })) };
+}
+
+async function mudarRobo(pedido: Pedido) {
+  const mudancas = Object.fromEntries(["ligado", "publicar"].filter((c) => typeof pedido[c] === "boolean").map((c) => [c, pedido[c]]));
+  if (!Object.keys(mudancas).length) throw new Erro(400, "Nada para mudar.");
+  await banco("caneca_facil_robo_ajustes?id=eq.1", mudancas, "PATCH");
+  return robo();
+}
+
+/** Mostra ou esconde do site uma caneca feita pelo robô. */
+async function mostrarDoRobo(pedido: Pedido) {
+  if (typeof pedido.id !== "string" || !/^[0-9a-f-]{36}$/.test(pedido.id)) throw new Erro(400, "Arte inválida.");
+  const linhas = await banco(`caneca_facil_artes?id=eq.${pedido.id}&excluida_em=is.null`, { modelo: pedido.modelo === true }, "PATCH");
+  if (!linhas.length) throw new Erro(404, "Esta arte foi excluída.");
+  return {};
+}
+
 atender({
   entrar,
   convite: async (pedido) => publica(await lerConvite(pedido)),
@@ -160,6 +186,9 @@ atender({
   sair: async (pedido) => { await banco(`caneca_facil_sessoes?chave=eq.${await resumo(String(pedido.sessao))}`, undefined, "DELETE"); return {}; },
   pedidos: comLogin(listar),
   mudar: comLogin(mudar),
+  robo: comLogin(robo),
+  robo_mudar: soDono(mudarRobo),
+  robo_mostrar: comLogin(mostrarDoRobo),
   equipe: soDono(equipe),
   convidar: soDono(convidar),
   remover: soDono(remover),

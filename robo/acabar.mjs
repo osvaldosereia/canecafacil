@@ -1,0 +1,57 @@
+// Acaba as artes que o robô criou: fotos e vídeo da caneca, feitos num navegador sem tela, no GitHub.
+// Teste no computador: node robo/acabar.mjs arte.webp pasta-de-saida
+import { createServer } from "node:http";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { chamar as chamarFuncao, urlArquivo } from "../site/lib/nuvem.js";
+
+const [entrada, saida] = process.argv.slice(2);
+const raiz = new URL("../", import.meta.url);
+const TIPOS = { html: "text/html", js: "text/javascript", png: "image/png", webp: "image/webp" };
+
+async function chamar(corpo) {
+  const cracheiro = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+  const { value: cracha } = await (await fetch(cracheiro + "&audience=caneca-robo", { headers: { Authorization: "Bearer " + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } })).json();
+  const doSite = (url, opcoes) => fetch(url, { ...opcoes, headers: { ...opcoes.headers, Origin: "https://www.canecafacil.com.br" } });
+  return chamarFuncao({ ...corpo, cracha }, doSite, "caneca-robo");
+}
+
+async function abrirPagina() {
+  const servidor = createServer(async (req, res) => {
+    try {
+      const caminho = new URL(req.url, "http://x").pathname;
+      const arquivo = await readFile(new URL("." + caminho, raiz));
+      res.writeHead(200, { "Content-Type": TIPOS[caminho.split(".").pop()] || "application/octet-stream" }).end(arquivo);
+    } catch { res.writeHead(404).end(); }
+  }).listen(0, "127.0.0.1");
+  await new Promise((ok) => servidor.once("listening", ok));
+  const { chromium } = await import("playwright-core").catch(async () => (await import("node:module")).createRequire(import.meta.url)("playwright"));
+  const navegador = await chromium.launch({ channel: process.env.CI ? "chrome" : undefined, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  const pagina = await navegador.newPage();
+  pagina.on("console", (m) => { if (m.type() === "error") console.log("página:", m.text()); });
+  await pagina.goto(`http://127.0.0.1:${servidor.address().port}/robo/pagina.html`);
+  await pagina.waitForFunction(() => window.fazer);
+  pagina.setDefaultTimeout(0);
+  return { fazer: (arte, medidas) => pagina.evaluate(([a, m]) => window.fazer(a, m), [arte.toString("base64"), medidas]), fechar: async () => { await navegador.close(); servidor.close(); } };
+}
+
+const itens = entrada ? [{ id: "teste", medidas: { largura: 230, altura: 95 } }] : (await chamar({ acao: "pendentes" })).itens;
+console.log(itens.length ? `${itens.length} arte(s) para acabar` : "Nada para fazer.");
+if (itens.length) {
+  const pagina = await abrirPagina();
+  try {
+    for (const { id, medidas, arte } of itens) {
+      const inicio = Date.now();
+      try {
+        const bytes = entrada ? await readFile(entrada) : Buffer.from(await (await fetch(urlArquivo(arte))).arrayBuffer());
+        const pecas = await pagina.fazer(bytes, medidas);
+        if (saida) {
+          await mkdir(saida, { recursive: true });
+          for (const [nome, b64] of Object.entries({ ...pecas, ...Object.fromEntries(pecas.fotos.map((f, i) => [`loja-${i + 1}`, f])) })) {
+            if (typeof b64 === "string") await writeFile(`${saida}/${nome}.${nome === "video" ? "mp4" : "webp"}`, Buffer.from(b64, "base64"));
+          }
+        } else await chamar({ acao: "concluir", id, ...pecas });
+        console.log(id, "pronta em", Math.round((Date.now() - inicio) / 1000), "s");
+      } catch (erro) { console.error(id, erro.message); process.exitCode = 1; } // a próxima execução tenta de novo
+    }
+  } finally { await pagina.fechar(); }
+}

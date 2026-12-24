@@ -50,6 +50,17 @@ export const banco = (caminho: string, corpo?: unknown, metodo = corpo === undef
 export const contar = (limites: Record<string, number>, passo = 1): Promise<string | null> =>
   banco("rpc/caneca_facil_loja_contar", { p_chaves: Object.keys(limites), p_limites: Object.values(limites), p_passo: passo });
 
+/** Arquivo público, das artes que a equipe e a loja mostram. Gravar de novo troca o anterior. */
+export const guardarPublico = (caminho: string, bytes: Uint8Array, tipo = "image/webp") => supabase(`/storage/v1/object/caneca-facil/${caminho}`, "POST", bytes,
+  { "Content-Type": tipo, "x-upsert": "true", "cache-control": "max-age=31536000" });
+
+/** A chave da OpenAI vem do segredo da função ou do cofre do projeto. */
+export async function chaveOpenAI(): Promise<string> {
+  const chave = env("OPENAI_API_KEY") || await banco("rpc/get_conversation_worker_provider_secret_v1", {});
+  if (typeof chave !== "string" || !chave.trim()) throw new Erro(500, "A criação de artes está fora do ar.");
+  return chave.trim();
+}
+
 export const guardarArte = (caminho: string, bytes: Uint8Array) => supabase(`/storage/v1/object/${BALDE}/${caminho}`, "POST", bytes);
 
 /** Links que valem uma hora: { caminho: endereço }. */

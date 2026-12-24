@@ -4,7 +4,7 @@ import { abrirImpressao, ligarImpressao } from "./impressao.js";
 import { aviso, el, icone } from "./ui.js";
 import { normalizarConfig } from "../lib/acervo.js";
 import { baixarJpg } from "../lib/imagem.js";
-import { chamar } from "../lib/nuvem.js";
+import { chamar, urlArquivo } from "../lib/nuvem.js";
 import { emReais } from "../carrinho.js";
 import { SITUACOES, proxima } from "../pedido.js";
 
@@ -84,7 +84,7 @@ async function telaConvite(convite) {
 function abas(atual) {
   const aba = (nome, rotulo, fn) => el("button", { type: "button", "aria-selected": String(nome === atual), onclick: () => fn().catch((e) => aviso(e.message, true)) }, rotulo);
   $("#abas").hidden = false;
-  $("#abas").replaceChildren(...[aba("pedidos", "Pedidos", telaPedidos), el("a", { href: "artes/" }, "Artes"), pessoa.dono && aba("equipe", "Equipe", telaEquipe),
+  $("#abas").replaceChildren(...[aba("pedidos", "Pedidos", telaPedidos), el("a", { href: "artes/" }, "Artes"), aba("robo", "Robô", telaRobo), pessoa.dono && aba("equipe", "Equipe", telaEquipe),
     el("button", { type: "button", onclick: () => { chamar({ acao: "sair", sessao }, undefined, "caneca-admin").catch(() => {}); guardarSessao(""); pessoa = null; pedidos = []; telaEntrar(); } }, "Sair")].filter(Boolean));
 }
 
@@ -165,6 +165,36 @@ function cartaoDoPedido(p) {
       seguinte && el("button", { type: "button", class: "primario", onclick: (ev) => comBotao(ev.currentTarget, () => mudar(p, { situacao: seguinte, avisar: avisar.checked, ...(comRastreio ? { rastreio: rastreio.value } : {}) })) }, SITUACOES[p.situacao].acao),
       emailLigado ? el("label", { class: "marcar" }, avisar, "Avisar o cliente por e-mail") : el("p", { class: "mini" }, "Os e-mails ao cliente ainda não estão ligados."),
       el("label", { class: "campo empurra" }, "Mudar situação", outra)));
+}
+
+// ---------- robô que cria artes ----------
+const SITUACOES_ROBO = { criando: "Criando", gerada: "Fazendo fotos e vídeo", reprovada: "Reprovada pelo revisor", falhou: "Não deu certo", pronta: "Pronta" };
+
+async function telaRobo() { renderRobo(await pedir({ acao: "robo" })); }
+
+function renderRobo({ ajustes, itens }) {
+  abas("robo");
+  const chave = (nome, rotulo, ajuda) => el("label", { class: "marcar" }, el("input", { type: "checkbox", checked: ajustes[nome], disabled: !pessoa.dono, onchange: async (e) => {
+    const { checked } = e.target;
+    e.target.disabled = true;
+    try { renderRobo(await pedir({ acao: "robo_mudar", [nome]: checked })); aviso("Salvo."); }
+    catch (erro) { e.target.checked = !checked; e.target.disabled = false; aviso(erro.message, true); }
+  } }), el("span", {}, el("strong", {}, rotulo), el("span", { class: "mini bloco" }, ajuda)));
+  const parada = (i) => i.situacao === "criando" && Date.now() - new Date(i.criado_em) > 15 * 60e3;
+  const cartao = (i) => el("article", { class: "cartao robo" },
+    i.arte ? el("img", { src: urlArquivo(`${i.id}/miniatura.webp`), alt: "", loading: "lazy" }) : el("span", { class: "sem-foto" }),
+    el("div", {}, el("h3", {}, i.arte?.titulo ?? i.titulo ?? "Nova arte"),
+      el("p", { class: "mini" }, [data(i.criado_em), i.arte?.categoria, i.campos?.length ? `cliente troca: ${i.campos.map((c) => c.rotulo.toLowerCase()).join(", ")}` : i.arte && "arte pronta"].filter(Boolean).join(" · ")),
+      !i.arte && el("p", { class: "mini" }, SITUACOES_ROBO[parada(i) ? "falhou" : i.situacao] + (i.motivo ? `. ${i.motivo}` : ""))),
+    i.arte && (i.arte.excluida_em ? el("span", { class: "mini" }, "Excluída") : el("button", { type: "button", class: i.arte.modelo ? "" : "primario", onclick: (e) => comBotao(e.currentTarget, async () => {
+      await pedir({ acao: "robo_mostrar", id: i.id, modelo: !i.arte.modelo });
+      await telaRobo();
+    }) }, i.arte.modelo ? "Esconder do site" : "Mostrar no site")));
+  $("#tela").replaceChildren(
+    el("div", { class: "cabeca" }, el("h1", {}, "Robô de artes"), el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, telaRobo) }, "Atualizar")),
+    el("div", { class: "cartao" }, chave("ligado", "Criar uma arte por hora", "Cada arte gasta créditos da OpenAI. Desligado, nada é criado."),
+      chave("publicar", "Pôr no site sem eu conferir", "Desligado, as novas ficam prontas, mas escondidas do site, até você mostrar.")),
+    ...(itens.length ? itens.map(cartao) : [el("p", { class: "mini" }, "As artes do robô aparecem aqui.")]));
 }
 
 // ---------- equipe ----------

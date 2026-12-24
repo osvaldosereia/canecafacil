@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Robô de artes</title>
+<script type="module">
+// Aberta só pelo robo/acabar.mjs: faz as fotos e o vídeo com o mesmo 3D do site.
+import { criarVideo, fotosDaCaneca, fotosDeVitrine } from "/site/lib/giro.js";
+import { base64ParaBlob, blobParaBase64, miniatura } from "/site/lib/imagem.js";
+import { ladoDaArte } from "/site/lib/medidas.js";
+
+window.fazer = async (base64, { largura, altura }) => {
+  const arte = base64ParaBlob(base64, "image/webp");
+  const lado = ladoDaArte({ largura });
+  const [foto, outra] = await fotosDaCaneca({ arte, largura, altura }, lado === "unica" ? ["esq", "dir"] : [lado], { mesa: true });
+  const fotos = await fotosDeVitrine({ arte, largura, altura, lado });
+  const video = await criarVideo({ arte, largura, altura, lado });
+  return {
+    mockup: await blobParaBase64(foto), ...(outra && { mockup_dir: await blobParaBase64(outra) }),
+    miniatura: await blobParaBase64(await miniatura(foto)),
+    fotos: await Promise.all(fotos.map(blobParaBase64)), video: await blobParaBase64(video),
+  };
+};
+</script>
