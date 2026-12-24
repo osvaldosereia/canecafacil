@@ -62,8 +62,8 @@ export async function prepararInspiracao(arquivo, maximo = 1536) {
   return canvasParaBlob(canvas, "image/jpeg", 0.9);
 }
 
-/** Cópia da imagem (JPEG) com a área a corrigir coberta de magenta. */
-export async function marcarArea(blob, area, maximo = 2048) {
+/** Cópia da imagem (JPEG) com cada área coberta por uma cor chapada: [{ area, cor }]. */
+export async function marcarAreas(blob, marcas, maximo = 2048) {
   const bmp = await createImageBitmap(blob);
   const escala = Math.min(1, maximo / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement("canvas");
@@ -73,10 +73,15 @@ export async function marcarArea(blob, area, maximo = 2048) {
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#ff00ff";
-  ctx.fillRect(area.x * canvas.width, area.y * canvas.height, area.w * canvas.width, area.h * canvas.height);
+  for (const { area, cor } of marcas) {
+    ctx.fillStyle = cor;
+    ctx.fillRect(area.x * canvas.width, area.y * canvas.height, area.w * canvas.width, area.h * canvas.height);
+  }
   return canvasParaBlob(canvas, "image/jpeg", 0.92);
 }
+
+/** Uma área só, em magenta: a que a IA deve refazer. */
+export const marcarArea = (blob, area) => marcarAreas(blob, [{ area, cor: "#ff00ff" }]);
 
 /** Separa a arte em metade esquerda e direita (cada lado da caneca). */
 export async function metadesDaArte(blobArte) {

@@ -45,6 +45,9 @@ type Pedido = {
   antes?: unknown;
   onde?: unknown;
   video?: unknown;
+  tags?: unknown;
+  modelo?: unknown;
+  personalizar?: unknown;
 };
 
 class ErroPedido extends Error {
@@ -96,11 +99,13 @@ async function supabase(caminho: string, opcoes: RequestInit & { headers?: Recor
 type Linha = {
   id: string; titulo: string; categoria: string; criado_em: string;
   medidas: unknown; comandos: unknown; extra: string; video?: string | null; mockup_dir?: boolean;
+  tags?: string[]; modelo?: boolean; personalizar?: unknown[];
 };
 
 const item = (l: Linha) => ({
   id: l.id, titulo: l.titulo, categoria: l.categoria, criadoEm: l.criado_em,
   medidas: l.medidas, comandos: l.comandos, extra: l.extra,
+  tags: l.tags ?? [], modelo: l.modelo ?? false, personalizar: l.personalizar ?? [],
   arquivos: {
     arte: `${l.id}/arte.webp`, miniatura: `${l.id}/miniatura.webp`, video: l.video ?? null,
     mockup: `${l.id}/mockup.webp`, mockupDir: l.mockup_dir ? `${l.id}/mockup-dir.webp` : null,
@@ -110,6 +115,22 @@ const item = (l: Linha) => ({
 const texto = (v: unknown, maximo: number) => (typeof v === "string" ? v.trim().slice(0, maximo) : "");
 
 const listaDeComandos = (v: unknown) => (Array.isArray(v) ? v.slice(0, 40).map((c) => texto(c, 300)) : []);
+const listaDeTags = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map((t) => texto(t, 30)).filter(Boolean))].slice(0, 15) : []);
+const TIPOS_DE_CAMPO = new Set(["nome", "frase", "data", "personagem", "outro"]);
+
+/** Campos que o cliente pode trocar (as mesmas regras de site/lib/modelo.js). */
+function listaDeCampos(v: unknown) {
+  const fracao = (n: unknown) => typeof n === "number" && n >= 0 && n <= 1;
+  return (Array.isArray(v) ? v : []).filter((c) => TIPOS_DE_CAMPO.has(c?.tipo)).slice(0, 12).map((c) => {
+    const a = c.area;
+    return {
+      id: texto(c.id, 20), tipo: c.tipo, rotulo: texto(c.rotulo, 60), instrucao: texto(c.instrucao, 200), atual: texto(c.atual, 200),
+      obrigatorio: c.obrigatorio !== false,
+      area: a && fracao(a.x) && fracao(a.y) && fracao(a.w) && fracao(a.h) ? { x: a.x, y: a.y, w: a.w, h: a.h } : null,
+    };
+  });
+}
+
 const novoId = () => Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
 
 async function enviarArquivo(caminho: string, arquivo: File) {
@@ -162,6 +183,7 @@ async function salvarArte(pedido: Pedido) {
       comandos: listaDeComandos(pedido.comandos),
       extra: texto(pedido.extra, 3000),
       mockup_dir: Boolean(pedido.mockup_dir),
+      tags: listaDeTags(pedido.tags),
     }),
   }) as Linha[];
   return item(linhas[0]);
@@ -174,11 +196,11 @@ async function mudarArte(id: string, mudancas: Record<string, unknown>) {
 // ---- catálogo: toda imagem gerada fica guardada ----
 type Gerada = {
   id: string; criado_em: string; lado: string; tamanho: string;
-  comandos: unknown; extra: string; ajuste: string; miniatura: boolean; video?: string | null;
+  comandos: unknown; extra: string; ajuste: string; miniatura: boolean; video?: string | null; titulo?: string;
 };
 
 const gerada = (g: Gerada) => ({
-  id: g.id, criadoEm: g.criado_em, lado: g.lado, tamanho: g.tamanho,
+  id: g.id, titulo: g.titulo ?? "", criadoEm: g.criado_em, lado: g.lado, tamanho: g.tamanho,
   comandos: g.comandos, extra: g.extra, ajuste: g.ajuste,
   arquivos: { arte: `geradas/${g.id}.webp`, miniatura: g.miniatura ? `geradas/${g.id}-mini.webp` : null, video: g.video ?? null },
 });
@@ -386,6 +408,12 @@ Deno.serve(async (req) => {
     if (pedido.acao === "video") {
       return json(origem, 200, { video: await guardarVideo(pedido.onde, validarId(pedido.id), pedido.video) });
     }
+    if (pedido.acao === "editar_gerada") {
+      await supabase(`/rest/v1/caneca_facil_geradas?id=eq.${validarId(pedido.id)}`, {
+        method: "PATCH", body: JSON.stringify({ titulo: texto(pedido.titulo, 120) }),
+      });
+      return json(origem, 200, { ok: true });
+    }
     if (pedido.acao === "excluir_gerada") {
       await supabase(`/rest/v1/caneca_facil_geradas?id=eq.${validarId(pedido.id)}`, {
         method: "PATCH", body: JSON.stringify({ excluida_em: new Date().toISOString() }),
@@ -396,7 +424,13 @@ Deno.serve(async (req) => {
     if (pedido.acao === "editar") {
       const titulo = texto(pedido.titulo, 120);
       if (!titulo) throw new ErroPedido(400, "Informe o título.");
-      await mudarArte(validarId(pedido.id), { titulo, categoria: texto(pedido.categoria, 40) });
+      await mudarArte(validarId(pedido.id), {
+        titulo, categoria: texto(pedido.categoria, 40),
+        // só muda o que veio: uma aba antiga não apaga tags nem personalização
+        ...(pedido.tags !== undefined && { tags: listaDeTags(pedido.tags) }),
+        ...(pedido.modelo !== undefined && { modelo: pedido.modelo === true }),
+        ...(pedido.personalizar !== undefined && { personalizar: listaDeCampos(pedido.personalizar) }),
+      });
       return json(origem, 200, { ok: true });
     }
     if (pedido.acao === "excluir") {

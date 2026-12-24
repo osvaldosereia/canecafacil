@@ -222,6 +222,9 @@
                 <label class="campo">Categoria
                   <select id="categoria"></select>
                 </label>
+                <label class="campo">Tags, separadas por vírgula
+                  <input id="tags" maxlength="300" list="tags-usadas" placeholder="Ex.: natal, academia, amigas">
+                </label>
                 <div class="botoes acoes">
                   <button class="primario">Salvar no acervo</button>
                   <button type="button" id="refazer-mockup">Refazer as fotos</button>
@@ -245,7 +248,7 @@
     <section id="aba-vitrine" class="aba" hidden>
       <div class="cabeca-vitrine">
         <h1>Vitrine</h1>
-        <div class="com-icone"><svg class="ic" aria-hidden="true"><use href="#i-busca"/></svg><input id="busca" type="search" placeholder="Pesquisar" aria-label="Pesquisar por título, categoria ou comando"></div>
+        <div class="com-icone"><svg class="ic" aria-hidden="true"><use href="#i-busca"/></svg><input id="busca" type="search" placeholder="Pesquisar" aria-label="Pesquisar por título, categoria, tag ou comando"></div>
       </div>
       <div id="chips-categorias" class="grupos"></div>
       <p id="vitrine-info" class="mini" role="status"></p>
@@ -364,6 +367,39 @@
       <button type="button" id="video-enviar"><svg class="ic" aria-hidden="true"><use href="#i-enviar"/></svg>Compartilhar</button>
     </div>
   </dialog>
+
+  <dialog id="modelo" class="janela">
+    <form method="dialog"><button type="button" id="modelo-fechar" class="fechar" aria-label="Fechar"><svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg></button></form>
+    <h2>Personalização</h2>
+    <p id="modelo-titulo" class="mini"></p>
+    <label class="marcar"><input id="modelo-ativo" type="checkbox"> Usar esta arte como modelo no site público</label>
+    <p id="modelo-dica" class="mini" role="status"></p>
+    <div id="modelo-arte" class="modelo-arte"><img id="modelo-img" alt="Arte padrão" draggable="false"><div id="modelo-marcas"></div></div>
+    <h3>O que o cliente pode trocar</h3>
+    <div id="modelo-tipos" class="grupos"></div>
+    <ol id="modelo-campos" class="modelo-campos"></ol>
+    <div class="rodape-janela"><div class="botoes acoes">
+      <button type="button" id="modelo-testar">Testar como cliente</button>
+      <button type="button" id="modelo-salvar" class="primario">Salvar</button>
+    </div></div>
+  </dialog>
+
+  <dialog id="teste" class="janela">
+    <form method="dialog"><button class="fechar" aria-label="Fechar"><svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg></button></form>
+    <h2>Testar como cliente</h2>
+    <p class="mini">O cliente vai ver só estes campos. Cada teste gera uma imagem e conta no limite do dia.</p>
+    <img id="teste-img" class="teste-img" alt="Arte">
+    <p id="teste-situacao" class="mini" role="status"></p>
+    <form id="teste-form">
+      <div id="teste-campos"></div>
+      <div class="botoes acoes">
+        <button class="primario">Personalizar</button>
+        <button type="button" id="teste-abrir" hidden>Abrir no editor</button>
+      </div>
+    </form>
+  </dialog>
+
+  <datalist id="tags-usadas"></datalist>
 
   <dialog id="baixar" class="pergunta">
     <form method="dialog">

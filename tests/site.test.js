@@ -10,6 +10,7 @@ import { clarearFundo } from "../site/lib/branco.js";
 import { jpgComDpi } from "../site/lib/jpg.js";
 import { areaNaImagem, areaNaTela } from "../site/lib/marca.js";
 import { montarPromptArea } from "../site/lib/prompt.js";
+import { normalizarCampos, normalizarTags, erroNasRespostas, montarPersonalizacao } from "../site/lib/modelo.js";
 import { voltaDaArte } from "../site/lib/giro.js";
 import { BIBLIOTECA, GRUPOS, listarComandos, agruparComandos } from "../site/lib/comandos.js";
 
@@ -209,4 +210,33 @@ test("vídeo: a arte deixa a alça livre e começa pelo início dela", () => {
   assert.ok(Math.abs(dir.centro - dir.arco / 2) < 1e-9);
   assert.equal(dir.inicio, -dir.centro);
   assert.ok(voltaDaArte(400).arco <= Math.PI * 2);
+});
+
+test("personalização: só o que foi respondido muda; texto é coberto, personagem vai com foto", () => {
+  const area = { x: 0.1, y: 0.2, w: 0.3, h: 0.1 };
+  const campos = normalizarCampos([
+    { id: "a", tipo: "nome", rotulo: "Nome", atual: "Ana", area },
+    { id: "b", tipo: "personagem", rotulo: "Pessoa", area },
+    { id: "c", tipo: "frase", rotulo: "Frase", obrigatorio: false, atual: "Bom dia" },
+    { id: "d", tipo: "nada" },
+  ]);
+  assert.equal(campos.length, 3);
+  assert.match(erroNasRespostas(campos, { a: { texto: "Lia" } }), /Pessoa/);
+  const respostas = { a: { texto: "Lia" }, b: { texto: "", foto: "foto" }, c: { texto: " " } };
+  assert.equal(erroNasRespostas(campos, respostas), "");
+  const { prompt, marcas, fotos } = montarPersonalizacao(campos, respostas);
+  assert.deepEqual(marcas, [{ area, cor: "#ff00ff" }]);
+  assert.deepEqual(fotos, ["foto"]);
+  assert.match(prompt, /spelled L-i-a/);
+  assert.match(prompt, /Image 2 is the reference photo/);
+  assert.match(prompt, /Image 3 is the same artwork before/);
+  assert.doesNotMatch(prompt, /Bom dia/);
+});
+
+test("tags: sem #, sem repetir, e filtram a Vitrine", () => {
+  assert.deepEqual(normalizarTags("#Natal, natal,  Mãe , mae,,"), ["natal", "mãe"]);
+  const itens = [{ id: "a", titulo: "A", tags: ["natal"], modelo: true }, { id: "b", titulo: "B" }];
+  assert.deepEqual(filtrarItens(itens, { tag: "natal" }).map((i) => i.id), ["a"]);
+  assert.deepEqual(filtrarItens(itens, { modelos: true }).map((i) => i.id), ["a"]);
+  assert.deepEqual(filtrarItens(itens, { busca: "natal" }).map((i) => i.id), ["a"]);
 });

@@ -88,3 +88,19 @@ test("vídeo entra na arte, toma o lugar do anterior e só aceita MP4", async ()
     assert.ok(!chamadas.some((c) => c.url.includes("/storage/")));
   }
 });
+
+test("modelo: guarda tags e campos limpos, e uma aba antiga não apaga nada", async () => {
+  const base = { acao: "editar", id: "arte-1234", titulo: "T", categoria: "" };
+  await pedir({ ...base, tags: ["natal", "natal", " "], modelo: true, personalizar: [
+    { id: "a", tipo: "nome", rotulo: "Nome", instrucao: "i", atual: "Ana", area: { x: 0.1, y: 0, w: 0.5, h: 0.2, lixo: 1 }, lixo: 1 },
+    { id: "b", tipo: "invalido" },
+  ] });
+  const salvo = JSON.parse(chamadas[0].corpo);
+  assert.deepEqual(salvo.tags, ["natal"]);
+  assert.equal(salvo.modelo, true);
+  assert.deepEqual(salvo.personalizar, [{ id: "a", tipo: "nome", rotulo: "Nome", instrucao: "i", atual: "Ana", obrigatorio: true, area: { x: 0.1, y: 0, w: 0.5, h: 0.2 } }]);
+  await pedir(base);
+  assert.deepEqual(Object.keys(JSON.parse(chamadas[0].corpo)), ["titulo", "categoria"]);
+  assert.equal((await pedir({ acao: "editar_gerada", id: "arte-1234", titulo: " Ana " })).status, 200);
+  assert.deepEqual(JSON.parse(chamadas[0].corpo), { titulo: "Ana" });
+});

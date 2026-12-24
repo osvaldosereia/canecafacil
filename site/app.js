@@ -3,18 +3,21 @@ import { montarPromptArte, montarPromptLado, montarPromptAjuste, montarPromptAre
 import { chamar, urlArquivo } from "./lib/nuvem.js";
 import { GRUPOS, MEUS, listarComandos, agruparComandos } from "./lib/comandos.js";
 import {
-  normalizarConfig, filtrarItens, contarPorCategoria,
+  normalizarConfig, filtrarItens, contarPorCategoria, contarTags,
 } from "./lib/acervo.js";
 import {
   blobParaBase64, base64ParaBlob, prepararInspiracao, metadesDaArte, miniatura, marcarArea, baixarJpg, baixarParte,
 } from "./lib/imagem.js";
 import { abrirImpressao, imprimirTeste, ligarImpressao } from "./impressao.js";
-import { ligarCatalogo, carregarCatalogo, guardarNoCatalogo, videoNoCatalogo } from "./catalogo.js";
+import { ligarCatalogo, carregarCatalogo, guardarNoCatalogo, videoNoCatalogo, nomeNoCatalogo } from "./catalogo.js";
 import { gerarVideo, guardarVideo, ligarVideo, mostrarVideo, situacaoDoVideo } from "./video.js";
 import {
   NOMES, projeto, usarFerramenta, geradaAtual, alvo, camadaAtiva, temArte, limparProjeto, adicionarVersao, comporArte, renderEditor, ligarEditor, marcaAtual, tirarMarca,
 } from "./editor.js";
 import { areaDoAlvo, imagemAtual, temConteudo } from "./lib/composicao.js";
+import { semAcento } from "./lib/texto.js";
+import { normalizarTags } from "./lib/modelo.js";
+import { abrirModelo, ligarModelo } from "./modelo.js";
 import { fotosDaCaneca } from "./lib/giro.js";
 import { el, icone, aviso, ocupado, perguntar, escolherParte, ligarJanelas } from "./ui.js";
 
@@ -34,7 +37,7 @@ const estado = {
   mockup: null, // { esq: { blob, url }, dir: { blob, url } }; só os lados com foto
   video: null, // vídeo girando da arte em edição (Blob)
   salvo: true,
-  filtro: { busca: "", categoria: "" },
+  filtro: { busca: "", categoria: "", tag: "", modelos: false },
 };
 
 // ---------- navegação ----------
@@ -445,6 +448,7 @@ async function gerarMockup(lados = ladosComArte()) {
     if (falha && !estado.mockup) throw falha;
     renderMockup();
     renderCategoriasSelect($("#categoria"), $("#categoria").value);
+    $("#titulo").value ||= nomeNoCatalogo(geradaAtual());
     if (falha) aviso(`Uma das fotos falhou: ${falha.message}`, true);
     return true;
   });
@@ -464,7 +468,7 @@ async function salvarNoAcervo(evento) {
     const mini = await miniatura(foto);
     const lados = projeto.modo === "unica" ? ["unica"] : ["esq", "dir"];
     const { item } = await chamar({
-      acao: "salvar", titulo, categoria,
+      acao: "salvar", titulo, categoria, tags: normalizarTags($("#tags").value),
       medidas: { ...estado.config.arte },
       comandos: comandosMarcados().map((c) => c.texto),
       extra: lados.map((l) => projeto.camadas[l].extra.trim()).filter(Boolean).join(" · "),
@@ -492,6 +496,7 @@ function novaCriacao() {
   estado.salvo = true;
   irPasso("pedido");
   $("#titulo").value = "";
+  $("#tags").value = "";
   $("#pedido-ajuste").value = "";
   renderMockup();
   renderAlvo();
@@ -565,14 +570,23 @@ function renderVitrine() {
   const itens = estado.itens;
   const contagem = contarPorCategoria(itens);
   const categorias = [...new Set([...estado.config.categorias, ...Object.keys(contagem)])].filter((c) => contagem[c]);
-  const chip = (rotulo, valor) => el("button", {
-    class: estado.filtro.categoria === valor ? "ativo" : "",
-    onclick: () => { estado.filtro.categoria = valor; renderVitrine(); },
-  }, rotulo);
+  const modelos = itens.filter((i) => i.modelo).length;
+  const tags = contarTags(itens);
+  if (!modelos) estado.filtro.modelos = false;
+  if (!tags.some(([t]) => t === estado.filtro.tag)) estado.filtro.tag = "";
+  $("#tags-usadas").replaceChildren(...tags.map(([t]) => el("option", { value: t })));
+  const { filtro } = estado;
+  const botao = (rotulo, ativo, mudar) => el("button", { type: "button", class: ativo ? "ativo" : "", "aria-pressed": String(ativo), onclick: () => { mudar(); renderVitrine(); } }, rotulo);
+  const chip = (rotulo, valor) => botao(rotulo, filtro.categoria === valor && (valor || !(filtro.modelos || filtro.tag)), () => {
+    filtro.categoria = valor;
+    if (!valor) Object.assign(filtro, { modelos: false, tag: "" }); // "Todas" limpa tudo
+  });
   $("#chips-categorias").hidden = !itens.length;
   $("#chips-categorias").replaceChildren(
     chip(`Todas (${itens.length})`, ""),
+    ...(modelos ? [botao(`Modelos (${modelos})`, filtro.modelos, () => { filtro.modelos = !filtro.modelos; })] : []),
     ...categorias.map((c) => chip(`${c} (${contagem[c]})`, c)),
+    ...tags.map(([t, n]) => botao(`#${t} (${n})`, filtro.tag === t, () => { filtro.tag = filtro.tag === t ? "" : t; })),
   );
   const filtrados = filtrarItens(itens, estado.filtro);
   $("#vitrine-info").textContent = !itens.length
@@ -585,6 +599,7 @@ function renderVitrine() {
     return el("button", { type: "button", class: "card", onclick: () => abrirDetalhe(item) },
       img,
       item.arquivos.video ? el("span", { class: "tem-video" }, icone("video"), "Vídeo") : null,
+      item.modelo ? el("span", { class: "selo-modelo" }, "Modelo") : null,
       el("div", { class: "info" },
         el("b", {}, item.titulo),
         el("span", {}, `${item.categoria || "Sem categoria"} · ${new Date(item.criadoEm).toLocaleDateString("pt-BR")}`)));
@@ -600,6 +615,7 @@ function abrirDetalhe(item) {
   const titulo = el("input", { value: item.titulo, maxlength: 120 });
   const categoria = el("select");
   renderCategoriasSelect(categoria, item.categoria);
+  const tags = el("input", { value: (item.tags || []).join(", "), maxlength: 300, list: "tags-usadas", placeholder: "Ex.: natal, academia, amigas" });
   const arte = () => blobArquivo(item.arquivos.arte);
   const acao = (rotulo, fn, { cls = "", desenho } = {}) => el("button", { type: "button", class: cls, onclick: fn }, desenho && icone(desenho), rotulo);
   const abrindo = (fn) => () => ocupado("Abrindo…", fn);
@@ -610,10 +626,11 @@ function abrirDetalhe(item) {
     ? [["mockup-esquerdo", mockup, "Mockup, lado esquerdo"], ["mockup-direito", mockupDir, "Mockup, lado direito"]]
     : [["mockup", mockup, "Mockup"]];
   const noLado = (lado) => acao(`Colocar no ${NOMES[lado]}`, abrindo(async () => usarGerada({ lado }, await arte())));
-  const salvar = acao("Salvar alterações", () => salvarDetalhe(item, titulo.value, categoria.value));
-  const conferir = () => { salvar.hidden = titulo.value.trim() === item.titulo && categoria.value === (item.categoria || ""); };
+  const salvar = acao("Salvar alterações", () => salvarDetalhe(item, titulo.value, categoria.value, normalizarTags(tags.value)));
+  const conferir = () => { salvar.hidden = titulo.value.trim() === item.titulo && categoria.value === (item.categoria || "") && normalizarTags(tags.value).join() === (item.tags || []).join(); };
   titulo.addEventListener("input", conferir);
-  categoria.addEventListener("change", conferir);
+  tags.addEventListener("input", conferir);
+  ligarNovaCategoria(categoria, conferir);
   conferir();
   $("#detalhe-conteudo").replaceChildren(
     el("h2", {}, item.titulo),
@@ -625,6 +642,14 @@ function abrirDetalhe(item) {
         el("div", { class: "botoes acoes" },
           acao("Imprimir", () => imprimir({ id: item.id, nome: nomeArquivo(item, "arte").replace(/-arte$/, ""), rotulo: item.titulo, carregar: arte }, item.medidas), { cls: "primario", desenho: "imprimir" }),
           acao(item.arquivos.video ? "Ver vídeo" : "Vídeo girando", () => videoDoItem(item, m, umLado ? "dir" : "unica"), { desenho: "video" })),
+        el("h3", {}, "Modelo para o site público"),
+        el("p", { class: "mini" }, item.personalizar?.length
+          ? `O cliente pode trocar: ${item.personalizar.map((c) => c.rotulo).join(", ")}.${item.modelo ? "" : " Ainda não está marcada como modelo."}`
+          : "Assinale o que o cliente poderá trocar nesta arte."),
+        el("div", { class: "botoes" }, acao("Personalização", () => {
+          $("#detalhe").close();
+          abrirModelo({ item, medidas: m, lado: umLado ? "dir" : "unica" });
+        }, { desenho: "marcar" })),
         el("h3", {}, "Usar de novo"),
         el("div", { class: "botoes" },
           ...(umLado ? [noLado("esq"), noLado("dir")] : [acao("Editar lados", async () => {
@@ -644,9 +669,10 @@ function abrirDetalhe(item) {
             acao(rotulo, abrindo(async () => baixarParte(await arte(), parte, nomeArquivo(item, "arte"), m.largura)), { desenho: "baixar" })),
           ...fotos.map(([sufixo, caminho, rotulo]) =>
             acao(rotulo, abrindo(async () => baixarJpg(await blobArquivo(caminho), nomeArquivo(item, sufixo))), { desenho: "baixar" }))),
-        el("h3", {}, "Título e categoria"),
+        el("h3", {}, "Título, categoria e tags"),
         el("label", { class: "campo" }, "Título", titulo),
         el("label", { class: "campo" }, "Categoria", categoria),
+        el("label", { class: "campo" }, "Tags, separadas por vírgula", tags),
         el("div", { class: "botoes" }, salvar),
         el("p", { class: "mini" },
           `Arte ${formatarCm(m.largura)} × ${formatarCm(m.altura)} cm · criada em ${new Date(item.criadoEm).toLocaleString("pt-BR")}`),
@@ -662,12 +688,12 @@ function abrirDetalhe(item) {
   $("#detalhe").scrollTop = 0;
 }
 
-async function salvarDetalhe(item, titulo, categoria) {
+async function salvarDetalhe(item, titulo, categoria, tags) {
   titulo = titulo.trim();
   if (!titulo) { aviso("O título não pode ficar vazio.", true); return; }
   await ocupado("Salvando…", async () => {
-    await chamar({ acao: "editar", id: item.id, titulo, categoria });
-    estado.itens = estado.itens.map((x) => (x.id === item.id ? { ...x, titulo, categoria } : x));
+    await chamar({ acao: "editar", id: item.id, titulo, categoria, tags });
+    estado.itens = estado.itens.map((x) => (x.id === item.id ? { ...x, titulo, categoria, tags } : x));
     $("#detalhe").close();
     renderVitrine();
     aviso("Alterações salvas.");
@@ -688,7 +714,27 @@ async function excluirItem(item) {
 // ---------- ajustes ----------
 function renderCategoriasSelect(select, valor = "") {
   const opcoes = [...new Set([...estado.config.categorias, valor].filter(Boolean))];
-  select.replaceChildren(el("option", { value: "" }, "Sem categoria"), ...opcoes.map((c) => el("option", { value: c, selected: c === valor }, c)));
+  select.replaceChildren(el("option", { value: "" }, "Sem categoria"), ...opcoes.map((c) => el("option", { value: c, selected: c === valor }, c)),
+    el("option", { value: NOVA_CATEGORIA }, "+ Nova categoria…"));
+}
+
+/** "+ Nova categoria…" no próprio campo: cria, guarda nos ajustes e já escolhe. */
+function ligarNovaCategoria(select, mudou = () => {}) {
+  let anterior = select.value;
+  select.addEventListener("focus", () => { if (select.value !== NOVA_CATEGORIA) anterior = select.value; });
+  select.addEventListener("change", async () => {
+    if (select.value === NOVA_CATEGORIA) {
+      select.value = anterior;
+      const digitado = await perguntar({ titulo: "Nome da nova categoria", ok: "Criar", campo: "", maximo: 40 });
+      if (digitado) {
+        const existente = estado.config.categorias.find((c) => semAcento(c) === semAcento(digitado));
+        const nome = existente || digitado;
+        if (existente || await salvarConfig((cfg) => ({ ...cfg, categorias: [...new Set([...cfg.categorias, nome])] }))) renderCategoriasSelect(select, nome);
+      }
+    }
+    anterior = select.value;
+    mudou();
+  });
 }
 
 function lerMedidasForm() {
@@ -794,6 +840,11 @@ function ligarEventos() {
   });
   ligarImpressao();
   ligarVideo();
+  ligarNovaCategoria($("#categoria"));
+  ligarModelo({
+    blobArquivo, guardarNoCatalogo, usar: usarGerada,
+    salvou: (id, mudancas) => { estado.itens = estado.itens.map((i) => (i.id === id ? { ...i, ...mudancas } : i)); renderVitrine(); },
+  });
   $("#video-atual").addEventListener("click", videoAtual);
   $("#aprovar").addEventListener("click", () => (estado.mockup ? mostrar("#mockup-cartao") : gerarMockup()));
   $("#refazer-mockup").addEventListener("click", () => gerarMockup());

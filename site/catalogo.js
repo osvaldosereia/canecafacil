@@ -12,7 +12,7 @@ const estado = { itens: [], mais: false, carregado: false, erro: false };
 let app; // funções da tela principal
 
 const quando = (item) => new Date(item.criadoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-const descricao = (item) => (item.ajuste ? `Ajuste: ${item.ajuste}` : [item.extra, ...(item.comandos || [])].filter(Boolean).join(" · "));
+const descricao = (item) => item.titulo || (item.ajuste ? `Ajuste: ${item.ajuste}` : [item.extra, ...(item.comandos || [])].filter(Boolean).join(" · "));
 
 function render() {
   $("#catalogo-info").textContent = estado.erro
@@ -91,6 +91,22 @@ async function excluir(item) {
   });
 }
 
+async function nomear(item) {
+  const titulo = await perguntar({ titulo: "Nome desta arte", ok: "Salvar", campo: item.titulo || "", maximo: 120 });
+  if (titulo === null || titulo === (item.titulo || "")) return;
+  await ocupado("Salvando…", async () => {
+    await chamar({ acao: "editar_gerada", id: item.id, titulo });
+    const novo = { ...item, titulo };
+    estado.itens = estado.itens.map((i) => (i.id === item.id ? novo : i));
+    $("#detalhe").close();
+    render();
+    abrir(novo);
+  });
+}
+
+/** Nome dado à arte `id`, se ela tiver um. */
+export const nomeNoCatalogo = (id) => estado.itens.find((i) => i.id === id)?.titulo || "";
+
 async function baixarArte(item) {
   const parte = item.lado === "unica" ? await escolherParte() : "unica"; // arte de um lado só não se divide
   if (!parte) return;
@@ -102,13 +118,14 @@ function abrir(item) {
   const com = (fn) => () => ocupado("Abrindo…", async () => fn(await app.blobArquivo(item.arquivos.arte)));
   const acao = (rotulo, fn, cls = "", desenho) => el("button", { type: "button", class: cls, onclick: fn }, desenho && icone(desenho), rotulo);
   $("#detalhe-conteudo").replaceChildren(
-    el("h2", {}, LADOS[item.lado]),
+    el("h2", {}, item.titulo || LADOS[item.lado]),
     el("img", { src: urlArquivo(item.arquivos.arte), alt: "Arte gerada" }),
     el("div", { class: "botoes acoes" },
       acao("Abrir no editor", com((blob) => app.usar(item, blob)), "primario"),
       acao("Imprimir", com((blob) => app.imprimir(item, blob)), "", "imprimir"),
       acao("Baixar JPG", () => baixarArte(item), "", "baixar"),
-      acao(item.arquivos.video ? "Ver vídeo" : "Vídeo girando", () => verVideo(item), "", "video")),
+      acao(item.arquivos.video ? "Ver vídeo" : "Vídeo girando", () => verVideo(item), "", "video"),
+      acao(item.titulo ? "Mudar nome" : "Dar nome", () => nomear(item), "", "corrigir")),
     el("p", { class: "mini" }, `Criada em ${quando(item)}`),
     item.ajuste ? el("p", { class: "mini" }, `Observações do ajuste: ${item.ajuste}`) : null,
     item.comandos?.length || item.extra

@@ -64,7 +64,7 @@ export function montarPromptLado({ comandos = [], extra = "", area, pixels, insp
 }
 
 // palavras entre aspas vão também soletradas, para o gerador não trocar letras
-const soletrar = (pedido) => [...String(pedido).matchAll(/["“]([^"“”]{2,40})["”]/g)]
+export const soletrar = (pedido) => [...String(pedido).matchAll(/["“]([^"“”]{2,40})["”]/g)]
   .map(([, palavra]) => `Write exactly "${palavra}", spelled ${[...palavra].map((l) => (l === " " ? "(space)" : l)).join("-")}.`);
 
 /** Refaz só a área coberta pelo retângulo magenta (nomes e detalhes errados). */

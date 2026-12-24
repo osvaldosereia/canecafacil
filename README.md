@@ -41,6 +41,12 @@ O botão **Imprimir** (na aba Criar ou na Vitrine) abre uma prévia da folha. O 
 - **Ajustes → Imprimir folha de teste**: confere bordas, medida, cores e o sentido do texto.
 - Na janela do navegador, use escala **100%** e margens **Nenhuma**.
 
+## Modelos e personalização
+
+Na Vitrine, cada arte tem título, categoria e tags. Em **Personalização** se assinala o que o cliente poderá trocar (nome, frase, data, personagem ou outro detalhe), marcando na arte onde fica e escrevendo a instrução que ele vai ler. **Usar como modelo** marca a arte para o futuro site público. **Testar como cliente** mostra só os campos assinalados e gera a arte personalizada.
+
+O pedido para a IA sai de `site/lib/modelo.js`: textos são cobertos na arte antes do envio, personagens vão com a foto ou a descrição, e só o que foi respondido muda.
+
 ## Vídeo girando
 
 O botão **Vídeo girando** (na arte em edição, em Artes criadas e na Vitrine) cria um MP4 quadrado de 8 s, com a caneca dando uma volta completa sobre uma base. É uma caneca 3D (`site/lib/giro.js`) com a arte exata, feita no próprio aparelho: não usa a IA nem conta no limite diário. O vídeo fica guardado junto da arte.

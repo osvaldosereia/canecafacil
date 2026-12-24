@@ -61,15 +61,24 @@ export function normalizarConfig(c) {
   };
 }
 
-/** Busca por palavras (título, categoria, comandos e texto extra), sem ligar para acentos. */
-export function filtrarItens(itens, { busca = "", categoria = "" } = {}) {
+/** Busca por palavras (título, categoria, tags, comandos e texto extra), sem ligar para acentos. */
+export function filtrarItens(itens, { busca = "", categoria = "", tag = "", modelos = false } = {}) {
   const palavras = semAcento(busca).split(/\s+/).filter(Boolean);
   return (itens || []).filter((item) => {
     if (categoria === "Sem categoria" ? item.categoria : categoria && item.categoria !== categoria) return false;
+    if (tag && !item.tags?.includes(tag)) return false;
+    if (modelos && !item.modelo) return false;
     if (!palavras.length) return true;
-    const alvo = semAcento([item.titulo, item.categoria, ...(item.comandos || []), item.extra].join(" "));
+    const alvo = semAcento([item.titulo, item.categoria, ...(item.tags || []), ...(item.comandos || []), item.extra].join(" "));
     return palavras.every((p) => alvo.includes(p));
   });
+}
+
+/** Tags em uso, da mais usada para a menos usada: [["natal", 3], …]. */
+export function contarTags(itens) {
+  const contagem = new Map();
+  for (const item of itens || []) for (const t of item.tags || []) contagem.set(t, (contagem.get(t) || 0) + 1);
+  return [...contagem].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
 export function contarPorCategoria(itens) {
