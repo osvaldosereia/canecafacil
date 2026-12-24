@@ -1,7 +1,7 @@
 import { PADRAO, PREDEFINICOES, pixelsDaArte, planoFolha, formatarCm, medidaValida } from "./lib/medidas.js";
 import { montarPromptArte, montarPromptLado, montarPromptAjuste, montarPromptArea, montarPromptMockup } from "./lib/prompt.js";
 import { chamar, urlArquivo } from "./lib/nuvem.js";
-import { GRUPOS, MEUS, listarComandos, agruparComandos } from "./lib/comandos.js";
+import { MEUS, listarComandos, agruparComandos, ordemDosGrupos, renomearGrupo, excluirGrupo } from "./lib/comandos.js";
 import {
   normalizarConfig, filtrarItens, contarPorCategoria, contarTags,
 } from "./lib/acervo.js";
@@ -170,8 +170,8 @@ function chipComando(c) {
   }, rotulo(c));
   if (!estado.gerenciar) return chip;
   return el("span", { class: "chip-acoes" }, chip,
-    el("button", { type: "button", title: "Editar", "aria-label": `Editar ${rotulo(c)}`, onclick: () => editarComando(c) }, icone("corrigir")),
-    el("button", { type: "button", title: "Apagar", "aria-label": `Apagar ${rotulo(c)}`, onclick: () => apagarComando(c) }, icone("lixo")));
+    el("button", { type: "button", title: "Editar", "aria-label": `Editar o comando ${rotulo(c)}`, onclick: () => editarComando(c) }, icone("corrigir")),
+    el("button", { type: "button", title: "Excluir", "aria-label": `Excluir o comando ${rotulo(c)}`, onclick: () => apagarComando(c) }, icone("lixo")));
 }
 
 function abrirGrupo(grupo) {
@@ -189,18 +189,22 @@ function botaoGrupo({ grupo, itens }) {
   }, grupo, marcados ? el("span", { class: "conta" }, String(marcados)) : null);
 }
 
+let categoriaNova = ""; // digitada no campo, ainda sem comando
+const comandosAgrupados = (busca) => agruparComandos(listarComandos(estado.config), busca, ordemDosGrupos(estado.config));
+const nomesDosGrupos = () => [...new Set([MEUS, ...comandosAgrupados().map((g) => g.grupo)])];
+
 function renderGruposSelect() {
   const select = $("#grupo-comando");
-  const atual = select.value || MEUS;
-  const grupos = [...new Set([MEUS, ...GRUPOS, ...estado.config.comandosProprios.map((c) => c.grupo), atual])]
-    .filter((g) => g !== NOVA_CATEGORIA);
+  const grupos = nomesDosGrupos();
+  const atual = grupos.includes(select.value) || select.value === categoriaNova ? select.value : MEUS;
+  if (!grupos.includes(atual)) grupos.push(atual);
   select.replaceChildren(...grupos.map((g) => el("option", { value: g, selected: g === atual }, g)),
     el("option", { value: NOVA_CATEGORIA }, "+ Nova categoria…"));
 }
 
 function renderComandos() {
   const busca = $("#busca-comando").value.trim();
-  const grupos = agruparComandos(listarComandos(estado.config), busca);
+  const grupos = comandosAgrupados(busca);
   if (!busca && !grupos.some((g) => g.grupo === estado.grupo)) estado.grupo = grupos[0]?.grupo ?? null;
   const rolagem = $("#grupos").scrollLeft;
   $("#grupos").hidden = Boolean(busca);
@@ -218,7 +222,12 @@ function renderComandos() {
   $("#marcados").replaceChildren(...marcados.map((c) => el("button", {
     type: "button", title: `Desmarcar: ${c.texto}`, "aria-label": `Desmarcar ${rotulo(c)}`, onclick: () => alternarComando(c.id),
   }, el("span", {}, rotulo(c)), icone("fechar"))));
-  $("#gerenciar").textContent = estado.gerenciar ? "Concluir edição" : "Editar ou apagar comandos";
+  $("#editar-grupo").hidden = !estado.gerenciar || Boolean(busca) || !estado.grupo;
+  $("#editar-grupo").replaceChildren(el("strong", {}, `Categoria: ${estado.grupo}`),
+    el("button", { type: "button", onclick: () => renomearCategoria(estado.grupo) }, icone("corrigir"), "Renomear"),
+    el("button", { type: "button", onclick: () => excluirCategoria(estado.grupo) }, icone("lixo"), "Excluir"));
+  $("#gerenciar").textContent = estado.gerenciar ? "Concluir edição" : "Editar ou excluir comandos e categorias";
+  $("#gerenciar").setAttribute("aria-pressed", String(estado.gerenciar));
   const apagados = estado.config.comandosOcultos.length;
   $("#restaurar").hidden = !estado.gerenciar || !apagados;
   $("#restaurar").textContent = `Restaurar os prontos apagados (${apagados})`;
@@ -229,23 +238,46 @@ function renderComandos() {
 const novoId = () => "c" + Date.now().toString(36);
 
 async function editarComando(c) {
-  const texto = await perguntar({ titulo: "Editar comando", ok: "Salvar", campo: c.texto });
-  if (!texto || texto === c.texto) return;
+  const janela = $("#comando");
+  $("#comando-nome").value = c.nome;
+  $("#comando-texto").value = c.texto;
+  $("#comando-grupo").replaceChildren(...nomesDosGrupos().map((g) => el("option", { value: g, selected: g === c.grupo }, g)));
+  janela.returnValue = "";
+  janela.showModal();
+  await new Promise((ok) => janela.addEventListener("close", ok, { once: true }));
+  const novo = { nome: $("#comando-nome").value.trim(), texto: $("#comando-texto").value.trim(), grupo: $("#comando-grupo").value };
+  if (janela.returnValue !== "sim" || !novo.texto || Object.keys(novo).every((k) => novo[k] === c[k])) return;
   if (c.proprio) {
-    await salvarConfig((cfg) => ({
-      ...cfg, comandosProprios: cfg.comandosProprios.map((x) => (x.id === c.id ? { ...x, texto } : x)),
-    }));
+    await salvarConfig((cfg) => ({ ...cfg, comandosProprios: cfg.comandosProprios.map((x) => (x.id === c.id ? { ...x, ...novo } : x)) }));
     return;
   }
-  // um comando pronto alterado vira um da equipe, no mesmo lugar
-  const copia = { id: novoId(), base: c.id, nome: c.nome, grupo: c.grupo, texto };
+  // um comando pronto alterado vira um da equipe e esconde o original
+  const copia = { id: novoId(), base: c.id, ...novo };
   if (estado.marcados.delete(c.id)) estado.marcados.add(copia.id);
   gravarMarcados();
   await salvarConfig((cfg) => ({ ...cfg, comandosProprios: [...cfg.comandosProprios, copia] }));
 }
 
+async function renomearCategoria(grupo) {
+  const nome = await perguntar({ titulo: "Renomear categoria", texto: "Se já existir uma com o nome novo, as duas se juntam.", ok: "Salvar", campo: grupo, maximo: 40 });
+  if (!nome || nome === grupo) return;
+  const comando = listarComandos(estado.config).find((c) => c.grupo === grupo);
+  if (!await salvarConfig((cfg) => renomearGrupo(cfg, grupo, nome))) return;
+  abrirGrupo(listarComandos(estado.config).find((c) => c.id === comando.id)?.grupo ?? nome); // continua na mesma categoria
+}
+
+async function excluirCategoria(grupo) {
+  const saem = listarComandos(estado.config).filter((c) => c.grupo === grupo);
+  const proprios = saem.filter((c) => c.proprio && !c.base).length;
+  const texto = `${saem.length} comando${saem.length > 1 ? "s saem" : " sai"} da lista para toda a equipe.${proprios ? ` ${proprios} criado${proprios > 1 ? "s" : ""} por vocês não volta${proprios > 1 ? "m" : ""}; os que vieram prontos podem ser restaurados.` : " Dá para restaurar depois."}`;
+  if (!await perguntar({ titulo: `Excluir a categoria "${grupo}"?`, texto, ok: "Excluir", perigo: true })) return;
+  for (const c of saem) estado.marcados.delete(c.id);
+  gravarMarcados();
+  await salvarConfig((cfg) => excluirGrupo(cfg, grupo));
+}
+
 async function apagarComando(c) {
-  if (!await perguntar({ titulo: `Apagar "${rotulo(c)}"?`, texto: "O comando some para toda a equipe.", ok: "Apagar", perigo: true })) return;
+  if (!await perguntar({ titulo: `Excluir "${rotulo(c)}"?`, texto: "O comando some para toda a equipe.", ok: "Excluir", perigo: true })) return;
   estado.marcados.delete(c.id);
   gravarMarcados();
   const pronto = c.proprio ? c.base : c.id; // o que passa a contar como apagado
@@ -274,6 +306,7 @@ async function escolherGrupo(evento) {
   select.value = MEUS;
   const nome = await perguntar({ titulo: "Nome da nova categoria", ok: "Criar", campo: "", maximo: 40 });
   if (!nome) return;
+  categoriaNova = nome;
   select.prepend(el("option", { value: nome }, nome));
   select.value = nome;
 }
@@ -776,9 +809,26 @@ function renderPreviaFolha() {
     : "A arte é maior que o papel.";
 }
 
+/** Troca o nome nos ajustes e em cada arte que usa a categoria. */
+async function renomearCategoriaDaVitrine(antiga) {
+  const digitado = await perguntar({ titulo: "Renomear categoria", texto: "O nome muda também nas artes salvas.", ok: "Salvar", campo: antiga, maximo: 40 });
+  if (!digitado || digitado === antiga) return;
+  const nome = estado.config.categorias.find((c) => c !== antiga && semAcento(c) === semAcento(digitado)) ?? digitado;
+  if (!await salvarConfig((cfg) => ({ ...cfg, categorias: cfg.categorias.map((c) => (c === antiga ? nome : c)) }))) return;
+  await ocupado("Atualizando as artes…", async () => {
+    for (const { id, titulo, tags } of estado.itens.filter((x) => x.categoria === antiga)) {
+      await chamar({ acao: "editar", id, titulo, categoria: nome, tags });
+      estado.itens = estado.itens.map((x) => (x.id === id ? { ...x, categoria: nome } : x));
+    }
+    aviso("Categoria renomeada.");
+  });
+  renderVitrine();
+}
+
 function renderCategoriasAjustes() {
   $("#lista-categorias").replaceChildren(...estado.config.categorias.map((c) => el("li", {},
     el("span", {}, c),
+    el("button", { type: "button", class: "remover", title: "Renomear", "aria-label": `Renomear ${c}`, onclick: () => renomearCategoriaDaVitrine(c) }, icone("corrigir")),
     el("button", { type: "button", class: "remover", title: "Remover", "aria-label": `Remover ${c}`, onclick: async () => {
       if (!await perguntar({ titulo: `Remover a categoria "${c}"?`, texto: "As artes dela continuam salvas.", ok: "Remover", perigo: true })) return;
       await salvarConfig((cfg) => ({ ...cfg, categorias: cfg.categorias.filter((x) => x !== c) }));

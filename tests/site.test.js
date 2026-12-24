@@ -12,7 +12,7 @@ import { areaNaImagem, areaNaTela } from "../site/lib/marca.js";
 import { montarPromptArea } from "../site/lib/prompt.js";
 import { normalizarCampos, normalizarTags, erroNasRespostas, montarPersonalizacao } from "../site/lib/modelo.js";
 import { voltaDaArte } from "../site/lib/giro.js";
-import { BIBLIOTECA, GRUPOS, listarComandos, agruparComandos } from "../site/lib/comandos.js";
+import { BIBLIOTECA, GRUPOS, listarComandos, agruparComandos, ordemDosGrupos, renomearGrupo, excluirGrupo } from "../site/lib/comandos.js";
 
 test("pixels da arte padrão: 300 DPI, múltiplos de 16, dentro dos limites", () => {
   const px = pixelsDaArte(PADRAO.arte.largura, PADRAO.arte.altura);
@@ -21,7 +21,7 @@ test("pixels da arte padrão: 300 DPI, múltiplos de 16, dentro dos limites", ()
   assert.equal(px.tamanho, `${px.largura}x${px.altura}`);
   assert.ok(px.largura * px.altura <= 2560 * 1440);
   assert.ok(px.dpi >= 290 && px.dpi <= 310, `dpi ${px.dpi}`);
-  assert.ok(Math.abs(px.largura / px.altura - 210 / 95) < 0.02);
+  assert.ok(Math.abs(px.largura / px.altura - PADRAO.arte.largura / PADRAO.arte.altura) < 0.02);
 });
 
 test("arte grande é reduzida e proporção > 3 é limitada", () => {
@@ -38,8 +38,8 @@ test("faixa de 10 × 24,7 cm: a arte padrão sai em tamanho real, centralizada",
   const plano = planoFolha(PADRAO.papel, PADRAO.arte);
   assert.equal(plano.maximo, 1);
   assert.equal(plano.girar, true);
-  assert.deepEqual(plano.caixa, { largura: 95, altura: 210 });
-  assert.deepEqual(plano.posicoes, [{ x: 2.5, y: 18.5 }]);
+  assert.deepEqual(plano.caixa, { largura: 95, altura: 230 });
+  assert.deepEqual(plano.posicoes, [{ x: 2.5, y: 8.5 }]);
 });
 
 test("a arte pode ocupar o papel inteiro, sem margem", () => {
@@ -189,7 +189,7 @@ test("sair das bordas: a arte ampliada passa 2 mm de cada lado do papel", () => 
   const zoom = escalaParaCobrir(PADRAO.papel, caixa);
   assert.ok(caixa.largura * zoom >= PADRAO.papel.largura + 4 - 1e-9);
   assert.ok(caixa.altura * zoom >= PADRAO.papel.altura + 4 - 1e-9);
-  assert.ok(zoom > 1.19 && zoom < 1.2);
+  assert.ok(zoom > 1.09 && zoom < 1.1);
 });
 
 test("impressão: quase branco vira branco puro e as cores ficam como estão", () => {
@@ -201,8 +201,8 @@ test("impressão: quase branco vira branco puro e as cores ficam como estão", (
 });
 
 test("vídeo: a arte deixa a alça livre e começa pelo início dela", () => {
-  const inteira = voltaDaArte(210);
-  assert.ok(inteira.arco < Math.PI * 2);
+  const inteira = voltaDaArte(PADRAO.arte.largura);
+  assert.ok(inteira.arco < Math.PI * 2 * 0.92);
   assert.equal(inteira.centro, 0);
   assert.ok(Math.abs(inteira.inicio - inteira.arco / 4) < 1e-9);
   // um lado só: encosta no meio da caneca e começa de frente
@@ -239,4 +239,22 @@ test("tags: sem #, sem repetir, e filtram a Vitrine", () => {
   assert.deepEqual(filtrarItens(itens, { tag: "natal" }).map((i) => i.id), ["a"]);
   assert.deepEqual(filtrarItens(itens, { modelos: true }).map((i) => i.id), ["a"]);
   assert.deepEqual(filtrarItens(itens, { busca: "natal" }).map((i) => i.id), ["a"]);
+});
+
+test("categorias de comandos: renomear, juntar com outra, excluir e restaurar", () => {
+  const [g1, g2] = GRUPOS;
+  const quantos = (cfg, g) => listarComandos(cfg).filter((c) => c.grupo === g).length;
+  const base = normalizarConfig({ comandosProprios: [{ id: "x", texto: "Meu", grupo: g1 }, { id: "y", texto: "Outro", grupo: "Loja" }] });
+  const antes = quantos(base, g1);
+  const nova = normalizarConfig(renomearGrupo(base, g1, "Traço"));
+  assert.equal(quantos(nova, "Traço"), antes);
+  assert.equal(quantos(nova, g1), 0);
+  assert.equal(agruparComandos(listarComandos(nova), "", ordemDosGrupos(nova))[0].grupo, "Traço"); // fica no mesmo lugar
+  assert.deepEqual(normalizarConfig(renomearGrupo(nova, "Traço", g1)).gruposNomes, {});
+  const junta = normalizarConfig(renomearGrupo(base, "Loja", g2.toLowerCase()));
+  assert.equal(quantos(junta, g2), quantos(base, g2) + 1);
+  const sem = normalizarConfig(excluirGrupo(nova, "Traço"));
+  assert.equal(quantos(sem, "Traço"), 0);
+  assert.equal(quantos({ ...sem, comandosOcultos: [] }, "Traço"), antes - 1);
+  assert.equal(quantos(sem, "Loja"), 1);
 });

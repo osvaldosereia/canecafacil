@@ -1,7 +1,7 @@
 // Ajustes (medidas, comandos, categorias) e busca no acervo.
 
 import { PADRAO } from "./medidas.js";
-import { MEUS } from "./comandos.js";
+import { GRUPOS, MEUS } from "./comandos.js";
 import { semAcento } from "./texto.js";
 
 // Lista fixa das primeiras versões: serve para separar, em ajustes antigos, o que a equipe criou.
@@ -27,6 +27,7 @@ export function configPadrao() {
     espelhar: PADRAO.espelhar,
     comandosProprios: [],
     comandosOcultos: [],
+    gruposNomes: {},
     categorias: [...CATEGORIAS_INICIAIS],
   };
 }
@@ -57,6 +58,7 @@ export function normalizarConfig(c) {
     espelhar: typeof c.espelhar === "boolean" ? c.espelhar : base.espelhar,
     comandosProprios: comandosProprios(c),
     comandosOcultos: Array.isArray(c.comandosOcultos) ? [...new Set(c.comandosOcultos.map(String))] : [],
+    gruposNomes: Object.fromEntries(GRUPOS.map((g) => [g, limpo(c.gruposNomes?.[g])]).filter(([g, nome]) => nome && nome !== g)),
     categorias: Array.isArray(c.categorias) ? [...new Set(c.categorias.map((x) => String(x).trim()).filter(Boolean))] : base.categorias,
   };
 }

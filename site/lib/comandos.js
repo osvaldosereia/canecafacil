@@ -255,20 +255,43 @@ const apelido = (t) => semAcento(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g
 export const BIBLIOTECA = Object.entries(PRONTOS).flatMap(([grupo, itens]) =>
   itens.map(([nome, texto]) => ({ id: `p-${apelido(grupo)}-${apelido(nome)}`, nome, texto, grupo })));
 
+/** Nomes atuais das categorias prontas (a equipe pode ter renomeado). */
+const nomeDoGrupo = (config, grupo) => config.gruposNomes?.[grupo] ?? grupo;
+export const ordemDosGrupos = (config) => [...new Set([MEUS, ...GRUPOS.map((g) => nomeDoGrupo(config, g))])];
+
+/** Renomeia uma categoria de comandos; se o nome novo já existe, junta as duas. */
+export function renomearGrupo(config, de, para) {
+  const existentes = [...ordemDosGrupos(config), ...config.comandosProprios.map((c) => c.grupo)];
+  const nome = existentes.find((g) => g !== de && semAcento(g) === semAcento(para)) ?? para;
+  const gruposNomes = { ...config.gruposNomes };
+  for (const g of GRUPOS) if (nomeDoGrupo(config, g) === de) gruposNomes[g] = nome;
+  return { ...config, gruposNomes, comandosProprios: config.comandosProprios.map((c) => (c.grupo === de ? { ...c, grupo: nome } : c)) };
+}
+
+/** Tira da lista a categoria e os comandos dela; os prontos podem ser restaurados. */
+export function excluirGrupo(config, grupo) {
+  const saem = listarComandos(config).filter((c) => c.grupo === grupo);
+  return {
+    ...config,
+    comandosOcultos: [...new Set([...config.comandosOcultos, ...saem.map((c) => (c.proprio ? c.base : c.id)).filter(Boolean)])],
+    comandosProprios: config.comandosProprios.filter((c) => c.grupo !== grupo),
+  };
+}
+
 /** O que aparece para marcar: os prontos que não foram apagados e os criados pela equipe. */
 export function listarComandos(config) {
   // um pronto editado vira um próprio com "base": o original fica fora da lista
   const ocultos = new Set([...config.comandosOcultos, ...config.comandosProprios.map((c) => c.base)]);
   return [
     ...config.comandosProprios.map((c) => ({ ...c, proprio: true })),
-    ...BIBLIOTECA.filter((c) => !ocultos.has(c.id)),
+    ...BIBLIOTECA.filter((c) => !ocultos.has(c.id)).map((c) => ({ ...c, grupo: nomeDoGrupo(config, c.grupo) })),
   ];
 }
 
 /** Separa por categoria, na ordem da tela, filtrando pelas palavras buscadas. */
-export function agruparComandos(lista, busca = "") {
+export function agruparComandos(lista, busca = "", ordem = [MEUS, ...GRUPOS]) {
   const palavras = semAcento(busca).split(/\s+/).filter(Boolean);
-  const grupos = new Map([MEUS, ...GRUPOS].map((g) => [g, []]));
+  const grupos = new Map(ordem.map((g) => [g, []]));
   for (const c of lista) {
     const alvo = semAcento(`${c.grupo} ${c.nome || ""} ${c.texto}`);
     if (!palavras.every((p) => alvo.includes(p))) continue;

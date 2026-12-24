@@ -145,6 +145,8 @@ main { max-width: 1320px; margin: 0 auto; padding: 1.25rem var(--lateral) 3rem; 
 .dobra summary:hover { color: var(--texto); }
 .dobra ul { margin: .2rem 0 0; padding-left: 1.2rem; display: grid; gap: .35rem; }
 .novo-comando { display: grid; gap: .5rem; margin-top: .3rem; }
+.editar-grupo { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; background: var(--fundo); border-radius: var(--raio-p); padding: .5rem .7rem; }
+.editar-grupo strong { margin-right: auto; }
 .comandos-links { display: flex; flex-wrap: wrap; gap: 0 1rem; }
 .barra-gerar { position: sticky; bottom: 0; z-index: 3; background: var(--fundo); padding: .8rem 0; text-align: center; }
 .barra-gerar p { margin-top: .4rem; }
@@ -207,6 +209,7 @@ main { max-width: 1320px; margin: 0 auto; padding: 1.25rem var(--lateral) 3rem; 
 .previa-folha { display: flex; gap: 1rem; align-items: center; margin: .8rem 0; padding: .8rem; background: var(--fundo); border-radius: 11px; }
 .previa-folha svg { width: 80px; height: 130px; flex: none; }
 .lista { list-style: none; padding: 0; margin: .4rem 0 .9rem; }
+.lista li span { margin-right: auto; }
 .lista li { display: flex; justify-content: space-between; align-items: center; min-height: 44px; border-bottom: 1px solid var(--linha); }
 .remover { border: 0; background: none; color: var(--suave); width: 40px; padding: 0; }
 .remover:hover { color: var(--perigo); }

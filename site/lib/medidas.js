@@ -4,7 +4,7 @@
 // Papel usado: faixas já cortadas de 10 × 24,7 cm. A arte pode ocupar o papel inteiro.
 export const PADRAO = Object.freeze({
   papel: { largura: 100, altura: 247 },
-  arte: { largura: 210, altura: 95 },
+  arte: { largura: 230, altura: 95 }, // a volta da caneca tem ~257 mm: sobra o vão da alça
   espelhar: true,
 });
 

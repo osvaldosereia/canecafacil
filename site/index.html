@@ -91,10 +91,15 @@
               </div>
               <div class="com-icone"><svg class="ic" aria-hidden="true"><use href="#i-busca"/></svg><input id="busca-comando" type="search" placeholder="Buscar: natal, café, aquarela" aria-label="Buscar comando"></div>
               <div id="grupos" class="grupos" role="group" aria-label="Categorias de comandos"></div>
+              <div id="editar-grupo" class="editar-grupo" hidden></div>
               <div id="comandos" class="comandos"></div>
+              <p class="comandos-links">
+                <button type="button" class="link" id="gerenciar" aria-pressed="false"></button>
+                <button type="button" class="link" id="restaurar" hidden></button>
+              </p>
               <div id="marcados" class="marcados"></div>
               <details class="dobra">
-                <summary>Criar ou editar comandos</summary>
+                <summary>Criar um comando</summary>
                 <form id="novo-comando" class="novo-comando">
                   <input id="texto-comando" placeholder="Escreva um comando seu" aria-label="Novo comando" maxlength="300">
                   <div class="linha">
@@ -102,10 +107,6 @@
                     <button>Salvar</button>
                   </div>
                 </form>
-                <p class="comandos-links">
-                  <button type="button" class="link" id="gerenciar">Editar ou apagar comandos</button>
-                  <button type="button" class="link" id="restaurar" hidden></button>
-                </p>
               </details>
               <details class="dobra"><summary>Ver o texto que vai para a IA</summary><pre id="previa-prompt"></pre></details>
             </section>
@@ -263,7 +264,7 @@
       <div class="ajustes">
         <form id="form-medidas" class="cartao">
           <h2>Papel e arte</h2>
-          <p class="mini">Caneca de 350 ml (cerâmica, ~9,5 cm de altura, ~8,2 cm de diâmetro). Papel em faixas de 10 × 24,7 cm na Epson L1250. Área usual da caneca: 21 × 9,5 cm; a arte pode ir até o tamanho do papel.</p>
+          <p class="mini">Caneca de 350 ml (cerâmica, ~9,5 cm de altura, ~8,2 cm de diâmetro). Papel em faixas de 10 × 24,7 cm na Epson L1250. Arte padrão: 23 × 9,5 cm, com o vão da alça livre; a arte pode ir até o tamanho do papel.</p>
           <div class="grade-campos">
             <label class="campo">Largura da arte (mm)<input id="arte-l" type="number" step="0.5" min="20" max="1000" required></label>
             <label class="campo">Altura da arte (mm)<input id="arte-a" type="number" step="0.5" min="20" max="1000" required></label>
@@ -272,7 +273,7 @@
           </div>
           <h3>Tamanho da arte</h3>
           <div class="botoes">
-            <button type="button" id="arte-caneca">Caneca (21 × 9,5 cm)</button>
+            <button type="button" id="arte-caneca">Caneca (23 × 9,5 cm)</button>
             <button type="button" id="arte-inteira">Papel inteiro</button>
           </div>
           <h3>Tamanho do papel</h3>
@@ -423,6 +424,19 @@
       <div class="botoes">
         <button value="" formnovalidate>Cancelar</button>
         <button value="sim" id="pergunta-ok" class="primario"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="comando" class="pergunta">
+    <form method="dialog">
+      <h2>Editar comando</h2>
+      <label class="campo">Nome no botão<input id="comando-nome" maxlength="60" placeholder="Opcional"></label>
+      <label class="campo">O que a IA recebe<textarea id="comando-texto" rows="4" maxlength="300" required></textarea></label>
+      <label class="campo">Categoria<select id="comando-grupo"></select></label>
+      <div class="botoes">
+        <button value="" formnovalidate>Cancelar</button>
+        <button value="sim" class="primario">Salvar</button>
       </div>
     </form>
   </dialog>
