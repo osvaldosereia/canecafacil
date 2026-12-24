@@ -5,7 +5,7 @@
 const IMAGE_MODEL = "gpt-image-2.6-flare";
 const IMAGE_QUALITY = "low";
 const MOCKUP = { tamanho: "1536x1536", qualidade: "high" }; // foto de um lado da caneca
-const LIMITE_DIARIO = 60; // imagens geradas por dia; 0 = sem limite
+const LIMITE_DIARIO = 120; // imagens geradas por dia; 0 = sem limite
 const BUCKET = "caneca-facil";
 const MAX_LADO = 3840;
 const MAX_TOTAL = 8_294_400;

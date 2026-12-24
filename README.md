@@ -11,7 +11,7 @@ Não há login: abra o site e use.
 3. Dê um **título** e uma **categoria** e clique em **Salvar no acervo**. O acervo é o mesmo para toda a equipe.
 4. **Vitrine**: pesquise, filtre por categoria, abra, **imprima**, baixe, edite ou exclua.
 
-**Acesso aberto:** quem tiver o endereço gera imagens (pagas na conta da OpenAI), vê, altera e exclui artes. O que limita o estrago: no máximo 60 imagens por dia (`LIMITE_DIARIO` na função) e excluir apenas esconde a arte (coluna `excluida_em`).
+**Acesso aberto:** quem tiver o endereço gera imagens (pagas na conta da OpenAI), vê, altera e exclui artes. O que limita o estrago: no máximo 120 imagens por dia (`LIMITE_DIARIO` na função) e excluir apenas esconde a arte (coluna `excluida_em`).
 
 As artes são geradas com o modelo `gpt-image-2.6-flare` em qualidade `low`; as fotos do mockup, em `high`. Depois de gerar, dá para escrever observações e pedir uma nova versão; as anteriores continuam disponíveis. Os downloads de arte e mockup saem em JPG (a arte com 300 DPI, inteira ou só o lado esquerdo ou direito). Para corrigir um nome ou detalhe, use **Marcar a área a corrigir**: a área é apagada antes do envio, o que obriga a IA a desenhá-la de novo.
 
