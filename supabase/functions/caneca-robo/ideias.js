@@ -21,7 +21,7 @@ const TROCAS = [
 const JEITOS = [
   "cena contínua que atravessa a faixa inteira", "letras grandes como protagonistas, com poucos desenhos em volta", "um personagem só, muito expressivo, em close",
   "coleção de objetos bem arrumados, como prancha ilustrada", "padrão repetido na faixa toda, com um respiro para o texto", "um detalhe visto bem de perto, ocupando a faixa",
-  "paisagem ou lugar panorâmico", "pergunta de um lado, resposta do outro", "antes e depois, em duas metades de cores opostas", "selo ou emblema central, como rótulo",
+  "paisagem ou lugar panorâmico", "pergunta de um lado, resposta do outro", "antes e depois, em duas metades de cores opostas", "um selo ou emblema de cada lado, como dois rótulos que conversam",
   "dupla ou turma interagindo", "mundo em miniatura", "símbolo simples com muito respiro", "tira de três momentos", "texto e desenho entrelaçados numa forma só",
 ];
 // a IA repete sempre os mesmos nomes: o programa sorteia
@@ -86,7 +86,9 @@ export function sortear({ hoje = new Date(), recentes = [], opcoes = OPCOES_PADR
   const todos = comandos("Estilo do desenho").map((c) => c.nome);
   // a ideia da equipe pode pedir um estilo: aí todos ficam à mão
   const estilos = pedida ? todos : livres(todos, "estilo", 12), jeitos = livres(JEITOS, "jeito", 5);
-  const [, campos, troca] = acaso() * 100 < opcoes.personalizaveis ? comPeso(TROCAS, ([p]) => p, acaso) : [0, [], ""];
+  // a sorte pode falhar várias vezes seguidas: abaixo da proporção pedida, a próxima é personalizável
+  const ultimas = recentes.slice(0, 20).filter((s) => s?.campos), trocam = ultimas.filter((s) => s.campos.length).length;
+  const [, campos, troca] = trocam * 100 < opcoes.personalizaveis * ultimas.length || acaso() * 100 < opcoes.personalizaveis ? comPeso(TROCAS, ([p]) => p, acaso) : [0, [], ""];
   const nomes = novos(NOMES.map((nome) => ({ nome })), usados("pessoa", 30)), pets = novos(NOMES_DE_PET.map((nome) => ({ nome })), usados("pet", 15));
   return {
     tema: tema.nome, pedida: Boolean(pedida), assunto: tema.texto, campos, troca, pessoa: um(nomes, acaso).nome, pet: um(pets, acaso).nome,
@@ -138,7 +140,7 @@ export function pedidoDasPropostas({ sorteio, titulos, recentes = [], opcoes = O
       `Você é o criador de uma loja brasileira de canecas para presente, conhecida por ideias que ninguém mais tem. Crie ${PROPOSTAS} propostas de caneca para a encomenda abaixo.`,
       ...encomenda({ sorteio, opcoes, irmas }), O_QUE_VENDE,
       `AS ${PROPOSTAS} SÃO DE MUNDOS DIFERENTES: varie o público, a emoção (engraçada, carinhosa, elegante, poética, atrevida), a presença de texto, a paleta, o estilo e o jeito. As duas primeiras ideias que vêm à cabeça são as que todo mundo tem: descarte-as.`,
-      `VISUAL: escolha "estilo" e "jeito" pelo que a ideia pede, como faria um ilustrador, e não por enfeite${sorteio.pedida ? "" : `. Estude também o estilo "${sorteio.surpresa}": use-o em uma proposta, se achar uma ideia que nasça dele`}. Em "cores", 3 a 5 cores com nome e a função de cada uma (fundo, principal, destaque), fugindo do bege com laranja e do azul-escuro com dourado. Em "letras", o desenho da letra no espírito do estilo e da ideia (entalhada, bordada, de placa, manuscrita nervosa, gorda dos anos 70...), e o tamanho dela na arte, ou "sem texto". Letra sem serifa limpa é o último recurso.`,
+      `VISUAL: escolha "estilo" e "jeito" pelo que a ideia pede, como faria um ilustrador, e não por enfeite${sorteio.pedida ? "" : `. Estude também o estilo "${sorteio.surpresa}": use-o em uma proposta, se achar uma ideia que nasça dele`}. Em "cores", 3 a 5 cores com nome e a função de cada uma (fundo, principal, destaque), fugindo do bege com laranja e do azul-escuro com dourado. Em "letras", o desenho da letra no espírito do estilo e da ideia (de cordel, de placa antiga, manuscrita nervosa, gorda dos anos 70, de gibi...), e o tamanho dela na arte, ou "sem texto". Letra sem serifa comum é o último recurso. O preenchimento é sempre liso e de uma cor só: nada de textura, desgaste, brilho ou recorte por dentro da letra.`,
       '"para_quem": quem ganha a caneca e de quem, em uma linha. "ideia": a cena e o achado, em até 40 palavras. "frase": no máximo 8 palavras, português do Brasil natural, do jeito que se fala, ou vazio se for melhor sem texto.',
       recentes.length > 0 && `ÚLTIMAS CANECAS FEITAS (título | estilo | jeito | cores). Não repita as combinações nem as cores dominantes delas:\n${recentes.slice(0, 12).map((x) => `- ${deUmaLinha(x.sorteio, x)}`).join("\n")}`,
       titulos.length > 0 && "JÁ EXISTEM NA LOJA (faça algo diferente destas):\n" + titulos.map((t) => `- ${t}`).join("\n"),
@@ -164,7 +166,7 @@ export function pedidoDaIdeia({ sorteio, categorias, propostas, naVitrine = 0, g
       `PROPOSTAS\n${propostas.map((p, i) => `${i + 1}. Para quem: ${p.para_quem}\n   Ideia: ${p.ideia}\n   Frase: ${p.frase || "sem texto"}\n   Visual: ${p.estilo}; ${p.jeito}; cores: ${p.cores}; letras: ${p.letras}`).join("\n")}`,
       `EM "notas", avalie todas, de 0 a 10, com rigor e usando a escala inteira:\n${Object.entries(NOTAS).map(([n, o]) => `- ${n}: ${o}`).join("\n")}\nEm "critica", o ponto mais fraco. Depois, "escolhida": a melhor no conjunto; na dúvida, a mais surpreendente das que se entendem na hora. "porque": em uma frase simples, por que ela vende.`,
       'O PEDIDO FINAL parte da escolhida já com a crítica resolvida. "estilo", "jeito", "cores" e "letras": troque se houver opção melhor para a ideia. A letra nasce do mesmo estilo do desenho e tem personalidade: legível não quer dizer sem graça.',
-      '"desenho": a arte em até 120 palavras, para o ilustrador: cena, personagens e o que fazem, elemento dominante, onde fica cada coisa na faixa horizontal (metade esquerda e metade direita aparecem de lados diferentes da caneca) e o que a torna especial. Pouca coisa e grande. Rostos, personagens inteiros e letras ficam longe das bordas, principalmente das pontas esquerda e direita, que se encontram atrás da alça.',
+      '"desenho": a arte em até 120 palavras, para o ilustrador: cena, personagens e o que fazem, elemento dominante, onde fica cada coisa na faixa horizontal (metade esquerda e metade direita aparecem de lados diferentes da caneca) e o que a torna especial. Pouca coisa e grande. A faixa fica bem ocupada de ponta a ponta: nada de tudo no centro com as laterais vazias, porque cada lado da caneca mostra só uma metade. Rostos, personagens inteiros e letras ficam longe das bordas, principalmente das pontas esquerda e direita, que se encontram atrás da alça.',
       '"textos": cada texto da arte, exatamente como deve sair: português do Brasil correto, com acentos, no máximo 2 textos e 8 palavras em cada. Vazio se a arte for melhor sem texto e nada for personalizável por texto.',
       campos.length
         ? `"campos": exatamente estes, nesta ordem: ${campos.join(", ")}. Em "atual", o que está na arte: para nome, frase e data, o texto exato, que também entra em "textos" e aparece UMA vez só; para personagem, quem está desenhado no exemplo, bem concreto (ex.: "menina de cabelo cacheado e óculos"), nunca "a foto do cliente". "rotulo" é o nome do campo para o cliente (ex.: "Nome da professora") e "instrucao", uma dica curta para ele preencher.`
@@ -206,7 +208,8 @@ export function visualDaIdeia(r, sorteio) {
 /** O que vai junto dos comandos no prompt da arte. */
 export const instrucoesDaArte = ({ desenho, textos }) => [desenho,
   textos.length ? `Textos da arte, exatamente assim, uma vez cada, e nenhum outro: ${textos.map((t) => `"${t}"`).join(" e ")}` : "Sem nenhum texto",
-  "Personagens e elementos originais, sem marcas, logotipos, famosos ou personagens conhecidos"].join(". ");
+  textos.length && "Letras de contorno nítido e preenchimento liso, uniforme e de cor sólida: sem manchas, riscos, falhas, textura, reflexo ou sombra por dentro",
+  "Personagens e elementos originais, sem marcas, logotipos, famosos ou personagens conhecidos"].filter(Boolean).join(". ");
 
 /** `naVitrine`: quantas artes da loja vão junto, depois da nova, para comparar. */
 export function pedidoDaRevisao(ideia, naVitrine = 0) {
@@ -217,7 +220,7 @@ export function pedidoDaRevisao(ideia, naVitrine = 0) {
     texto: [
       "Você é o revisor exigente de uma gráfica. A PRIMEIRA imagem é a arte plana que será impressa em volta de uma caneca. Só passa o que um cliente pagaria para ter.",
       '1. "texto_lido": antes de tudo, copie cada texto da imagem letra por letra, como está DESENHADO, com os erros que tiver. Não corrija.',
-      '2. "cortado": algum texto ou rosto principal está cortado pela borda, ou um personagem perdeu uma parte de um jeito que parece erro? Retrato da cintura para cima, orelha encostando no alto e enfeites que saem pela borda são normais. "defeito_no_desenho": há membros a mais ou faltando, rosto deformado, letras quebradas ou partes borradas? "marca_ou_famoso": aparece marca, logotipo, time, personagem conhecido ou pessoa famosa? "e_so_a_arte": é só a arte plana, sem desenho de caneca-produto, moldura de papel ou fundo de estúdio?',
+      '2. "cortado": algum texto ou rosto principal está cortado pela borda, ou um personagem perdeu uma parte de um jeito que parece erro? Retrato da cintura para cima, orelha encostando no alto e enfeites que saem pela borda são normais. "defeito_no_desenho": há membros a mais ou faltando, rosto deformado, letras quebradas, manchadas ou riscadas, ou partes borradas? "marca_ou_famoso": aparece marca, logotipo, time, personagem conhecido ou pessoa famosa? "e_so_a_arte": é só a arte plana, sem desenho de caneca-produto, moldura de papel ou fundo de estúdio?',
       `3. "nota" de 0 a 10: beleza, clareza da ideia e vontade de comprar. 7 é boa para vender. "interesse" de 0 a 10: numa página com cem canecas, o olho para nesta? 5 é correta mas comum, igual a tantas; 8 chama e dá vontade de mostrar a alguém. Não seja gentil. Os textos são conferidos à parte: não desconte por frase diferente da descrição. A ideia era: ${ideia.titulo}. ${ideia.desenho}`,
       '4. "problemas": os defeitos que viu, em frases curtas. Vazio se não há.',
       ideia.campos.length

@@ -86,3 +86,16 @@ Fica em `loja/` e usa as bibliotecas de `site/lib` e `site/vendor`. `npm run loj
 - **E-mails ao cliente:** saem pelo Resend na compra e a cada mudança de situação (`_comum/email.ts`), uma vez por situação. Precisam do segredo `RESEND_API_KEY` no Supabase; sem ele nada sai. `EMAIL_REMETENTE` define o remetente, depois que o domínio for verificado. O endereço da loja no link fica em `LOJA`, em `email.ts`.
 - **Publicar as funções:** elas importam arquivos do site, então o `index.ts` publicado só importa o arquivo do GitHub, preso a um commit já enviado. Mudou `_comum`, `pedido.js`, `carrinho.js` ou `modelo.js`: publique as duas de novo.
 - Falta: frete (Melhor Envio), pagamento e juntar a ferramenta de artes em `/admin`.
+
+## Robô de artes
+
+Cria canecas sozinho e deixa cada uma com fotos, vídeo, categoria, título, tags e os campos que o cliente troca. Liga, desliga e se ajusta em `/admin` → Robô.
+
+1. **Relógio:** o cron `caneca-facil-robo-v1` do Supabase chama a função `caneca-robo` de hora em hora, só com o robô ligado. O intervalo e o limite por dia vêm dos ajustes (`site/lib/robo.js`).
+2. **Assunto:** as ideias da equipe vêm primeiro, alternando; sem elas, o programa sorteia um tema da biblioteca, com as datas que estão chegando. O programa também decide o que o cliente troca.
+3. **Criador:** a IA de texto faz 5 propostas completas (público, ideia, frase, estilo, composição, cores e letras). Estilos e composições usados há pouco nem aparecem na lista dela.
+4. **Diretor de arte:** outra chamada, que vê as últimas canecas da loja e o que vendeu ou foi jogado fora, dá notas, escolhe e fecha o pedido.
+5. **Desenho e revisor:** a arte sai na qualidade low; o revisor lê o texto, procura defeito, marca conhecida, arte comum ou parecida demais, e marca o lugar dos campos. Reprovada não é refeita, para não gastar.
+6. **Fotos e vídeo:** `.github/workflows/robo.yml` abre o 3D do site num Chrome sem tela (`robo/acabar.mjs`), uns 10 minutos por arte, e guarda tudo pela função. Prova quem é com o crachá OIDC do GitHub, sem senha guardada.
+
+As regras e os textos das perguntas ficam em `supabase/functions/caneca-robo/ideias.js`. Cada passo fica anotado em `caneca_facil_robo`, com as propostas, as notas e o consumo.
