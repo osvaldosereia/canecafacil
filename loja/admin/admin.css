@@ -37,3 +37,8 @@ details.cartao { margin-top: .75rem; } details.cartao > summary { cursor: pointe
 }
 .grade-campos .inteiro { grid-column: 1 / -1; }
 @media (max-width: 640px) { .grade-campos.detalhes { grid-template-columns: 1fr; } }
+.modo { border: 1px solid var(--linha); border-radius: 11px; padding: 0 1rem; margin: .75rem 0; } .modo > summary { min-height: 48px; display: list-item; padding: .75rem 0; font-weight: 600; }
+.previa-imagens { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: .6rem; margin: .5rem 0 1rem; } .previa-imagens:empty { display: none; } .previa-imagens span { position: relative; }
+.previa-imagens img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; background: var(--linha); } .previa-imagens button { position: absolute; top: 2px; right: 2px; width: 40px; min-height: 40px; padding: 0; border-radius: 50%; font-size: 1.2rem; }
+.inspiracao { width: 88px; height: 88px; object-fit: cover; border-radius: 9px; background: var(--linha); } .gente > img:first-child { margin-right: 0; } .gente > .sobre { flex: 1 1 180px; margin-right: auto; }
+.escolher { position: relative; cursor: pointer; margin: .5rem 0; } .escolher input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; } .escolher:focus-within { outline: 3px solid var(--cor); outline-offset: 2px; }

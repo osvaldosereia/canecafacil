@@ -61,7 +61,8 @@ export async function chaveOpenAI(): Promise<string> {
   return chave.trim();
 }
 
-export const guardarArte = (caminho: string, bytes: Uint8Array) => supabase(`/storage/v1/object/${BALDE}/${caminho}`, "POST", bytes);
+export const guardarArte = (caminho: string, bytes: Uint8Array, tipo = "image/webp") => supabase(`/storage/v1/object/${BALDE}/${caminho}`, "POST", bytes, { "Content-Type": tipo });
+export const apagarArte = (caminho: string) => supabase(`/storage/v1/object/${BALDE}`, "DELETE", { prefixes: [caminho] });
 
 /** Links que valem uma hora: { caminho: endereço }. */
 export async function linksDasArtes(caminhos: string[]): Promise<Record<string, string>> {

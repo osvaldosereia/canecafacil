@@ -7,9 +7,9 @@ import { PADRAO, pixelsDaArte } from "../../../site/lib/medidas.js";
 import { montarPromptArte } from "../../../site/lib/prompt.js";
 import { normalizarConfig } from "../../../site/lib/acervo.js";
 import { andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia } from "../../../site/lib/robo.js";
-import { Erro, atender, banco, chaveOpenAI, env, guardarPublico } from "../_comum/base.ts";
+import { Erro, atender, banco, chaveOpenAI, env, guardarPublico, linksDasArtes } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
-import { camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDaRevisao, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia } from "./ideias.js";
+import { camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDaRevisao, pedidoDasEstrategias, pedidoDasPropostas, pedidoDasVariacoes, visualDaIdeia } from "./ideias.js";
 
 const IMAGEM = { model: "gpt-image-2.6-flare", quality: "low" };
 const CABECA = "gpt-6-luna";
@@ -22,7 +22,7 @@ const emBytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(
 
 async function openai(caminho: string, corpo: unknown) {
   const r = await fetch("https://api.openai.com/v1/" + caminho, {
-    method: "POST", headers: { Authorization: "Bearer " + await chaveOpenAI(), "Content-Type": "application/json" }, body: JSON.stringify(corpo),
+    method: "POST", headers: { Authorization: "Bearer " + await chaveOpenAI(), ...(corpo instanceof FormData ? {} : { "Content-Type": "application/json" }) }, body: corpo instanceof FormData ? corpo : JSON.stringify(corpo),
     signal: AbortSignal.timeout(150_000),
   });
   const dados = await r.json().catch(() => ({}));
@@ -32,10 +32,11 @@ async function openai(caminho: string, corpo: unknown) {
 }
 
 /** Pergunta à IA de texto e recebe um objeto no formato pedido. */
-async function perguntar({ texto, esquema }: Pergunta, { imagem, outras = [], esforco = "medium" }: { imagem?: string; outras?: string[]; esforco?: string } = {}) {
+async function perguntar({ texto, esquema }: Pergunta, { imagem, inspiracao, outras = [], esforco = "medium" }: { imagem?: string; inspiracao?: string; outras?: string[]; esforco?: string } = {}) {
   const r = await openai("responses", {
     model: CABECA, store: false, reasoning: { effort: esforco },
     input: [{ role: "user", content: [{ type: "input_text", text: texto }, ...(imagem ? [{ type: "input_image", image_url: "data:image/webp;base64," + imagem, detail: "high" }] : []),
+      ...(inspiracao ? [{ type: "input_image", image_url: inspiracao, detail: "high" }] : []),
       ...outras.map((image_url) => ({ type: "input_image", image_url, detail: "low" }))] }],
     text: { format: { type: "json_schema", name: "resposta", strict: true, schema: esquema } },
   });
@@ -48,18 +49,26 @@ const TEMAS = "caneca_facil_robo_ideias?select=*&order=criada_em";
 const ARTES_DOS_TEMAS = "caneca_facil_robo?select=id,pedida,situacao,sorteio,ideia,estrategia:sorteio->estrategia->>id&pedida=not.is.null&order=criado_em.desc&limit=1000";
 const RECENTES = "caneca_facil_robo?select=id,situacao,sorteio,titulo:ideia->>titulo,desenho:ideia->>desenho&order=criado_em.desc&limit=80";
 
+/** Link temporário da imagem de inspiração de um tema, para a IA ver. */
+async function linkDaInspiracao(tema: Pedido): Promise<string | undefined> {
+  if (!tema.imagem) return undefined;
+  const link = (await linksDasArtes([tema.imagem as string]))[tema.imagem as string];
+  if (!link) throw new Error("A imagem de inspiração não está mais guardada.");
+  return link;
+}
+
 /** Pensa as estratégias que faltam a um tema e guarda. Devolve o tema como ficou. */
 async function planejarTema(id: string, opcoes: ReturnType<typeof normalizarOpcoes>, artes: Pedido[], recentes: Pedido[]) {
   const ler = async () => andamento(await banco(`${TEMAS}&id=eq.${id}`), artes)[0];
   const tema = await ler();
   if (!tema?.planejar) return tema;
-  const { dados } = await perguntar(pedidoDasEstrategias({ tema: tema.texto, orientacoes: tema.orientacoes, troca: tema.detalhes?.troca, quantas: tema.planejar, opcoes, ja: tema.estrategias, recentes: recentes.map((r) => r.sorteio).filter(Boolean) }), { esforco: "high" });
-  const { analise, estrategias } = lerEstrategias(dados, tema.planejar);
+  const { dados } = tema.imagem ? await perguntar(pedidoDasVariacoes({ quantas: tema.planejar, opcoes, ja: tema.estrategias }), { inspiracao: await linkDaInspiracao(tema), esforco: "high" }) : await perguntar(pedidoDasEstrategias({ tema: tema.texto, orientacoes: tema.orientacoes, troca: tema.detalhes?.troca, quantas: tema.planejar, opcoes, ja: tema.estrategias, recentes: recentes.map((r) => r.sorteio).filter(Boolean) }), { esforco: "high" });
+  const { estrategias, ...leitura } = lerEstrategias(dados, tema.planejar);
   // enquanto a IA pensava, alguém pode ter mudado o tema ou planejado antes
   const agora = await ler();
   if (!agora || agora.texto !== tema.texto || agora.orientacoes !== tema.orientacoes || agora.estrategias.length !== tema.estrategias.length) return agora;
   const guardar = [...tema.estrategias.map(({ feita: _f, tentadas: _t, ...e }: Pedido) => e), ...estrategias];
-  return andamento(await banco(`caneca_facil_robo_ideias?id=eq.${id}`, { analise, estrategias: guardar }, "PATCH"), artes)[0];
+  return andamento(await banco(`caneca_facil_robo_ideias?id=eq.${id}`, { ...leitura, estrategias: guardar }, "PATCH"), artes)[0];
 }
 
 /** O admin chama quando um tema entra ou muda, para as estratégias aparecerem logo. O que falhar aqui, o `criar` planeja na hora. */
@@ -67,10 +76,22 @@ async function planejar(_: Pedido, req: Request) {
   const opcoes = normalizarOpcoes((await comChave(req)).opcoes);
   await emSegundoPlano((async () => {
     const [temas, artes, recentes] = await Promise.all([TEMAS, ARTES_DOS_TEMAS, RECENTES].map((c) => banco(c)));
-    const faltam = andamento(temas, artes).filter((t) => t.planejar && ["na fila", "pausada"].includes(t.situacao)).slice(0, 8);
-    await Promise.all(faltam.map((t) => planejarTema(t.id, opcoes, artes, recentes).catch((erro) => console.error("[caneca-robo] planejar", t.id, erro))));
+    const faltam = andamento(temas, artes).filter((t) => t.planejar && ["na fila", "pausada"].includes(t.situacao));
+    // em turnos, dentro do tempo da função; o que sobrar é planejado na hora de criar
+    const inicio = Date.now();
+    for (let i = 0; i < faltam.length && Date.now() - inicio < 200e3; i += 10) await Promise.all(faltam.slice(i, i + 10).map((t) => planejarTema(t.id, opcoes, artes, recentes).catch((erro) => console.error("[caneca-robo] planejar", t.id, erro))));
   })());
   return { ok: true };
+}
+
+/** O pedido da arte com a imagem de inspiração anexada. */
+async function comInspiracao(pedido: Pedido, link: string) {
+  const foto = await fetch(link);
+  if (!foto.ok) throw new Error("Não deu para abrir a imagem de inspiração.");
+  const form = new FormData();
+  for (const [nome, valor] of Object.entries(pedido)) form.set(nome, String(valor));
+  form.append("image[]", new File([await foto.arrayBuffer()], "inspiracao.jpg", { type: "image/jpeg" }));
+  return form;
 }
 
 async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>) {
@@ -115,11 +136,12 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
       .map((outra) => `${env("SUPABASE_URL")}/storage/v1/object/public/caneca-facil/${outra}/arte.webp`);
     const doDono = { sorteio, opcoes, irmas: irmas.map((i: Pedido) => i.ideia).filter((i: Pedido) => i?.titulo) };
 
-    const criador = await perguntar(pedidoDasPropostas({ ...doDono, titulos, recentes }));
+    const inspiracao = await linkDaInspiracao(pedida);
+    const criador = await perguntar(pedidoDasPropostas({ ...doDono, titulos, recentes }), { inspiracao });
     uso.push({ etapa: "propostas", ...criador.uso });
     const propostas = criador.dados.propostas ?? [];
     if (!propostas.length) throw new Error("O criador não trouxe propostas.");
-    const diretor = await perguntar(pedidoDaIdeia({ ...doDono, categorias, propostas, naVitrine: vitrine.length, gosto }), { outras: vitrine, esforco: "high" });
+    const diretor = await perguntar(pedidoDaIdeia({ ...doDono, categorias, propostas, naVitrine: vitrine.length, gosto }), { inspiracao, outras: vitrine, esforco: "high" });
     uso.push({ etapa: "escolha", propostas, notas: diretor.dados.notas, escolhida: diretor.dados.escolhida, ...diretor.uso });
     const ideia = lerIdeia(diretor.dados, { sorteio, categorias });
     const visual = visualDaIdeia(diretor.dados, sorteio);
@@ -127,16 +149,17 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
 
     const medidas = { ...PADRAO.arte, ...config.arte };
     const pixels = pixelsDaArte(medidas.largura, medidas.altura);
-    const r = await openai("images/generations", {
-      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia), arte: medidas, pixels }),
+    const pedidoDaArte = {
+      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia), arte: medidas, pixels, ...(inspiracao ? { inspiracoes: 1, usar: "perto" } : {}) }),
       size: pixels.tamanho, output_format: "webp", output_compression: 95, background: "opaque", n: 1,
-    });
+    };
+    const r = inspiracao ? await openai("images/edits", await comInspiracao(pedidoDaArte, inspiracao)) : await openai("images/generations", pedidoDaArte);
     uso.push({ etapa: "arte", ...r.usage });
     const imagem = r.data?.[0]?.b64_json;
     if (!imagem) throw new Error("A OpenAI não devolveu a imagem");
     await guardarPublico(`${id}/arte.webp`, emBytes(imagem));
 
-    const revisao = await perguntar(pedidoDaRevisao(ideia, vitrine.length, sorteio), { imagem, outras: vitrine });
+    const revisao = await perguntar(pedidoDaRevisao(ideia, vitrine.length, sorteio), { imagem, inspiracao, outras: vitrine });
     uso.push({ etapa: "revisão", nota: revisao.dados.nota, interesse: revisao.dados.interesse, problemas: revisao.dados.problemas, ...revisao.uso });
     const motivo = motivoDaRecusa(ideia, revisao.dados, opcoes.nota);
     await anotar({ motivo, situacao: motivo ? "reprovada" : "gerada", ideia: { ...ideia, medidas, campos: camposComLugar(ideia.campos, revisao.dados.areas) } });

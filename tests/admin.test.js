@@ -24,11 +24,13 @@ let handler;
 let chamouRobo = false;
 const segredos = { SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "s" };
 const cartas = [];
+const arquivos = [];
 globalThis.Deno = { env: { get: (k) => segredos[k] }, serve: (h) => { handler = h; } };
 globalThis.fetch = async (endereco, { method, body }) => {
   const url = new URL(endereco);
   if (url.host === "api.resend.com") { cartas.push(JSON.parse(body)); return Response.json({ id: "x" }); }
   if (url.pathname.includes("/sign/")) return Response.json(JSON.parse(body).paths.map((path) => ({ path, signedURL: "/s/" + path })));
+  if (url.pathname.includes("/storage/")) { arquivos.push([method, url.pathname, method === "DELETE" ? JSON.parse(body).prefixes : body.length]); return Response.json({}); }
   const nome = url.pathname.split("/").at(-1);
   if (nome === "caneca_facil_loja_contar") {
     const { p_chaves: chaves, p_limites: limites, p_passo: passo } = JSON.parse(body);
@@ -57,7 +59,7 @@ const pedir = async (corpo, origem = "https://www.canecafacil.com.br") => {
 let sessao;
 
 test("sem login nada aparece", async () => {
-  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "robo", "robo_mudar", "robo_agora", "robo_mostrar", "robo_ideia_nova", "robo_ideia", "robo_ideia_apagar"]) {
+  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "robo", "robo_mudar", "robo_agora", "robo_mostrar", "robo_ideia_nova", "robo_imagem", "robo_planejar", "robo_ideia", "robo_ideia_apagar"]) {
     for (const s of [undefined, "f".repeat(48), "x&vence=gt.0"]) assert.equal((await pedir({ acao, sessao: s, id: PEDIDO })).status, 401, acao);
   }
   assert.equal((await pedir({ acao: "pedidos" }, "https://outro.example")).status, 403);
@@ -143,6 +145,22 @@ test("robô: temas com orientações; mudar o texto refaz só as estratégias qu
   assert.equal((await pedir({ acao: "robo_ideia_apagar", sessao, id: "x" })).status, 400);
   assert.equal((await pedir({ acao: "robo_ideia_apagar", sessao, id: t.id })).dados.ideias.length, 0);
   tabelas.caneca_facil_robo = []; chamouRobo = false;
+});
+
+test("robô: imagem de inspiração entra na fila, fica no bucket privado e some com o tema", async () => {
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 1]).toString("base64");
+  assert.equal((await pedir({ acao: "robo_imagem", sessao, imagem: Buffer.from("GIF8").toString("base64") })).status, 400);
+  assert.equal((await pedir({ acao: "robo_imagem", sessao, imagem: "%%%" })).status, 400);
+  assert.equal(arquivos.length, 0);
+  chamouRobo = false;
+  assert.equal((await pedir({ acao: "robo_imagem", sessao, imagem: jpg, quantas: 6 })).status, 200);
+  assert.ok(!chamouRobo, "só planeja no fim do envio");
+  const [t] = (await pedir({ acao: "robo_planejar", sessao })).dados.ideias;
+  assert.ok(chamouRobo && t.quantas === 6 && /^https.*robo\/\w+\.jpg$/.test(t.imagem));
+  assert.match(arquivos[0][1], /caneca-pedidos\/robo\//);
+  await pedir({ acao: "robo_ideia_apagar", sessao, id: t.id });
+  assert.deepEqual([arquivos[1][0], arquivos[1][2].length], ["DELETE", 1]);
+  chamouRobo = false;
 });
 
 test("equipe: só o dono convida; quem é removido perde o acesso na hora", async () => {

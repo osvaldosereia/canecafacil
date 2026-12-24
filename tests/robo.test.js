@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
-import { camposComLugar, encomendar, lerEstrategias, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia } from "../supabase/functions/caneca-robo/ideias.js";
+import { camposComLugar, encomendar, lerEstrategias, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDasEstrategias, pedidoDasPropostas, pedidoDasVariacoes, visualDaIdeia } from "../supabase/functions/caneca-robo/ideias.js";
 import { andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia } from "../site/lib/robo.js";
 import { montarPersonalizacao } from "../site/lib/modelo.js";
 
@@ -33,7 +33,8 @@ globalThis.fetch = async (url, { method = "GET", body, headers } = {}) => {
   feitos.push({ url, method, body, headers });
   if (url.includes("jwks")) return Response.json({ keys: [jwk] });
   if (url.endsWith("/responses")) return Response.json({ output: [{ content: [{ type: "output_text", text: JSON.stringify(respostas.shift()) }] }], usage: { input_tokens: 9 } });
-  if (url.endsWith("/images/generations")) return Response.json({ data: [{ b64_json: WEBP }], usage: {} });
+  if (/\/images\/(generations|edits)$/.test(url)) return Response.json({ data: [{ b64_json: WEBP }], usage: {} });
+  if (url.includes("/object/sign/caneca-pedidos") && method === "POST") return Response.json(JSON.parse(body).paths.map((path) => ({ path, signedURL: "/object/sign/x/" + path })));
   if (url.includes("/storage/")) return Response.json({});
   if (url.includes("robo_vez")) return Response.json(vez);
   if (url.includes("robo_ideias")) { if (method === "PATCH") Object.assign(ideias[0], JSON.parse(body)); return Response.json(ideias); }
@@ -133,6 +134,25 @@ test("criar segue a estratégia da vez, com as irmãs à vista; sem tema, espera
   assert.equal((await pedir({ acao: "criar" }, { "x-robo": "certa" })).dados.id, null);
   assert.equal((await pedir({ acao: "criar", agora: true }, { "x-robo": "certa" })).status, 409);
   assert.ok(!feitos.some((f) => /openai|robo_vez/.test(f.url)));
+});
+
+test("imagem de inspiração: o robô lê, planeja perto dela e a manda em todas as etapas", async () => {
+  ideias = [{ id: "i", texto: "Imagem enviada", imagem: "robo/a.jpg", quantas: 1, ativa: true, estrategias: [] }];
+  respostas = [{ assunto: "Gato astronauta", leitura: "Gato laranja de capacete, em aquarela.", analise: "Vi um gato.", estrategias: [caminho("v", "nada")] },
+    propostas, ideiaDaIA([]), boa({ inspiracao: "longe" })];
+  await pedir({ acao: "criar" }, { "x-robo": "certa" });
+  assert.deepEqual([ideias[0].texto, ideias[0].leitura, ideias[0].estrategias.length], ["Gato astronauta", "Gato laranja de capacete, em aquarela.", 1]);
+  const perguntas = feitos.filter((f) => f.url.endsWith("/responses")).map((f) => JSON.parse(f.body).input[0].content);
+  assert.equal(perguntas.length, 4);
+  perguntas.forEach((c, i) => assert.match(c[i === 3 ? 2 : 1].image_url, /robo\/a\.jpg$/));
+  assert.ok(perguntas.slice(1, 3).every(([{ text }]) => /Gato astronauta\. Gato laranja de capacete/.test(text) && /fique perto/.test(text)));
+  const { url, body } = feitos.find((f) => f.url.includes("/images/"));
+  assert.ok(url.endsWith("/images/edits") && body.get("quality") === "low" && body.getAll("image[]").length === 1);
+  assert.match(body.get("prompt"), /must clearly recall it/);
+  assert.match(linha.motivo, /longe da imagem/);
+  assert.match(motivoDaRecusa({ textos: [] }, boa({ inspiracao: "copia" })), /igual demais/);
+  assert.equal(motivoDaRecusa({ textos: [] }, boa({ inspiracao: "perto" })), "");
+  assert.match(pedidoDasVariacoes({ quantas: 6 }).texto, /exatamente 6\. Todas mantêm o assunto/);
 });
 
 test("ideia: cria os campos sorteados, prontos para o cliente", () => {

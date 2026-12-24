@@ -3,7 +3,7 @@
 import { abrirImpressao, ligarImpressao } from "./impressao.js";
 import { aviso, el, icone } from "./ui.js";
 import { normalizarConfig } from "../lib/acervo.js";
-import { baixarJpg } from "../lib/imagem.js";
+import { baixarJpg, blobParaBase64, prepararInspiracao } from "../lib/imagem.js";
 import { DETALHES, DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, MAX_POR_IDEIA, NOTAS, TROCAS_DO_TEMA, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
 import { chamar, urlArquivo } from "../lib/nuvem.js";
 import { emReais } from "../carrinho.js";
@@ -174,7 +174,9 @@ const SITUACOES_ROBO = { criando: "Criando", gerada: "Fazendo fotos e vídeo", r
 async function telaRobo() { renderRobo(await pedir({ acao: "robo" })); }
 
 const abertas = new Map(); // partes abertas da tela do robô: continuam abertas depois de salvar
-const parte = (nome, aberta, titulo, ...filhos) => el("details", { class: "cartao", open: abertas.get(nome) ?? aberta, ontoggle: (e) => abertas.set(nome, e.target.open) }, el("summary", {}, titulo), ...filhos);
+const parte = (nome, aberta, titulo, ...filhos) => dobra("cartao", nome, aberta, titulo, ...filhos);
+const modo = (nome, aberta, titulo, ...filhos) => dobra("modo", nome, aberta, titulo, ...filhos);
+const dobra = (classe, nome, aberta, titulo, ...filhos) => el("details", { class: classe, open: abertas.get(nome) ?? aberta, ontoggle: (e) => abertas.set(nome, e.target.open) }, el("summary", {}, titulo), ...filhos);
 
 /** Botão que só age no segundo toque. */
 function botaoComCerteza(rotulo, pergunta, agir) {
@@ -220,7 +222,7 @@ const TROCA = { nome: "cliente troca o nome", "foto e nome": "cliente manda foto
 /** O que o robô entendeu do tema e a estratégia de cada arte. */
 function planoDoTema(i) {
   const { estrategias = [], analise } = i;
-  if (!estrategias.length) return el("p", { class: "mini plano" }, ["na fila", "pausada"].includes(i.situacao) && i.planejar ? "Analisando o tema e montando as estratégias. Leva um ou dois minutos." : "");
+  if (!estrategias.length) return el("p", { class: "mini plano" }, ["na fila", "pausada"].includes(i.situacao) && i.planejar ? `Analisando ${i.imagem ? "a imagem" : "o tema"} e montando as estratégias. Leva alguns minutos.` : "");
   return el("details", { class: "plano", open: abertas.get(i.id), ontoggle: (e) => abertas.set(i.id, e.target.open) },
     el("summary", {}, `Ver ${estrategias.length === 1 ? "a estratégia" : `as ${estrategias.length} estratégias`}`),
     analise && el("p", {}, el("strong", {}, "O que o robô entendeu: "), analise),
@@ -228,24 +230,69 @@ function planoDoTema(i) {
       el("p", { class: "mini" }, [e.para_quem && `Para: ${e.para_quem}`, e.estilo, e.jeito, TROCA[e.troca] ?? "arte pronta"].filter(Boolean).join(" · "))))));
 }
 
+const MAX_IMAGENS = 30; // por vez
+/** Escolher várias imagens e pôr todas na fila, sem escrever nada. */
+function filaDeImagens(quantas) {
+  let fotos = [];
+  const previa = el("div", { class: "previa-imagens" });
+  const botao = el("button", { type: "submit", class: "primario" });
+  const mostrar = () => {
+    previa.replaceChildren(...fotos.map((f) => el("span", {}, el("img", { src: f.url, alt: f.arquivo.name }), el("button", { type: "button", "aria-label": `Tirar ${f.arquivo.name}`, onclick: () => { URL.revokeObjectURL(f.url); fotos = fotos.filter((x) => x !== f); mostrar(); } }, "×"))));
+    botao.textContent = fotos.length ? `Pôr ${fotos.length} ${fotos.length === 1 ? "imagem" : "imagens"} na fila` : "Pôr na fila";
+    botao.disabled = !fotos.length;
+  };
+  const escolher = el("input", { type: "file", accept: "image/*", multiple: true, onchange: () => {
+    const novas = [...escolher.files].filter((a) => a.type.startsWith("image/") || !a.type);
+    if (fotos.length + novas.length > MAX_IMAGENS) aviso(`São até ${MAX_IMAGENS} imagens por vez. Ficaram as primeiras.`, true);
+    fotos = [...fotos, ...novas.map((arquivo) => ({ arquivo, url: URL.createObjectURL(arquivo) }))].slice(0, MAX_IMAGENS);
+    escolher.value = "";
+    mostrar();
+  } });
+  mostrar();
+  return el("form", { class: "nova-ideia", onsubmit: (e) => {
+    e.preventDefault();
+    const n = new FormData(e.target).get("quantas");
+    comBotao(botao, async () => {
+      const total = fotos.length;
+      const falhas = [];
+      for (const [i, f] of fotos.entries()) {
+        botao.textContent = `Enviando ${i + 1} de ${total}`;
+        try {
+          const jpg = await prepararInspiracao(f.arquivo, 1024).catch(() => { throw new Error("Este arquivo não abre como imagem."); });
+          await pedir({ acao: "robo_imagem", imagem: await blobParaBase64(jpg), quantas: n });
+          URL.revokeObjectURL(f.url);
+        } catch (erro) { falhas.push([f, erro]); }
+      }
+      if (falhas.length === total) { mostrar(); throw falhas[0][1]; }
+      renderRobo(await pedir({ acao: "robo_planejar" }));
+      if (falhas.length) aviso(`${falhas.length} de ${total} não foram enviadas: ${falhas.map(([f]) => f.arquivo.name).join(", ")}. ${falhas[0][1].message}`, true);
+      else aviso(`${total} ${total === 1 ? "imagem" : "imagens"} na fila. O robô já está lendo.`);
+    });
+  } }, el("p", { class: "mini" }, "Não precisa escrever nada. O robô lê cada imagem (assunto, estilo, cores e frase) e cria desenhos novos bem próximos dela. Sai uma arte por vez, no intervalo dos ajustes."),
+  el("label", { class: "botao-arquivo escolher" }, "Escolher imagens", escolher), previa, quantas("Artes de cada imagem", 3), el("div", { class: "botoes" }, botao));
+}
+
 function temasDoRobo(ideias) {
-  const campos = (i = {}) => [
+  const quantas = (rotulo, valor) => el("label", { class: "campo quantas" }, rotulo, el("input", { name: "quantas", type: "number", min: 1, max: MAX_POR_IDEIA, value: valor, required: true, inputmode: "numeric" }));
+  const campos = (i = {}) => i.imagem ? [quantas("Artes desta imagem", i.quantas)] : [
     el("label", { class: "campo" }, "Tema", el("textarea", { name: "texto", rows: 2, maxlength: 500, required: true, placeholder: "Ex.: pescador que conta vantagem" }, i.texto ?? "")),
     el("p", { class: "mini" }, "Só o tema é obrigatório. O que você deixar em branco, o robô decide; o que preencher, ele segue em todas as artes do tema."),
     el("div", { class: "grade-campos detalhes" }, Object.entries(DETALHES).map(([nome, [rotulo, maxlength, placeholder]]) => el("label", { class: nome === "outras" ? "campo inteiro" : "campo" }, rotulo,
       nome === "troca" ? el("select", { name: nome }, el("option", { value: "" }, "O robô decide"), Object.entries(TROCAS_DO_TEMA).map(([v, t]) => el("option", { value: v, selected: i.detalhes?.troca === v }, t)))
         : el("textarea", { name: nome, rows: 2, maxlength, placeholder }, i.detalhes?.[nome] ?? "")))),
-    el("label", { class: "campo quantas" }, "Quantas artes", el("input", { name: "quantas", type: "number", min: 1, max: MAX_POR_IDEIA, value: i.quantas ?? 3, required: true, inputmode: "numeric" }))];
+    quantas("Quantas artes", i.quantas ?? 3)];
   const mandar = (corpo, recado) => async () => { renderRobo(await pedir(corpo)); if (recado) aviso(recado); };
   const ler = (form) => { const { texto, quantas, ...detalhes } = Object.fromEntries(new FormData(form)); return { texto, quantas, detalhes }; };
   const planos = new Map(); // o pedaço das estratégias de cada tema, como está na tela
   const pensando = new Set();
+  const rever = new Map(); // redesenha uma linha, se não estiver em edição
   const linha = (i) => {
     const caixa = el("div", { class: "gente" });
     planos.set(i.id, planoDoTema(i));
     if (i.planejar && ["na fila", "pausada"].includes(i.situacao)) pensando.add(i.id);
     const ver = () => caixa.replaceChildren(...[
-      el("div", {}, el("strong", {}, i.texto), i.orientacoes && el("p", { class: "orientacoes" }, i.orientacoes),
+      i.imagem && el("img", { class: "inspiracao", src: i.imagem, alt: "Imagem de inspiração", loading: "lazy" }),
+      el("div", { class: "sobre" }, el("strong", {}, i.texto), i.orientacoes && el("p", { class: "orientacoes" }, i.orientacoes),
         el("p", { class: "mini" }, `${i.feitas} de ${i.quantas} ${i.quantas === 1 ? "criada" : "criadas"}, ${NO_TEMA[i.situacao]}`)),
       ...(pessoa.dono ? [el("button", { type: "button", onclick: editar }, "Editar"),
         ["na fila", "pausada"].includes(i.situacao) && el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, mandar({ acao: "robo_ideia", id: i.id, ativa: !i.ativa })) }, i.ativa ? "Pausar" : "Retomar"),
@@ -255,20 +302,22 @@ function temasDoRobo(ideias) {
       caixa.replaceChildren(el("form", { class: "nova-ideia", onsubmit: (e) => {
         e.preventDefault();
         comBotao(e.submitter, mandar({ acao: "robo_ideia", id: i.id, ...ler(e.target) }, "Tema salvo."));
-      } }, ...campos(i), el("p", { class: "mini" }, "Se o tema ou as orientações mudarem, o robô refaz as estratégias que ainda não viraram arte."),
+      } }, ...campos(i), !i.imagem && el("p", { class: "mini" }, "Se o tema ou as orientações mudarem, o robô refaz as estratégias que ainda não viraram arte."),
       el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar"), el("button", { type: "button", onclick: ver }, "Cancelar"))));
-      caixa.querySelector("textarea").focus();
+      caixa.querySelector("textarea, input").focus();
     };
+    rever.set(i.id, () => caixa.querySelector("form") || ver());
     ver();
     return caixa;
   };
   const esperando = ideias.filter((i) => i.situacao === "na fila").reduce((s, i) => s + i.quantas - i.feitas, 0);
-  const cartao = parte("ideias", true, `Temas${esperando ? ` (faltam ${esperando} ${esperando === 1 ? "arte" : "artes"})` : ""}`,
-    el("p", { class: "mini" }, "O robô analisa cada tema, monta uma estratégia diferente para cada arte e cria seguindo as suas orientações, alternando entre os temas. Sem tema na fila, ele espera."),
-    pessoa.dono && el("form", { class: "nova-ideia", onsubmit: (e) => {
+  const cartao = parte("ideias", true, `Fila de criação${esperando ? ` (faltam ${esperando} ${esperando === 1 ? "arte" : "artes"})` : ""}`,
+    el("p", { class: "mini" }, "O robô analisa cada imagem ou tema, monta uma estratégia para cada arte e cria uma por vez, alternando entre eles. Com a fila vazia, ele espera."),
+    pessoa.dono && modo("imagens", true, "Criar a partir de imagens", filaDeImagens(quantas)),
+    pessoa.dono && modo("escrever", false, "Escrever um tema", el("form", { class: "nova-ideia", onsubmit: (e) => {
       e.preventDefault();
       comBotao(e.submitter, mandar({ acao: "robo_ideia_nova", ...ler(e.target) }, "Tema na fila. As estratégias aparecem em um ou dois minutos."));
-    } }, ...campos(), el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Incluir tema"))),
+    } }, ...campos(), el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Incluir tema")))),
     ...ideias.map(linha));
   // enquanto a IA pensa, troca só o pedaço das estratégias: o que a pessoa está escrevendo fica como está
   const esperar = async (vezes) => {
@@ -277,15 +326,14 @@ function temasDoRobo(ideias) {
     const novas = (await pedir({ acao: "robo" }).catch(() => null))?.ideias ?? [];
     for (const n of novas) {
       if (n.planejar || !pensando.has(n.id)) continue;
-      const novo = planoDoTema(n);
-      planos.get(n.id).replaceWith(novo);
       Object.assign(ideias.find((i) => i.id === n.id), n);
-      planos.set(n.id, novo);
+      planos.set(n.id, planoDoTema(n));
+      rever.get(n.id)();
       pensando.delete(n.id);
     }
     if (vezes > 1) esperar(vezes - 1);
   };
-  if (pensando.size) esperar(25);
+  if (pensando.size) esperar(45);
   return cartao;
 }
 

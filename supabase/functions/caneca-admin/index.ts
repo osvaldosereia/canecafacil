@@ -2,7 +2,7 @@
 
 import { SITUACOES } from "../../../loja/pedido.js";
 import { MAX_IDEIAS, MAX_POR_IDEIA, andamento, normalizarDetalhes, normalizarOpcoes, orientacoesDe } from "../../../site/lib/robo.js";
-import { Erro, atender, banco, conexao, contar, env, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
+import { Erro, apagarArte, atender, banco, conexao, contar, env, guardarArte, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente, emailLigado } from "../_comum/email.ts";
 
 const DIAS_SESSAO = 30;
@@ -163,7 +163,8 @@ async function robo() {
   ]);
   const prontas = linhas.filter((l: { situacao: string }) => l.situacao === "pronta").map((l: { id: string }) => l.id);
   const artes = prontas.length ? await banco(`caneca_facil_artes?select=id,titulo,categoria,tags,modelo,excluida_em&id=in.(${prontas.join(",")})`) : [];
-  return { ajustes: { ...ajustes, opcoes: normalizarOpcoes(ajustes?.opcoes) }, ideias: andamento(ideias, pedidas),
+  const links = await linksDasArtes(ideias.map((i: { imagem?: string }) => i.imagem).filter(Boolean)).catch(() => ({} as Record<string, string>));
+  return { ajustes: { ...ajustes, opcoes: normalizarOpcoes(ajustes?.opcoes) }, ideias: andamento(ideias, pedidas).map((i: Pedido) => (i.imagem ? { ...i, imagem: links[i.imagem as string] ?? "#" } : i)),
     itens: linhas.map((l: { id: string }) => ({ ...l, arte: artes.find((a: { id: string }) => a.id === l.id) ?? null })) };
 }
 
@@ -181,14 +182,31 @@ const idDaIdeia = (v: unknown) => {
   return v;
 };
 
+async function cabeMais() {
+  if ((await banco("caneca_facil_robo_ideias?select=id")).length >= MAX_IDEIAS) throw new Erro(400, `A lista aceita até ${MAX_IDEIAS} temas. Apague os que já terminaram.`);
+}
+
 /** Um tema com as suas orientações; o robô analisa e planeja em segundo plano. */
 async function novaIdeia(pedido: Pedido) {
   const detalhes = normalizarDetalhes(pedido.detalhes);
   const novo = { texto: texto(pedido.texto, 500), detalhes, orientacoes: orientacoesDe(detalhes), quantas: quantasArtes(pedido.quantas), ativa: true };
   if (novo.texto.length < 3) throw new Erro(400, "Escreva o tema.");
-  if ((await banco("caneca_facil_robo_ideias?select=id")).length >= MAX_IDEIAS) throw new Erro(400, `A lista aceita até ${MAX_IDEIAS} temas. Apague os que já terminaram.`);
+  await cabeMais();
   await banco("caneca_facil_robo_ideias", novo);
   return planejar();
+}
+
+const MAX_BYTES_IMAGEM = 2 * 1024 * 1024;
+/** Uma imagem de inspiração na fila. O admin manda uma por vez e, no fim, chama `robo_planejar`. */
+async function novaImagem(pedido: Pedido) {
+  let bytes = new Uint8Array();
+  if (typeof pedido.imagem === "string" && pedido.imagem.length < MAX_BYTES_IMAGEM * 1.4) try { bytes = emBytes(pedido.imagem); } catch { /* recusada abaixo */ }
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Erro(400, "Imagem inválida."); // o admin sempre manda JPEG
+  await cabeMais();
+  const imagem = `robo/${sortear()}.jpg`;
+  await guardarArte(imagem, bytes, "image/jpeg");
+  await banco("caneca_facil_robo_ideias", { texto: "Imagem enviada", imagem, quantas: quantasArtes(pedido.quantas), ativa: true });
+  return { ok: true };
 }
 
 /** Muda um tema. Com texto ou orientações novas, ou com `refazer`, as estratégias que ainda não viraram arte são pensadas de novo. */
@@ -218,7 +236,8 @@ async function mudarIdeia(pedido: Pedido) {
 
 /** Apaga só o tema: as artes que ele já rendeu continuam. */
 async function apagarIdeia(pedido: Pedido) {
-  await banco(`caneca_facil_robo_ideias?id=eq.${idDaIdeia(pedido.id)}`, undefined, "DELETE");
+  const [apagada] = await banco(`caneca_facil_robo_ideias?id=eq.${idDaIdeia(pedido.id)}`, undefined, "DELETE") ?? [];
+  if (apagada?.imagem) await apagarArte(apagada.imagem).catch(() => {}); // sem ela o tema já saiu da fila
   return robo();
 }
 
@@ -254,6 +273,8 @@ atender({
   robo_mudar: soDono(mudarRobo),
   robo_agora: soDono(chamarRobo({ acao: "criar", agora: true })),
   robo_ideia_nova: soDono(novaIdeia),
+  robo_imagem: soDono(novaImagem),
+  robo_planejar: soDono(planejar),
   robo_ideia: soDono(mudarIdeia),
   robo_ideia_apagar: soDono(apagarIdeia),
   robo_mostrar: comLogin(mostrarDoRobo),
