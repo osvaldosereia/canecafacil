@@ -121,11 +121,12 @@ function alca(T, material) {
   return new T.Mesh(g, dosDoisLados);
 }
 
-async function montarCena(T, { arte, largura, altura, lado, base = true }) {
-  const volta = voltaDaArte(largura, lado);
-  const render = new T.WebGLRenderer({ antialias: true });
+/** `transparente`: sem fundo nem piso, com a caneca ocupando o quadro (para pôr sobre qualquer cor). */
+async function montarCena(T, { arte, largura, altura, lado, base = true, transparente = false, px = LADO }) {
+  let volta;
+  const render = new T.WebGLRenderer({ antialias: true, alpha: transparente });
   render.setPixelRatio(1);
-  render.setSize(LADO, LADO, false);
+  render.setSize(px, px, false);
   render.toneMapping = T.NeutralToneMapping;
   render.shadowMap.enabled = true;
   render.shadowMap.type = T.VSMShadowMap;
@@ -133,11 +134,13 @@ async function montarCena(T, { arte, largura, altura, lado, base = true }) {
   const cena = new T.Scene();
   cena.environment = new T.PMREMGenerator(render).fromScene(estudio(T), 0.015).texture;
   cena.environmentIntensity = 0.8;
-  cena.background = degrade(T, 1024, 470, 820, [[0, "#e9e7e4"], [0.55, "#d3d0cc"], [1, "#aeaaa6"]]);
-  cena.background.colorSpace = T.SRGBColorSpace;
+  if (!transparente) cena.background = degrade(T, 1024, 470, 820, [[0, "#e9e7e4"], [0.55, "#d3d0cc"], [1, "#aeaaa6"]]);
+  if (cena.background) cena.background.colorSpace = T.SRGBColorSpace;
+  else render.setClearColor(0, 0);
   const camera = new T.PerspectiveCamera(21, 1, 1, 2000);
   camera.position.set(0, 128, 455);
   camera.lookAt(0, 42, 0);
+  if (transparente) camera.setViewOffset(LADO, LADO, 85, 78, 910, 910);
 
   const luz = new T.DirectionalLight(0xffffff, 1.1);
   luz.position.set(-160, 300, 200);
@@ -157,15 +160,26 @@ async function montarCena(T, { arte, largura, altura, lado, base = true }) {
   por(corpoDaCaneca(T, ceramica));
   por(alca(T, ceramica));
 
-  const { textura, de, ate } = await texturaDaArte(T, arte, altura);
-  textura.anisotropy = render.capabilities.getMaxAnisotropy();
-  const estampa = new T.Mesh(
-    new T.CylinderGeometry(RAIO + 0.06, RAIO + 0.06, ate - de, 200, 1, true, volta.centro - volta.arco / 2, volta.arco),
-    new T.MeshPhysicalMaterial({ ...esmalte, map: textura }),
-  );
-  estampa.position.y = (de + ate) / 2;
-  estampa.receiveShadow = true;
-  giro.add(estampa);
+  let estampa;
+  async function vestir(nova) {
+    const { textura, de, ate } = await texturaDaArte(T, nova.arte, nova.altura);
+    if (estampa) {
+      giro.remove(estampa);
+      estampa.geometry.dispose();
+      estampa.material.map.dispose();
+      estampa.material.dispose();
+    }
+    volta = voltaDaArte(nova.largura, nova.lado);
+    textura.anisotropy = render.capabilities.getMaxAnisotropy();
+    estampa = new T.Mesh(
+      new T.CylinderGeometry(RAIO + 0.06, RAIO + 0.06, ate - de, 200, 1, true, volta.centro - volta.arco / 2, volta.arco),
+      new T.MeshPhysicalMaterial({ ...esmalte, map: textura }),
+    );
+    estampa.position.y = (de + ate) / 2;
+    estampa.receiveShadow = true;
+    giro.add(estampa);
+  }
+  await vestir({ arte, largura, altura, lado });
 
   if (base) por(new T.Mesh(
     new T.LatheGeometry([[0, -8], [58.5, -8], [60, -6.5], [60, -1.5], [58.5, 0], [0, 0]].map((v) => new T.Vector2(...v)), 160),
@@ -175,7 +189,7 @@ async function montarCena(T, { arte, largura, altura, lado, base = true }) {
   piso.rotation.x = -Math.PI / 2;
   piso.position.y = base ? -10 : 0;
   piso.receiveShadow = true;
-  cena.add(piso);
+  if (!transparente) cena.add(piso);
   const sombra = (raio, y, forca) => {
     const cor = `rgba(0,0,0,${forca})`;
     const m = new T.Mesh(new T.PlaneGeometry(raio * 2, raio * 2), new T.MeshBasicMaterial({
@@ -190,6 +204,11 @@ async function montarCena(T, { arte, largura, altura, lado, base = true }) {
 
   return {
     canvas: render.domElement,
+    /** Troca a arte da mesma caneca: { arte, largura, altura, lado }. */
+    vestir,
+    /** Ângulo que deixa de frente um ponto da arte (0 = começo, 1 = fim). */
+    anguloDe: (fracao) => volta.arco / 2 - volta.centro - fracao * volta.arco,
+    angulo(a) { giro.rotation.y = a; render.render(cena, camera); },
     /** Para no lado esquerdo ou direito da arte (ou de frente, se ela é de um lado só). */
     parar(qual) {
       giro.rotation.y = lado === "unica" ? (qual === "esq" ? 1 : -1) * volta.arco / 4 : -volta.centro;
@@ -259,6 +278,11 @@ export async function criarVideo({ arte, largura, altura, lado = "unica", progre
     cena?.fechar();
     acordado?.release();
   }
+}
+
+/** Caneca 3D para mostrar na tela, sem fundo. Quem usa desenha com angulo() e fecha no fim. */
+export async function montarCaneca(opcoes) {
+  return montarCena(await import("../vendor/giro-libs.js"), { ...opcoes, base: false, transparente: true });
 }
 
 /** Uma imagem PNG da caneca 3D parada em cada lado pedido, como referência para o mockup. */

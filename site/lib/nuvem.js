@@ -1,15 +1,14 @@
-// Conversa com a função caneca-studio (gerador e acervo) e com os arquivos públicos do acervo.
+// Conversa com as funções caneca-studio (gerador e acervo) e caneca-loja (loja pública) e com os arquivos públicos do acervo.
 
 export const SUPABASE = "https://ssbesxgaijknwsjbsbcz.supabase.co";
-const FUNCAO = `${SUPABASE}/functions/v1/caneca-studio`;
 const CHAVE_PUBLICA = "sb_publishable_tFXHtH0HCXZepVtwgKElIg_DxS76Gu8";
 
 export const urlArquivo = (caminho) => `${SUPABASE}/storage/v1/object/public/caneca-facil/${caminho}`;
 
-export async function chamar(corpo, f = globalThis.fetch.bind(globalThis)) {
+export async function chamar(corpo, f = globalThis.fetch.bind(globalThis), funcao = "caneca-studio") {
   let resposta;
   try {
-    resposta = await f(FUNCAO, {
+    resposta = await f(`${SUPABASE}/functions/v1/${funcao}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: CHAVE_PUBLICA },
       body: JSON.stringify(corpo),

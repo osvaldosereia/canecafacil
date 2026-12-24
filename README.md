@@ -71,3 +71,12 @@ npm run dev
 ```
 
 Para publicar a função: Supabase → Edge Functions → `caneca-studio` → editar, colar o conteúdo de `supabase/functions/caneca-studio/index.ts` e publicar (com "Verify JWT" desligado).
+
+## Loja pública (em teste)
+
+Fica em `loja/` e usa as bibliotecas de `site/lib` e `site/vendor`. `npm run loja` junta tudo em `loja-pronta/` e abre em `http://localhost:8090`; o endereço de teste é um Worker do Cloudflare (`wrangler.jsonc`), separado do admin.
+
+- **Vitrine:** as artes marcadas como modelo no admin. Enquanto não há nenhuma, aparecem os exemplos da função `caneca-loja`.
+- **Personalização:** a função `caneca-loja` monta o pedido no servidor. Limites por dia: 3 por aparelho, 9 por conexão e 60 na loja toda, contados em `caneca_facil_loja_uso`. O IP entra embaralhado. Quando a IA falha, a tentativa volta. A foto do cliente não é guardada.
+- `modelo.js` e `texto.js` da função são cópias de `site/lib`: mudou lá, copie para cá (um teste confere).
+- Falta: carrinho, frete (Melhor Envio), pedidos, login do admin e pagamento.

@@ -1,8 +1,7 @@
 // Modelos: o que o cliente pode trocar numa arte, e o pedido que vai para a IA.
-// Sem tela: serve para o admin e para o futuro site público.
+// Sem tela: serve para o admin, para a loja e para a função caneca-loja (que leva uma cópia deste arquivo).
 
-import { soletrar } from "./prompt.js";
-import { semAcento } from "./texto.js";
+import { semAcento, soletrar } from "./texto.js";
 
 /** `letras`: o trecho é coberto antes de ir para a IA, o que a obriga a escrever de novo. `foto`: aceita foto. */
 export const TIPOS = {

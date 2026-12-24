@@ -1,6 +1,7 @@
 // Prompts enviados ao gerador. Os comandos marcados entram como instruções do dono.
 
 import { formatarCm } from "./medidas.js";
+import { soletrar } from "./texto.js";
 
 export function montarPromptArte({ comandos = [], extra = "", arte, pixels, inspiracoes = 0 }) {
   const instrucoes = [...comandos, extra]
@@ -62,10 +63,6 @@ export function montarPromptLado({ comandos = [], extra = "", area, pixels, insp
   if (instrucoes.length) partes.push("OWNER INSTRUCTIONS (highest priority, Portuguese):\n" + instrucoes.map((t) => `- ${t}`).join("\n"));
   return partes.join("\n\n");
 }
-
-// palavras entre aspas vão também soletradas, para o gerador não trocar letras
-export const soletrar = (pedido) => [...String(pedido).matchAll(/["“]([^"“”]{2,40})["”]/g)]
-  .map(([, palavra]) => `Write exactly "${palavra}", spelled ${[...palavra].map((l) => (l === " " ? "(space)" : l)).join("-")}.`);
 
 /** Refaz só a área coberta pelo retângulo magenta (nomes e detalhes errados). */
 export function montarPromptArea(pedido) {
