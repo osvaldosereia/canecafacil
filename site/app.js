@@ -1,7 +1,7 @@
 import { PADRAO, PREDEFINICOES, pixelsDaArte, planoFolha, formatarCm, medidaValida } from "./lib/medidas.js";
 import { montarPromptArte, montarPromptLado, montarPromptAjuste, montarPromptArea, montarPromptMockup } from "./lib/prompt.js";
 import { chamar, urlArquivo } from "./lib/nuvem.js";
-import { MEUS, listarComandos, agruparComandos, ordemDosGrupos, regrasDosComandos, renomearGrupo, excluirGrupo } from "./lib/comandos.js";
+import { MEUS, listarComandos, agruparComandos, ordemDosGrupos, regrasDosComandos, avisosDeCombinacao, secaoDoGrupo, NOMES_SECOES, SECAO_MEUS, renomearGrupo, excluirGrupo } from "./lib/comandos.js";
 import {
   normalizarConfig, filtrarItens, contarPorCategoria, contarTags,
 } from "./lib/acervo.js";
@@ -181,8 +181,26 @@ function abrirGrupo(grupo) {
   renderComandos();
 }
 
+const contarMarcados = (itens) => itens.filter((c) => estado.marcados.has(c.id)).length;
+const ultimoDaSecao = {}; // ao voltar a uma seção, reabre a categoria em que estava
+
+function botaoSecao(secao, grupos) {
+  const aberta = secao === secaoDoGrupo(estado.config, estado.grupo);
+  const marcados = grupos.reduce((n, g) => n + contarMarcados(g.itens), 0);
+  return el("button", {
+    type: "button", class: aberta ? "ativo" : "", "aria-pressed": String(aberta), "data-secao": secao,
+    onclick: () => {
+      if (aberta) return;
+      ultimoDaSecao[secaoDoGrupo(estado.config, estado.grupo)] = estado.grupo;
+      abrirGrupo((grupos.find((g) => g.grupo === ultimoDaSecao[secao]) ?? grupos[0]).grupo);
+      $("#grupos").scrollLeft = 0;
+      document.querySelector(`[data-secao="${secao}"]`)?.focus({ preventScroll: true });
+    },
+  }, secao, marcados ? el("span", { class: "conta" }, String(marcados)) : null);
+}
+
 function botaoGrupo({ grupo, itens }) {
-  const marcados = itens.filter((c) => estado.marcados.has(c.id)).length;
+  const marcados = contarMarcados(itens);
   const aberto = grupo === estado.grupo;
   return el("button", {
     type: "button", class: aberto ? "ativo" : "", "aria-pressed": String(aberto), "data-grupo": grupo,
@@ -209,7 +227,12 @@ function renderComandos() {
   if (!busca && !grupos.some((g) => g.grupo === estado.grupo)) estado.grupo = grupos[0]?.grupo ?? null;
   const rolagem = $("#grupos").scrollLeft;
   $("#grupos").hidden = Boolean(busca);
-  $("#grupos").replaceChildren(...grupos.map(botaoGrupo));
+  const porSecao = [...NOMES_SECOES, SECAO_MEUS]
+    .map((s) => [s, grupos.filter((g) => secaoDoGrupo(estado.config, g.grupo) === s)]).filter(([, lista]) => lista.length);
+  $("#secoes").hidden = Boolean(busca);
+  $("#secoes").replaceChildren(...porSecao.map(([s, lista]) => botaoSecao(s, lista)));
+  const secaoAberta = secaoDoGrupo(estado.config, estado.grupo);
+  $("#grupos").replaceChildren(...(porSecao.find(([s]) => s === secaoAberta)?.[1] ?? []).map(botaoGrupo));
   $("#grupos").scrollLeft = rolagem;
   const visiveis = busca ? grupos : grupos.filter((g) => g.grupo === estado.grupo);
   $("#comandos").replaceChildren(...visiveis.flatMap(({ grupo, itens }) => [
@@ -223,6 +246,9 @@ function renderComandos() {
   $("#marcados").replaceChildren(...marcados.map((c) => el("button", {
     type: "button", title: `Desmarcar: ${c.texto}`, "aria-label": `Desmarcar ${rotulo(c)}`, onclick: () => alternarComando(c.id),
   }, el("span", {}, rotulo(c)), icone("fechar"))));
+  const avisos = avisosDeCombinacao(marcados);
+  $("#combinacao").hidden = !avisos.length;
+  $("#combinacao").replaceChildren(...avisos.map((a) => el("li", {}, a)));
   $("#editar-grupo").hidden = !estado.gerenciar || Boolean(busca) || !estado.grupo;
   $("#editar-grupo").replaceChildren(el("strong", {}, `Categoria: ${estado.grupo}`),
     el("button", { type: "button", onclick: () => renomearCategoria(estado.grupo) }, icone("corrigir"), "Renomear"),

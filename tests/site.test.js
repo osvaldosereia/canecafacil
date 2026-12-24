@@ -12,7 +12,7 @@ import { areaNaImagem, areaNaTela } from "../site/lib/marca.js";
 import { montarPromptArea } from "../site/lib/prompt.js";
 import { normalizarCampos, normalizarTags, erroNasRespostas, montarPersonalizacao } from "../site/lib/modelo.js";
 import { voltaDaArte } from "../site/lib/giro.js";
-import { BIBLIOTECA, GRUPOS, listarComandos, agruparComandos, ordemDosGrupos, renomearGrupo, excluirGrupo, regrasDosComandos } from "../site/lib/comandos.js";
+import { BIBLIOTECA, GRUPOS, listarComandos, agruparComandos, ordemDosGrupos, renomearGrupo, excluirGrupo, regrasDosComandos, avisosDeCombinacao, secaoDoGrupo, NOMES_SECOES } from "../site/lib/comandos.js";
 
 test("pixels da arte padrão: 300 DPI, múltiplos de 16, dentro dos limites", () => {
   const px = pixelsDaArte(PADRAO.arte.largura, PADRAO.arte.altura);
@@ -277,7 +277,7 @@ test("bordas sem corte: troca as regras que mandam pintar até a borda, também 
 test("releitura e frase da IA: trocam a regra de seguir a imagem de perto e a de não escrever nada", () => {
   const achar = (nome) => BIBLIOTECA.find((c) => c.nome === nome);
   const regras = regrasDosComandos([achar("Releitura de artista"), achar("Frase criada pela IA")]);
-  assert.deepEqual(regras, { solta: false, releitura: true, criarFrase: true });
+  assert.deepEqual(regras, { solta: false, releitura: true, criarFrase: true, usar: "" });
   const base = { arte: PADRAO.arte, area: PADRAO.arte, pixels: pixelsDaArte(230, 95), inspiracoes: 1 };
   for (const montar of [montarPromptArte, montarPromptLado]) {
     assert.match(montar({ ...base, ...regras }), /NOT A COPY[\s\S]*/);
@@ -285,5 +285,26 @@ test("releitura e frase da IA: trocam a regra de seguir a imagem de perto e a de
     assert.doesNotMatch(montar({ ...base, ...regras }), /no text at all|closely|undefined/);
     assert.match(montar(base), /no text at all/);
     assert.doesNotMatch(montar(base), /NOT A COPY|you write the phrase/);
+  }
+});
+
+test("comandos: seções, avisos de combinação e uso parcial da imagem", () => {
+  const achar = (...nomes) => nomes.map((n) => BIBLIOTECA.find((c) => c.nome === n) ?? assert.fail(n));
+  const cfg = normalizarConfig({});
+  assert.deepEqual([...new Set(GRUPOS.map((g) => secaoDoGrupo(cfg, g)))], NOMES_SECOES);
+  assert.equal(secaoDoGrupo(normalizarConfig({ gruposNomes: { Cores: "Paletas" } }), "Paletas"), "Visual");
+  assert.equal(secaoDoGrupo(cfg, "Loja"), "Meus");
+  assert.ok(BIBLIOTECA.every((c) => c.nome.length <= 32 && c.grupo));
+  assert.equal(new Set(BIBLIOTECA.map((c) => c.nome)).size, BIBLIOTECA.length, "nomes repetidos");
+  assert.deepEqual(avisosDeCombinacao(achar("Aquarela", "Tons pastel", "Branco limpo", "Bordas sem corte", "Letra cursiva")), []);
+  assert.equal(avisosDeCombinacao(achar("Bordas sem corte", "Madeira")).length, 1);
+  assert.equal(avisosDeCombinacao(achar("Sem texto", "Bom dia")).length, 1);
+  assert.equal(avisosDeCombinacao(achar("Aquarela", "Bordado")).length, 1);
+  assert.equal(avisosDeCombinacao([{ id: "x", base: achar("Minimalista")[0].id }, ...achar("Cheia de elementos")]).length, 1);
+  // todo nome citado nas regras existe na biblioteca
+  for (const nome of ["Frase engraçada da IA", "Frase emocionante da IA", "Trocadilho da IA"]) assert.ok(regrasDosComandos(achar(nome)).criarFrase);
+  const base = { arte: PADRAO.arte, area: PADRAO.arte, pixels: pixelsDaArte(230, 95), inspiracoes: 1 };
+  for (const [nome, marca] of [["Só o estilo da imagem", /ONLY the drawing style/], ["Só o tema da imagem", /ONLY the theme and the characters/], ["Outra versão para coleção", /same collection/]]) {
+    for (const montar of [montarPromptArte, montarPromptLado]) assert.match(montar({ ...base, ...regrasDosComandos(achar(nome)) }), marca);
   }
 });

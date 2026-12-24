@@ -17,7 +17,14 @@ const RELEITURA = [
   "Never reproduce its figures, text, logos, signatures or known characters. If the instructions ask to portray the person or pet in the photo, keep only that likeness and change everything else.",
 ].join(" ");
 
-export function montarPromptArte({ comandos = [], extra = "", arte, pixels, inspiracoes = 0, solta = false, releitura = false, criarFrase = false }) {
+// Quando o comando pede só uma parte da imagem anexada, no lugar de seguir tudo de perto.
+const USAR = {
+  estilo: "INSPIRATION: take ONLY the drawing style of the attached reference (technique, line, texture, finish). Ignore its subject, characters, scene, layout and text: the subject comes from the instructions.",
+  tema: "INSPIRATION: take ONLY the theme and the characters of the attached reference. Draw them in another illustration style, in a new scene, new poses and a new layout. Do not copy its text.",
+  colecao: "INSPIRATION: the attached reference is another piece of the same collection. Match its drawing style, palette, lettering style and type of composition, so both look like siblings, but draw a DIFFERENT subject, the one in the instructions. Do not copy its text or figures.",
+};
+
+export function montarPromptArte({ comandos = [], extra = "", arte, pixels, inspiracoes = 0, solta = false, releitura = false, criarFrase = false, usar = "" }) {
   const instrucoes = [...comandos, extra]
     .map((t) => String(t || "").trim())
     .filter(Boolean);
@@ -32,7 +39,7 @@ export function montarPromptArte({ comandos = [], extra = "", arte, pixels, insp
     criarFrase ? FRASE : "TEXT: write only the text explicitly requested in the instructions below, spelled exactly as given (Brazilian Portuguese, with accents). If no text is requested, the art has no text at all.",
   ];
   if (inspiracoes > 0 && !releitura) {
-    partes.push(
+    partes.push(USAR[usar] ||
       `INSPIRATION: the ${inspiracoes > 1 ? `${inspiracoes} attached images are` : "attached image is"} the reference. Follow its theme, subject, style, color palette and mood closely, but recompose it as a new artwork shaped for this horizontal mug band.`,
     );
   }
@@ -63,7 +70,7 @@ export function montarPromptMockup(lado, referencia = true) {
 }
 
 /** Um só lado da caneca, para quando cada lado é criado separadamente. */
-export function montarPromptLado({ comandos = [], extra = "", area, pixels, inspiracoes = 0, solta = false, releitura = false, criarFrase = false }) {
+export function montarPromptLado({ comandos = [], extra = "", area, pixels, inspiracoes = 0, solta = false, releitura = false, criarFrase = false, usar = "" }) {
   const instrucoes = [...comandos, extra].map((t) => String(t || "").trim()).filter(Boolean);
   const partes = [
     "Create ONE flat, print-ready artwork for sublimation printing on ONE SIDE of a white ceramic 350 ml (11 oz) mug.",
@@ -75,7 +82,7 @@ export function montarPromptLado({ comandos = [], extra = "", area, pixels, insp
     criarFrase ? FRASE : "TEXT: write only the text explicitly requested below, spelled exactly as given (Brazilian Portuguese). If no text is requested, no text at all.",
     "Ignore any instruction about the other side of the mug or about wrapping around it: this image is only one side.",
   ];
-  if (inspiracoes > 0 && !releitura) partes.push("INSPIRATION: follow the theme, subject, style and palette of the attached reference, recomposed for this format.");
+  if (inspiracoes > 0 && !releitura) partes.push(USAR[usar] || "INSPIRATION: follow the theme, subject, style and palette of the attached reference, recomposed for this format.");
   if (instrucoes.length) partes.push("OWNER INSTRUCTIONS (highest priority, Portuguese):\n" + instrucoes.map((t) => `- ${t}`).join("\n"));
   return partes.join("\n\n");
 }
