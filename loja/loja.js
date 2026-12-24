@@ -88,7 +88,7 @@ const corDe = (m) => CORES[modelos.indexOf(m) % CORES.length];
 
 function oQueTroca(m) {
   const nomes = [...new Set(m.personalizar.map((c) => c.rotulo.toLowerCase()))];
-  return "Troque: " + nomes.join(", ");
+  return !nomes.length ? "Arte pronta" : "Troque: " + nomes.join(", ");
 }
 
 function cartao(m) {
@@ -185,8 +185,8 @@ function seletor(qtd, aoMudar, nome) {
 }
 
 async function colocarNoCarrinho(a) {
-  if (a.ocupado) return;
-  if (!a.tela.confere.checked) { recado("Confira os nomes e marque a caixinha antes de continuar."); return; }
+  if (a.ocupado || !a.escolhida) return;
+  if (!a.tela.confere.checked) { recado("Confira a arte e marque a caixinha antes de continuar."); return; }
   const { registro } = a.escolhida;
   if (a.cena && !registro.foto) {
     girar(a, a.giro.inicio);
@@ -200,6 +200,7 @@ async function colocarNoCarrinho(a) {
 function telaDoModelo(a) {
   const { modelo } = a;
   const t = (a.tela = {});
+  const troca = modelo.personalizar.length > 0; // sem campos, a caneca é vendida como está
   t.arte = el("img", { alt: "Arte aberta" });
   t.andamento = el("i");
   t.gerando = el("div", { class: "gerando", hidden: true, role: "status" }, "Criando a sua arte. Leva até um minuto.", el("div", { class: "barra" }, t.andamento));
@@ -217,8 +218,8 @@ function telaDoModelo(a) {
     if (t.linhaAceite.hidden) t.aceite.checked = false;
   };
   t.confere = el("input", { type: "checkbox" });
-  t.pronto = el("div", { class: "ok", hidden: true }, el("h3", {}, "Ficou do seu jeito?"), t.versoes,
-    el("label", { class: "check" }, t.confere, "Conferi os nomes e aprovo esta arte para impressão."),
+  t.pronto = el("div", { class: "ok", hidden: true }, troca && el("h3", {}, "Ficou do seu jeito?"), t.versoes,
+    el("label", { class: "check" }, t.confere, troca ? "Conferi os nomes e aprovo esta arte para impressão." : "Vi a arte e quero a caneca assim."),
     el("div", { class: "lin" }, seletor(1, (n) => { a.qtd = n; }, modelo.titulo),
       el("button", { class: "escuro largo", type: "button", onclick: () => colocarNoCarrinho(a) }, "Colocar no carrinho")));
   $("#personalizar").replaceChildren(
@@ -228,7 +229,7 @@ function telaDoModelo(a) {
       el("div", {},
         el("h1", { tabindex: "-1", style: "font-size:clamp(30px,4vw,42px)" }, modelo.titulo),
         el("p", { class: "preco" }, PRECO, " ", el("small", {}, "caneca de cerâmica, 350 ml")),
-        el("form", { class: "campos", novalidate: true, onsubmit: (e) => { e.preventDefault(); gerar(a); } },
+        troca && el("form", { class: "campos", novalidate: true, onsubmit: (e) => { e.preventDefault(); gerar(a); } },
           modelo.personalizar.map((c) => campoDoCliente(a, c)), t.linhaAceite, t.erro, t.gerar, t.tentativas),
         t.pronto)));
   ligarGiro(a);
@@ -402,6 +403,7 @@ async function abrirModelo(id) {
   telaDoModelo(a);
   renderTentativas(a);
   $("h1", $("#personalizar")).focus({ preventScroll: true });
+  if (!modelo.personalizar.length) { await abrirPronta(a); return; }
   lerTentativas(a);
   // artes já criadas neste aparelho voltam, mesmo que a página tenha sido fechada
   a.versoes = artesDoModelo(id).map((registro) => ({ registro, url: URL.createObjectURL(registro.arte) }));
@@ -410,6 +412,20 @@ async function abrirModelo(id) {
     else await vestirCaneca(a, await baixarArte(modelo.arte), urlArquivo(modelo.arte));
   }
   catch (erro) { if (a === aberto) mostrarErro(a, erro.message); }
+}
+
+/** Caneca vendida como está: a arte do modelo já vai para o carrinho. */
+async function abrirPronta(a) {
+  const { modelo } = a;
+  try {
+    const arte = await baixarArte(modelo.arte);
+    await vestirCaneca(a, arte, urlArquivo(modelo.arte));
+    if (a !== aberto) return;
+    a.escolhida = { registro: artesDoModelo(modelo.id).find((r) => !r.resumo.length)
+      ?? { id: crypto.randomUUID(), modelo: modelo.id, titulo: modelo.titulo, resumo: [], medidas: modelo.medidas, criada: Date.now(), qtd: 0, arte, foto: null } };
+    a.tela.versoes.hidden = true;
+    a.tela.pronto.hidden = false;
+  } catch (erro) { if (a === aberto) recado(erro.message); }
 }
 
 // ---------- carrinho ----------

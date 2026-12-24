@@ -43,7 +43,7 @@ O botão **Imprimir** (na aba Criar ou na Vitrine) abre uma prévia da folha. O 
 
 ## Modelos e personalização
 
-Na Vitrine, cada arte tem título, categoria e tags. Em **Personalização** se assinala o que o cliente poderá trocar (nome, frase, data, personagem ou outro detalhe), marcando na arte onde fica e escrevendo a instrução que ele vai ler. **Usar como modelo** marca a arte para o futuro site público. **Testar como cliente** mostra só os campos assinalados e gera a arte personalizada.
+Na Vitrine, cada arte tem título, categoria e tags. Em **Personalização** se assinala o que o cliente poderá trocar (nome, frase, data, personagem ou outro detalhe), marcando na arte onde fica e escrevendo a instrução que ele vai ler. **Mostrar no site** e **Esconder do site**, em cada arte da Vitrine, decidem o que aparece na loja; sem nada assinalado em Personalização, a caneca é vendida como está. **Testar como cliente** mostra só os campos assinalados e gera a arte personalizada.
 
 O pedido para a IA sai de `site/lib/modelo.js`: textos são cobertos na arte antes do envio, personagens vão com a foto ou a descrição, e só o que foi respondido muda.
 

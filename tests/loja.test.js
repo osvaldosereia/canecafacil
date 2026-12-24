@@ -52,10 +52,13 @@ test("vitrine: exemplos só enquanto não há modelo de verdade, e sem dados int
     { id: "a2", titulo: "Sem campos", categoria: "", tags: [], medidas: null, personalizar: [] },
   ];
   const { modelos } = (await pedir({ acao: "modelos" })).dados;
-  assert.deepEqual(modelos.map((m) => m.id), ["a1"]);
+  assert.deepEqual(modelos.map((m) => m.id), ["a1", "a2"]); // sem campos, é vendida como está
+  assert.deepEqual(modelos[1].personalizar, []);
   assert.equal(modelos[0].arte, "a1/arte.webp");
   assert.deepEqual(modelos[0].medidas, { largura: 210, altura: 95 });
   assert.match(chamadas[0].url, /modelo=is\.true&excluida_em=is\.null/);
+  assert.equal((await pedir(pedido({ modelo: "a2" }))).status, 400);
+  assert.ok(!chamouIA() && !contagens().length, "caneca sem campos não gasta tentativa nem IA");
 });
 
 test("personaliza: conta antes da IA e o pedido é montado no servidor", async () => {

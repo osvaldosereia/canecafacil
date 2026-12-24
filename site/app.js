@@ -752,7 +752,7 @@ function renderVitrine() {
   $("#chips-categorias").hidden = !itens.length;
   $("#chips-categorias").replaceChildren(
     chip(`Todas (${itens.length})`, ""),
-    ...(modelos ? [botao(`Modelos (${modelos})`, filtro.modelos, () => { filtro.modelos = !filtro.modelos; })] : []),
+    ...(modelos ? [botao(`No site (${modelos})`, filtro.modelos, () => { filtro.modelos = !filtro.modelos; })] : []),
     ...categorias.map((c) => chip(`${c} (${contagem[c]})`, c)),
     ...tags.map(([t, n]) => botao(`#${t} (${n})`, filtro.tag === t, () => { filtro.tag = filtro.tag === t ? "" : t; })),
   );
@@ -764,14 +764,34 @@ function renderVitrine() {
   $("#vitrine").replaceChildren(...filtrados.map((item) => {
     const img = el("img", { src: urlArquivo(item.arquivos.miniatura), alt: item.titulo, loading: "lazy" });
     img.addEventListener("error", () => { img.src = urlArquivo(item.arquivos.mockup); }, { once: true });
-    return el("button", { type: "button", class: "card", onclick: () => abrirDetalhe(item) },
+    return el("div", { class: "card-vitrine" }, el("button", { type: "button", class: "card", onclick: () => abrirDetalhe(item) },
       img,
       item.arquivos.video ? el("span", { class: "tem-video" }, icone("video"), "Vídeo") : null,
-      item.modelo ? el("span", { class: "selo-modelo" }, "Modelo") : null,
+      item.modelo ? el("span", { class: "selo-modelo" }, "No site") : null,
       el("div", { class: "info" },
         el("b", {}, item.titulo),
-        el("span", {}, `${item.categoria || "Sem categoria"} · ${new Date(item.criadoEm).toLocaleDateString("pt-BR")}`)));
+        el("span", {}, `${item.categoria || "Sem categoria"} · ${new Date(item.criadoEm).toLocaleDateString("pt-BR")}`))), botaoDoSite(item, () => $(`[data-no-site="${item.id}"]`)?.focus()));
   }));
+}
+
+/** Botão que mostra a caneca no site público ou a esconde. */
+function botaoDoSite(item, depois) {
+  return el("button", { type: "button", class: "no-site", "data-no-site": item.id, "aria-label": `${item.modelo ? "Esconder do site" : "Mostrar no site"}: ${item.titulo}`, onclick: async () => {
+    if (await mostrarNoSite(item.id, !item.modelo)) depois();
+  } }, icone(item.modelo ? "esconder" : "olho"), item.modelo ? "Esconder do site" : "Mostrar no site");
+}
+
+function mostrarNoSite(id, modelo) {
+  return ocupado("Salvando…", async () => {
+    const { titulo, categoria, personalizar } = estado.itens.find((i) => i.id === id);
+    await chamar({ acao: "editar", id, titulo, categoria, modelo });
+    estado.itens = estado.itens.map((i) => (i.id === id ? { ...i, modelo } : i));
+    renderVitrine();
+    aviso(modelo
+      ? `"${titulo}" está no site${personalizar?.length ? "." : ", como arte pronta. Para o cliente trocar algo, abra a arte e use Personalização."}`
+      : estado.itens.some((i) => i.modelo) ? `"${titulo}" saiu do site.` : `"${titulo}" saiu do site. Sem nenhuma caneca sua, ele mostra as de exemplo.`);
+    return true;
+  });
 }
 
 function nomeArquivo(item, sufixo) {
@@ -810,11 +830,14 @@ function abrirDetalhe(item) {
         el("div", { class: "botoes acoes" },
           acao("Imprimir", () => imprimir({ id: item.id, nome: nomeArquivo(item, "arte").replace(/-arte$/, ""), rotulo: item.titulo, carregar: arte }, item.medidas), { cls: "primario", desenho: "imprimir" }),
           acao(item.arquivos.video ? "Ver vídeo" : "Vídeo girando", () => videoDoItem(item, m, umLado ? "dir" : "unica"), { desenho: "video" })),
-        el("h3", {}, "Modelo para o site público"),
-        el("p", { class: "mini" }, item.personalizar?.length
-          ? `O cliente pode trocar: ${item.personalizar.map((c) => c.rotulo).join(", ")}.${item.modelo ? "" : " Ainda não está marcada como modelo."}`
-          : "Assinale o que o cliente poderá trocar nesta arte."),
-        el("div", { class: "botoes" }, acao("Personalização", () => {
+        el("h3", {}, "Site público"),
+        el("p", { class: "mini" }, item.modelo ? "Aparece no site. " : "Não aparece no site. ", item.personalizar?.length
+          ? `O cliente pode trocar: ${item.personalizar.map((c) => c.rotulo).join(", ")}.`
+          : "É vendida como está. Em Personalização você escolhe o que o cliente pode trocar."),
+        el("div", { class: "botoes" }, botaoDoSite(item, () => {
+          abrirDetalhe(estado.itens.find((i) => i.id === item.id));
+          $("#detalhe .no-site").focus();
+        }), acao("Personalização", () => {
           $("#detalhe").close();
           abrirModelo({ item, medidas: m, lado: umLado ? "dir" : "unica" });
         }, { desenho: "marcar" })),

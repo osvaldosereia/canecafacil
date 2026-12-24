@@ -42,9 +42,7 @@ type Modelo = { id: string; titulo: string; categoria: string; tags: string[]; p
 async function lerModelos(): Promise<Modelo[]> {
   const linhas = await banco("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,medidas&modelo=is.true&excluida_em=is.null&order=criado_em.desc&limit=500");
   if (!linhas.length) return EXEMPLOS;
-  return linhas
-    .filter((l: Modelo) => normalizarCampos(l.personalizar).length)
-    .map((l: Modelo) => ({ ...l, medidas: l.medidas ?? { largura: 210, altura: 95 }, arte: `${l.id}/arte.webp`, miniatura: `${l.id}/miniatura.webp` }));
+  return linhas.map((l: Modelo) => ({ ...l, medidas: l.medidas ?? { largura: 210, altura: 95 }, arte: `${l.id}/arte.webp`, miniatura: `${l.id}/miniatura.webp` }));
 }
 
 /** O que o cliente precisa ver de cada modelo. */
@@ -103,6 +101,7 @@ async function personalizar(pedido: Record<string, unknown>, req: Request) {
   const modelo = (await lerModelos()).find((m) => m.id === pedido.modelo);
   if (!modelo) throw new Erro(404, "Este modelo saiu da loja.");
   const campos = normalizarCampos(modelo.personalizar);
+  if (!campos.length) throw new Erro(400, "Esta caneca é vendida como está. Atualize a página.");
   const respostas = Object.fromEntries(campos.map((c: { id: string }) => {
     const r = (pedido.respostas as Record<string, { texto?: unknown; foto?: unknown }> | undefined)?.[c.id];
     return [c.id, { texto: typeof r?.texto === "string" ? r.texto : "", foto: r?.foto === true }];
