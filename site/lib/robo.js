@@ -4,7 +4,7 @@ export const INTERVALOS = [1, 2, 3, 4, 6, 12, 24]; // horas
 export const NOTAS = { 6: "Aceitar mais artes", 7: "Normal", 8: "Só as muito boas" };
 export const MAX_DIA = 24;
 
-export const OPCOES_PADRAO = Object.freeze({ intervalo: 1, limite: MAX_DIA, personalizaveis: 85, nota: 7, pedido: "", evitar: "" });
+export const OPCOES_PADRAO = Object.freeze({ intervalo: 1, limite: MAX_DIA, nota: 7, pedido: "", evitar: "" });
 
 const inteiro = (v, min, max, padrao) => (Number.isFinite(Number(v)) && v !== "" && v !== null ? Math.round(Math.min(max, Math.max(min, Number(v)))) : padrao);
 const texto = (v, maximo) => (typeof v === "string" ? v.trim().slice(0, maximo) : "");
@@ -15,7 +15,6 @@ export function normalizarOpcoes(o) {
   return {
     intervalo: INTERVALOS.includes(Number(o?.intervalo)) ? Number(o.intervalo) : p.intervalo,
     limite: inteiro(o?.limite, 1, MAX_DIA, p.limite),
-    personalizaveis: inteiro(o?.personalizaveis, 0, 100, p.personalizaveis),
     nota: NOTAS[o?.nota] ? Number(o.nota) : p.nota,
     pedido: texto(o?.pedido, 1000), evitar: texto(o?.evitar, 500),
   };

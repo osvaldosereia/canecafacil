@@ -31,9 +31,9 @@ const ESTILOS = BIBLIOTECA.filter((c) => c.grupo === "Estilo do desenho" && !["A
 export function encomendar({ pedida, estrategia, recentes = [], acaso = Math.random }) {
   const novo = (nomes, chave, quantos) => { const usados = recentes.slice(0, quantos).map((s) => s?.[chave]); const l = nomes.filter((n) => !usados.includes(n)); return l[Math.floor(acaso() * l.length)]; };
   const [campos, troca] = TROCAS[estrategia.troca] ?? TROCAS.nada;
-  const { id, nome, para_quem, caminho, frase, visual, estilo, jeito } = estrategia;
+  const { id, nome, para_quem, caminho, frase, visual, estilo, jeito, fiel } = estrategia;
   return {
-    tema: pedida.texto, assunto: pedida.texto, orientacoes: pedida.orientacoes ?? "", imagem: pedida.imagem ?? "", leitura: pedida.leitura ?? "", estrategia: { id, nome, para_quem, caminho, frase, visual }, estilo, jeito, campos, troca,
+    tema: pedida.texto, assunto: pedida.texto, orientacoes: pedida.orientacoes ?? "", imagem: pedida.imagem ?? "", estrategia: { id, nome, para_quem, caminho, frase, visual }, ...(fiel ? { fiel } : {}), estilo, jeito, campos, troca,
     outras: (pedida.estrategias ?? []).filter((e) => e.id !== id).map((e) => `${e.nome}: ${e.caminho}`),
     pessoa: novo(NOMES, "pessoa", 30), pet: novo(NOMES_DE_PET, "pet", 15),
   };
@@ -43,23 +43,16 @@ const lista = (items, mais = {}) => ({ type: "array", items, ...mais });
 const objeto = (properties) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
 const T = { type: "string" };
 const PROIBIDO = "PROIBIDO: personagens, filmes, séries, jogos, músicas, times, marcas, logotipos, produtos de marca, pessoas reais ou famosas, letras de música, citações de autores. Santos e figuras religiosas tradicionais podem, desenhados com respeito e com os seus símbolos de sempre; versículos também. Fora ainda: palavrão, sexo, política, bebida ou cigarro para crianças, estereótipos ofensivos.";
-/** Quando o tema é uma imagem: ela é a primeira anexada (ou a segunda, na revisão). */
-const daImagem = ({ assunto, leitura, opcoes }) => [
-  "IMAGEM DE INSPIRAÇÃO: o dono da loja anexou uma imagem e quer canecas bem próximas dela: mesmo assunto, mesmo tipo de personagem ou objeto, mesma técnica de desenho, cores, letras e clima. Lado a lado, parecem da mesma coleção. É um desenho novo: muda a pose, a cena, a frase, os detalhes e a arrumação na caneca, sem decalcar. Entre inventar mais e ficar perto da imagem, fique perto. As dicas gerais daqui valem no que não contrariar isso.",
-  leitura && `O QUE HÁ NA IMAGEM: ${assunto}. ${leitura}`,
-  "Se a imagem é foto de um produto ou print de tela, só interessa a estampa. Marca-d'água, assinatura, nome de usuário e logotipo ficam de fora. Personagem conhecido, marca ou famoso vira uma figura original no mesmo estilo e clima.",
-  PROIBIDO,
-  opcoes.pedido && `PEDIDO DO DONO PARA TODAS AS ARTES (siga quando não afastar da imagem): ${opcoes.pedido}`,
-  opcoes.evitar && `O DONO DA LOJA NÃO QUER: ${opcoes.evitar}`,
-];
-const doDono = ({ assunto, orientacoes, imagem, leitura, opcoes }) => imagem ? daImagem({ assunto, leitura, opcoes }) : [
+const doDono = ({ assunto, orientacoes, opcoes }) => [
   `TEMA DO DONO DA LOJA: ${assunto}`,
   orientacoes && `ORIENTAÇÕES DO DONO PARA ESTE TEMA (mandam em tudo: cumpra cada uma, mesmo que contrariem as dicas gerais daqui): ${orientacoes}`,
   "Se o próprio tema já diz onde fica cada coisa, o estilo, a frase ou a cor, isso também é ordem.",
-  PROIBIDO,
+  PROIBIDO, TEXTO_DO_DONO,
   opcoes.pedido && `PEDIDO DO DONO PARA TODAS AS ARTES (siga sempre que couber no tema): ${opcoes.pedido}`,
   opcoes.evitar && `O DONO DA LOJA NÃO QUER: ${opcoes.evitar}`,
 ];
+/** O dono não quer frase inventada: a loja escreve o que ele escreveu, ou um texto consagrado, ou nada. */
+const TEXTO_DO_DONO = 'TEXTO (ordem do dono, vale mais que qualquer dica daqui): o robô não inventa frases. (1) Se o tema ou as orientações dão a frase, use-a palavra por palavra em todas as artes. (2) Se pedem uma frase sem dizer qual, use um texto curto que já existe, é conhecido de todos e fala diretamente do tema: a jaculatória ou a invocação do santo ("Santa Rita de Cássia, rogai por nós"), um versículo curto com a referência, um ditado popular ou a saudação da data ("Feliz Dia dos Professores"). Confira a redação: na dúvida, use o mais simples. (3) Se não pedem frase, a arte não tem texto. Nunca: trocadilho, mensagem poética, conselho ou piada criados por você.';
 
 /** Categorias da equipe em que o robô pode pôr as artes. */
 export const categoriasDoRobo = (todas) => todas.filter((c) => !/famos|empresa|time/i.test(c));
@@ -67,10 +60,9 @@ export const categoriasDoRobo = (todas) => todas.filter((c) => !/famos|empresa|t
 const NOTAS = { venda: "alguém compraria na hora para dar de presente ou para si, e sabe para quem é", originalidade: "surpreende e não parece caneca que já se viu mil vezes",
   leitura: "entende-se em 2 segundos, a um metro de distância, em cada lado da caneca", casamento: "estilo, cores e letras nasceram para esta ideia, e não serviriam para qualquer outra",
   vitrine: "destaca-se e fica diferente das canecas que já estão na vitrine" };
-const NOTAS_DA_IMAGEM = { ...NOTAS, proximidade: "quem viu a imagem de inspiração reconhece o assunto, o estilo, as cores e o clima, e mesmo assim vê um desenho novo" };
 const O_QUE_VENDE = `O QUE FAZ UMA CANECA VENDER
 - É específica: fala de um tipo de pessoa e de um momento real ("quem corrige prova no domingo"), e não de "professores" em geral. A pessoa pensa "isso é a cara de fulano".
-- Tem uma ideia só: um achado de humor, de afeto ou de beleza, que o desenho e a frase contam juntos. A frase não descreve o desenho, ela completa.
+- Tem uma ideia só, de humor, de afeto ou de beleza, e o desenho a conta sozinho.
 - Tem visual de quem entende do assunto: poucas cores bem escolhidas (3 a 5), um elemento dominante, contraste forte, letra com personalidade. Bonita na estante mesmo para quem não lê a frase.
 - Impressa em porcelana, funciona o que é grande e limpo. Detalhe miúdo, sombra suja e muitos elementos somem.
 - Cansado, evite: xícara fumegante sem motivo, coraçõezinhos e florzinhas para encher espaço, fundo bege com folhas, bichinho fofo sorrindo parado, "amor de mãe", "movida a café", "melhor pai do mundo".`;
@@ -79,7 +71,6 @@ const visualDe = { cores: T, letras: T }; // o estilo e a composição já vêm 
 
 /** Estrategista: lê o tema e as orientações e traça `quantas` caminhos diferentes. `ja`: os que o tema já tem; `recentes`: visuais das últimas canecas. */
 export function pedidoDasEstrategias({ tema, orientacoes = "", troca = "", quantas, opcoes = OPCOES_PADRAO, ja = [], recentes = [] }) {
-  const trocam = Math.round(quantas * opcoes.personalizaveis / 100);
   const escolha = (nomes) => ({ type: "string", enum: nomes });
   return {
     esquema: objeto({ regras: lista(T), publico: T, analise: T, estrategias: lista(objeto({ nome: T, para_quem: T, caminho: T, frase: T, visual: T, estilo: escolha(ESTILOS.map((e) => e.nome)), jeito: escolha(JEITOS), troca: escolha(TROCAS[troca] ? [troca] : Object.keys(TROCAS)) })) }),
@@ -87,56 +78,73 @@ export function pedidoDasEstrategias({ tema, orientacoes = "", troca = "", quant
       `Você é o estrategista de produto de uma loja brasileira de canecas para presente. O dono escreveu um tema e quer ${quantas} ${quantas === 1 ? "arte" : "artes"}. Analise o tema e trace ${quantas === 1 ? "a estratégia da arte" : `${quantas} estratégias, uma para cada arte`}.`,
       ...doDono({ assunto: tema, orientacoes, opcoes }), O_QUE_VENDE, BORDAS,
       'PRIMEIRO, ANALISE. "regras": cada ordem do dono, uma por item, com as palavras dele e sem inventar nenhuma; o que vale para todas as artes vale para todas as estratégias. "publico": quem compra este tema, para quem e em que ocasião. "analise": em até 50 palavras e linguagem simples, para o dono conferir, o que você entendeu e em que as artes vão mudar entre si.',
-      `DEPOIS, AS ESTRATÉGIAS. São exatamente ${quantas}. Todas cumprem as regras; no que as regras deixam livre, cada uma é uma caneca que venderia para um motivo diferente: mude quem recebe, a ocasião, a emoção, o momento retratado, o tipo de frase, o estilo e as cores. Trocar só a cor ou o sinônimo não é outra estratégia. Se o dono fixou a arrumação ou o estilo, repita-os em todas e varie o resto.`,
-      '"nome": 2 a 5 palavras. "para_quem": quem ganha e de quem. "caminho": o que esta arte conta e o que a separa das outras, em até 40 palavras. "frase": o rumo da frase (tom e assunto), ou a frase exata se o dono deu uma, ou "sem texto". "visual": clima, cores e elemento principal, em até 25 palavras. "estilo" e "jeito": o desenho e a arrumação que melhor servem a este caminho, sem repetir entre as estratégias quando as regras permitirem.',
-      TROCAS[troca] ? `"troca": o dono já decidiu: ${troca}. As estratégias contam com isso.` : `"troca": o que o cliente poderá trocar. A loja prefere artes personalizáveis: mire em ${trocam} de ${quantas}, desde que a troca seja natural no tema e não quebre nenhuma regra do dono; se ele disse o que é ou não personalizável, vale o que ele disse. "foto e nome" só quando a figura principal pode ser o próprio cliente, um parente ou um pet; nunca para trocar um santo ou outra figura do tema. "nome" pode ser uma dedicatória curta junto da frase.`,
+      `DEPOIS, AS ESTRATÉGIAS. São exatamente ${quantas}. Todas cumprem as regras; no que as regras deixam livre, cada uma é uma caneca que venderia para um motivo diferente: mude quem recebe, a ocasião, a emoção, o momento retratado, o estilo e as cores. Trocar só a cor ou o sinônimo não é outra estratégia. Se o dono fixou a arrumação ou o estilo, repita-os em todas e varie o resto.`,
+      '"nome": 2 a 5 palavras. "para_quem": quem ganha e de quem. "caminho": o que esta arte conta e o que a separa das outras, em até 40 palavras. "frase": o texto exato da arte, conforme a regra do TEXTO, ou "sem texto". "visual": clima, cores e elemento principal, em até 25 palavras. "estilo" e "jeito": o desenho e a arrumação que melhor servem a este caminho, sem repetir entre as estratégias quando as regras permitirem.',
+      TROCAS[troca] ? `"troca": o dono já decidiu: ${troca}. As estratégias contam com isso.` : `"troca": o que o cliente poderá trocar. Só se o tema ou as orientações pedem nome, foto, caricatura ou personalização; do contrário, "nada". "foto e nome" só quando a figura principal pode ser o próprio cliente, um parente ou um pet; nunca para trocar um santo ou outra figura do tema.`,
       ja.length > 0 && `ESTRATÉGIAS QUE ESTE TEMA JÁ TEM (as novas vão por outros caminhos):\n${ja.map((e) => `- ${e.nome}: ${e.caminho} (${e.estilo}; ${e.jeito})`).join("\n")}`,
       recentes.length > 0 && `VISUAIS DAS ÚLTIMAS CANECAS DA LOJA (evite repetir):\n${recentes.slice(0, 12).map((s) => `- ${deUmaLinha(s)}`).join("\n")}`,
     ].filter(Boolean).join("\n\n"),
   };
 }
 
-/** O estrategista diante de uma imagem de inspiração: primeiro lê, depois traça `quantas` variações próximas dela. */
-export function pedidoDasVariacoes({ quantas, opcoes = OPCOES_PADRAO, ja = [] }) {
-  const trocam = Math.round(quantas * opcoes.personalizaveis / 100);
+/**
+ * Imagem do dono: ele gostou dela como é. A IA copia o texto que já existe (ou nenhum) e redesenha a mesma figura em outra pose.
+ * `detalhes`: a frase ou a troca que o dono pediu para esta imagem, se pediu.
+ */
+export function pedidoDaImagem({ quantas, categorias, detalhes = {}, opcoes = OPCOES_PADRAO, ja = [] }) {
   return {
-    esquema: objeto({ assunto: T, leitura: T, analise: T, estrategias: lista(objeto({ nome: T, para_quem: T, caminho: T, frase: T, visual: T, estilo: T, jeito: T, troca: { type: "string", enum: Object.keys(TROCAS) } })) }),
+    esquema: objeto({ assunto: T, leitura: T, textos: lista(T), nome: T, letras: T, cores: T, estilo: T, categoria: { type: "string", enum: categorias }, tags: lista(T), artes: lista(objeto({ titulo: T, muda: T, desenho: T })) }),
     texto: [
-      `Você é o estrategista de produto de uma loja brasileira de canecas para presente. O dono anexou uma imagem de que gostou, sem escrever nada, e quer ${quantas} ${quantas === 1 ? "arte nova" : "artes novas"} a partir dela. Leia a imagem com atenção e trace ${quantas === 1 ? "a variação" : `${quantas} variações, uma para cada arte`}.`,
-      ...daImagem({ opcoes }), O_QUE_VENDE, BORDAS,
-      'PRIMEIRO, LEIA. "assunto": do que se trata, em 3 a 10 palavras, como nome de tema. "leitura": em até 120 palavras e só com o que se vê, para um ilustrador que não verá a imagem: figura principal (o que é, pose, expressão, roupa, acessórios), outros elementos, técnica do desenho (traço, contorno, sombra, textura), cores com nome, fundo, arrumação, letras (tipo e lugar), o que o texto diz e a emoção. "analise": em até 40 palavras e linguagem simples, para o dono conferir, o que você viu, o que vai manter e o que vai mudar.',
-      `DEPOIS, AS VARIAÇÕES. São exatamente ${quantas}. Todas mantêm o assunto, a técnica, a família de cores e o clima da imagem. Cada uma muda uma ou duas coisas, diferentes das outras: a pose ou a ação, o momento da cena, a frase, um elemento de apoio, a arrumação na faixa ou quem recebe. Mudar o assunto ou a técnica é errado.`,
-      '"nome": 2 a 5 palavras. "para_quem": quem ganha e de quem. "caminho": o que fica igual à imagem e o que muda nesta arte, em até 40 palavras. "frase": a frase nova em português, no tom da que há na imagem e sem repeti-la, ou "sem texto" se a imagem não tem e não faz falta. "visual": cores e elemento principal, partindo da imagem, em até 25 palavras. "estilo": a técnica de desenho da imagem, descrita em até 15 palavras, igual em todas. "jeito": como o desenho ocupa a faixa horizontal da caneca, em até 15 palavras.',
-      `"troca": o que o cliente poderá trocar. A loja prefere artes personalizáveis: mire em ${trocam} de ${quantas}, desde que seja natural e não afaste da imagem. "foto e nome" só quando a figura principal é uma pessoa comum ou um pet, que pode virar o do cliente; nunca para trocar um santo ou outra figura do tema. "nome" pode entrar no lugar de um nome que já existe na imagem ou como dedicatória curta.`,
-      ja.length > 0 && `VARIAÇÕES QUE ESTA IMAGEM JÁ TEM (as novas mudam outras coisas):\n${ja.map((e) => `- ${e.nome}: ${e.caminho}`).join("\n")}`,
-    ].filter(Boolean).join("\n\n"),
-  };
-}
-
-/** Imagem do dono, no modo fiel: a IA copia o texto que já existe (ou nenhum) e só pensa em como o desenho se arruma na caneca. */
-export function pedidoDoPlanoFiel({ quantas = 1, opcoes = OPCOES_PADRAO, ja = [] } = {}) {
-  return {
-    esquema: objeto({ assunto: T, leitura: T, textos: lista(T), letras: T, cores: T, estilo: T, artes: lista(objeto({ titulo: T, muda: T, desenho: T })) }),
-    texto: [
-      `O dono de uma loja brasileira de canecas anexou uma estampa de que gostou. Prepare ${quantas === 1 ? "uma arte" : `${quantas} artes`} de caneca bem próxima dela. Ele gostou da imagem COMO ELA É: não melhore a ideia, não acrescente mensagem, não invente história, ocasião, presenteado, nome, frase nem trocadilho.`,
-      '"textos": o texto que faz parte da estampa, copiado letra por letra, na ordem de leitura, com as gírias, os erros de propósito e a língua em que está. Um item para cada frase ou bloco inteiro: não separe palavra por palavra, nem repita. Texto que é parte de um objeto do desenho (rótulo, placa, tela) também entra. Ficam de fora marca d\'água, assinatura, @ de usuário, loja, logotipo e o texto do aplicativo no print. Se a estampa não tem texto, a lista é vazia, e a arte também não terá nenhum.',
-      '"assunto": 3 a 8 palavras. "leitura": em até 80 palavras, só o que se vê: figura principal, pose, expressão, roupa, acessórios, outros elementos e o clima. "estilo": a técnica do desenho, em até 25 palavras. "cores": as cores principais, com nome, e onde estão. "letras": como são as letras (formato, cor, tamanho e lugar), ou "sem texto".',
-      `"artes": exatamente ${quantas}. "titulo": 2 a 4 palavras simples que dizem o que se vê, sem poesia. "muda": em uma linha, para o dono, o que muda em relação à imagem. "desenho": em até 90 palavras, para o ilustrador: a mesma figura, com a mesma atitude, e como a cena ocupa a faixa horizontal da caneca. Só pode mudar um pouco a pose ou o ângulo, a arrumação, e os enfeites que já existem na imagem, que podem se espalhar para preencher a faixa. ${quantas > 1 ? "Uma arte difere da outra pela pose e pela arrumação." : ""} Não escreva frases entre aspas em "desenho": diga só "o texto" e onde ele fica.`,
-      "A METADE ESQUERDA E A DIREITA aparecem em lados diferentes da caneca. Se há texto, a figura fica de um lado e o texto do outro, ou juntos no centro, se na imagem o texto está dentro da figura. Se não há texto, a cena se estende pelos dois lados, sem espaço reservado para letras.",
+      `O dono de uma loja brasileira de canecas anexou uma estampa de que gostou. Prepare ${quantas === 1 ? "uma arte" : `${quantas} artes`} de caneca da mesma família. Ele gostou da ideia COMO ELA É: não acrescente mensagem, história, ocasião, nome, frase nem trocadilho.`,
+      '"textos": o texto que faz parte da estampa, copiado letra por letra, na ordem de leitura, com as gírias, os erros de propósito e a língua em que está. Um item para cada frase ou bloco inteiro: não separe palavra por palavra nem repita. Texto que é parte de um objeto do desenho (rótulo, placa, tela) também entra. Ficam de fora marca d’água, assinatura, @ de usuário, loja, logotipo e o texto do aplicativo no print. Se a estampa não tem texto, a lista é vazia, e a arte também não terá nenhum. "nome": o nome próprio de pessoa ou de pet que aparece nesse texto como dono da caneca ou homenageado; vazio se não há, e nunca o de santo, de Jesus ou de personagem.',
+      '"assunto": 3 a 8 palavras; chame a figura pelo que ela é (Jesus, Nossa Senhora, gato preto). "leitura": em até 80 palavras, só o que se vê: figura principal, expressão, roupa, outros elementos e o clima, sem falar da pose nem da arrumação. "estilo": a técnica do desenho, em até 25 palavras. "cores": as principais, com nome, e onde estão. "letras": como são as letras (formato, cor, tamanho), ou "sem texto". "categoria": a que serve melhor. "tags": 4 a 8, minúsculas, que o cliente buscaria: assunto, estilo, para quem é.',
+      `"artes": exatamente ${quantas}. Cada uma é um DESENHO NOVO da mesma ideia, como se o mesmo ilustrador fizesse outra peça da coleção. FICA IGUAL: o assunto, o tipo de figura, a atitude, a graça, a técnica, as cores e o texto. MUDA, sempre: a pose e o ângulo da figura; dois ou três detalhes dela (padrão da roupa, formato do acessório, pelagem, penteado); e a arrumação. Lado a lado com a imagem, ninguém pode dizer que é o mesmo desenho. Símbolos de santo e gestos que são a própria graça da imagem continuam. ${quantas > 1 ? "Uma arte difere da outra pela pose e pela arrumação. " : ""}"titulo": 2 a 4 palavras simples que dizem o que se vê, sem poesia. "muda": em uma linha, para o dono, a pose e os detalhes que mudam. "desenho": em até 110 palavras, para o ilustrador: descreva a pose nova e os detalhes novos com precisão, e o que fica em cada metade da faixa. Não escreva textos entre aspas em "desenho": diga só "o texto" e onde ele fica.`,
+      "ARRUMAÇÃO: a faixa dá a volta na caneca, e a metade esquerda e a direita aparecem em lados diferentes. Nada importante fica bem no meio, porque ali seria visto partido. Com texto: a figura inteira numa metade e o texto na outra. Estampa que é só texto: o texto numa metade e os enfeites da imagem, maiores, na outra. Sem texto: a figura numa metade e, na outra, a mesma figura em segunda pose ou os elementos que já existem na imagem, grandes, com a cena ligando os dois lados. Fundo de cor vira uma mancha solta atrás da figura, bem menor que a faixa, longe do topo e das laterais.",
       BORDAS,
-      "Personagem de filme, desenho ou jogo, marca e pessoa famosa viram uma figura original no mesmo estilo. Santos e figuras religiosas podem, com respeito e com os seus símbolos.",
+      "Personagem de filme, desenho ou jogo, marca e pessoa famosa viram uma figura original no mesmo clima. Santos e figuras religiosas podem, com respeito e com os seus símbolos.",
+      detalhes.frase && `O DONO ESCREVEU A FRASE DESTA ARTE, no lugar da que houver na imagem: "${detalhes.frase}".`,
+      detalhes.outras && `ORIENTAÇÕES DO DONO PARA ESTA IMAGEM (mandam em tudo): ${detalhes.outras}`,
       opcoes.evitar && `O DONO DA LOJA NÃO QUER: ${opcoes.evitar}`,
-      ja.length > 0 && `ARTES QUE ESTA IMAGEM JÁ TEM (mude a pose ou a arrumação):\n${ja.map((e) => `- ${e.desenho}`).join("\n")}`,
+      ja.length > 0 && `ARTES QUE ESTA IMAGEM JÁ TEM (outra pose e outra arrumação):\n${ja.map((e) => `- ${e.fiel?.desenho ?? e.caminho}`).join("\n")}`,
     ].filter(Boolean).join("\n\n"),
   };
 }
 
-/** As linhas do prompt da arte no modo fiel. */
-export const comandosFieis = (plano, arte) => [
-  plano.assunto, `Na referência: ${plano.leitura}`, `Técnica: ${plano.estilo}`, `Cores: ${plano.cores}`, plano.textos.length > 0 && `Letras: ${plano.letras}`, arte.desenho,
-  plano.textos.length ? `Textos da arte, exatamente assim, uma vez cada, e nenhum outro: ${plano.textos.map((t) => `"${t}"`).join(" e ")}` : "Sem nenhum texto, letra ou número",
-].filter(Boolean);
-export const LETRA_FIEL = "TYPE SIZE: the lettering keeps the character it has in the reference and the same relation to the picture, but it must feel composed, with clear empty space around it: the whole text block is no wider than 45% of the canvas width and no taller than 65% of its height.";
+/** Arruma o plano de uma imagem no formato das estratégias. */
+export function lerPlanoDaImagem(r, { quantas, detalhes = {} }) {
+  const curto = (v, n) => String(v ?? "").trim().slice(0, n);
+  const daImagem = (r.textos ?? []).map((t) => curto(t, 240).replace(/\s+/g, " ")).filter(Boolean).slice(0, 6);
+  const textos = detalhes.frase ? [detalhes.frase] : daImagem;
+  const nome = curto(r.nome, 60);
+  const temNome = nome && textos.some((t) => letras(t).includes(letras(nome)));
+  const troca = detalhes.troca && TROCAS[detalhes.troca] ? detalhes.troca : temNome ? "nome" : "nada";
+  const comum = { assunto: curto(r.assunto, 200) || "Imagem", leitura: curto(r.leitura, 1000), textos, nome: temNome ? nome : "", letras: curto(r.letras, 300), cores: curto(r.cores, 300), estilo: curto(r.estilo, 300), categoria: r.categoria, tags: r.tags };
+  const estrategias = (r.artes ?? []).slice(0, quantas).filter((a) => a.titulo && a.desenho).map((a) => ({
+    id: crypto.randomUUID().slice(0, 8), nome: curto(a.titulo, 60), para_quem: "", caminho: curto(a.muda, 400), frase: textos.join(" / ") || "sem texto", visual: comum.cores, estilo: curto(r.estilo, 80), jeito: "", troca,
+    fiel: { ...comum, titulo: curto(a.titulo, 60), desenho: curto(a.desenho, 1500) },
+  }));
+  if (!estrategias.length) throw new Error("A IA não trouxe o plano da imagem.");
+  return { texto: comum.assunto, leitura: comum.leitura, analise: "", estrategias };
+}
+
+const DICAS = {
+  nome: ["Nome", "Escreva o nome que vai na caneca."], frase: ["Frase", "Escreva a frase que vai na caneca."], data: ["Data", "Escreva a data que vai na caneca."],
+  personagem: ["Foto", "Envie uma foto nítida, de frente ou de meio perfil."],
+};
+/** O pedido final de uma arte feita da imagem do dono: sai direto do plano, sem outra IA mexer no texto. */
+export function ideiaDaImagem({ fiel, campos, pessoa }, categorias) {
+  const textos = [...fiel.textos];
+  const atual = { nome: fiel.nome || pessoa, frase: textos[0] ?? "", data: "2026", personagem: fiel.assunto };
+  const troca = campos.filter((t) => atual[t]).map((tipo) => ({ tipo, rotulo: DICAS[tipo][0], instrucao: DICAS[tipo][1], atual: atual[tipo] }));
+  for (const c of troca) if (TIPOS[c.tipo].letras && !textos.some((t) => letras(t).includes(letras(c.atual)))) textos.push(c.atual);
+  return {
+    titulo: fiel.titulo, categoria: categorias.includes(fiel.categoria) ? fiel.categoria : "", tags: normalizarTags(fiel.tags), desenho: fiel.desenho, textos, porque: "",
+    campos: normalizarCampos(troca.map((c, i) => ({ ...c, id: `r${i + 1}`, obrigatorio: true, resposta: "ambos", area: null }))),
+  };
+}
+export const comandosDaImagem = (f) => [f.assunto, `O que há na referência: ${f.leitura}`, `Técnica: ${f.estilo}`, `Cores: ${f.cores}`, f.textos.length > 0 && `Letras: ${f.letras}`].filter(Boolean);
+/** A letra segue a da imagem, mas sem encher o lado da caneca. */
+export const LETRA_DA_IMAGEM = "TYPE SIZE: the lettering keeps the character it has in the reference, but it must feel composed, with clear empty space around it: the whole text block is no wider than 38% of the canvas width and no taller than 65% of its height.";
 
 /** Arruma as estratégias da IA: sem repetidas nem vazias. */
 export function lerEstrategias(r, quantas) {
@@ -146,7 +154,7 @@ export function lerEstrategias(r, quantas) {
     estilo: curto(e.estilo, 80), jeito: curto(e.jeito, 120), troca: TROCAS[e.troca] ? e.troca : "nada",
   })).filter((e, i, todas) => e.nome && e.caminho && todas.findIndex((o) => letras(o.nome) === letras(e.nome)) === i).slice(0, quantas);
   if (!novas.length) throw new Error("O estrategista não trouxe caminhos.");
-  return { analise: curto(r.analise, 600), estrategias: novas, ...(r.leitura ? { texto: curto(r.assunto, 200) || "Imagem", leitura: curto(r.leitura, 1500) } : {}) };
+  return { analise: curto(r.analise, 600), estrategias: novas };
 }
 
 const deUmaLinha = (s, i) => [i?.titulo ?? s?.tema, s?.estilo, s?.jeito, s?.cores].filter(Boolean).join(" | ");
@@ -162,7 +170,7 @@ function encomenda({ sorteio, opcoes, irmas }) {
       ? `PERSONALIZÁVEL: o cliente vai trocar ${troca}. O lugar da troca é fácil de achar e tem espaço livre em volta, para caber um nome mais longo, e a ideia continua boa com qualquer outro nome, pessoa ou pet.${campos.includes("nome") ? ` O nome de exemplo é "${sorteio.pessoa}" para pessoa ou "${sorteio.pet}" para pet.` : ""}`
       : "ARTE PRONTA: o cliente não troca nada.",
     campos.includes("personagem") && "O personagem é um só: uma pessoa ou um pet, grande, de rosto bem visível, de frente ou meio perfil, separado do texto. Ele é a figura principal da cena. Se o assunto for de bichos ou de brinquedos, o personagem é o pet ou a criança do cliente dentro desse mundo.",
-    irmas.length > 0 && `ESTE TEMA JÁ TEVE AS ARTES ABAIXO. A nova fica ao lado delas na vitrine: outra frase e outra cena. Nada de repetir a mesma coisa com outras palavras.\n${irmas.map((i) => `- ${i.titulo}: ${i.desenho} Textos: ${(i.textos ?? []).join(" / ") || "nenhum"}`).join("\n")}`,
+    irmas.length > 0 && `ESTE TEMA JÁ TEVE AS ARTES ABAIXO. A nova fica ao lado delas na vitrine: outra cena. Nada de repetir a mesma coisa com outras palavras.\n${irmas.map((i) => `- ${i.titulo}: ${i.desenho} Textos: ${(i.textos ?? []).join(" / ") || "nenhum"}`).join("\n")}`,
   ];
 }
 
@@ -179,10 +187,10 @@ export function pedidoDasPropostas({ sorteio, titulos, recentes = [], opcoes = O
     texto: [
       `Você é o criador de uma loja brasileira de canecas para presente, conhecida por ideias que ninguém mais tem. Crie ${PROPOSTAS} propostas de caneca para a encomenda abaixo.`,
       ...encomenda({ sorteio, opcoes, irmas }), O_QUE_VENDE, BORDAS,
-      sorteio.imagem ? `AS ${PROPOSTAS} FICAM PERTO DA IMAGEM E SEGUEM A MESMA ESTRATÉGIA: varie a pose, a cena, a frase e os detalhes. O assunto, a técnica e as cores são os da imagem.` : `AS ${PROPOSTAS} SEGUEM A MESMA ESTRATÉGIA, MAS SÃO CANECAS DIFERENTES: varie a cena, o achado, o jeito de falar e a paleta. As duas primeiras ideias que vêm à cabeça são as que todo mundo tem: descarte-as.`,
-      `VISUAL: o estilo e a composição já estão na estratégia; tire o melhor deles. Em "cores", 3 a 5 cores com nome e a função de cada uma (principal, apoio, destaque; o fundo é o branco da caneca), ${sorteio.imagem ? "partindo das cores da imagem" : "fugindo do bege com laranja e do azul-escuro com dourado"}. Em "letras", o desenho da letra no espírito do estilo e da ideia (de cordel, de placa antiga, manuscrita solta, dos anos 70, de gibi...)${sorteio.imagem ? ", parecida com a da imagem" : ""}, e o tamanho dela na arte, ou "sem texto". Letra sem serifa comum é o último recurso. ${LETRA_INTEIRA} ${TAMANHO_DA_LETRA}`,
-      '"para_quem": quem ganha a caneca e de quem, em uma linha. "ideia": a cena e o achado, em até 40 palavras. "frase": no máximo 8 palavras, português do Brasil natural, do jeito que se fala, ou vazio se for melhor sem texto.',
-      !sorteio.imagem && recentes.length > 0 && `ÚLTIMAS CANECAS FEITAS (título | estilo | jeito | cores). Não repita as combinações nem as cores dominantes delas:\n${recentes.slice(0, 12).map((x) => `- ${deUmaLinha(x.sorteio, x)}`).join("\n")}`,
+      `AS ${PROPOSTAS} SEGUEM A MESMA ESTRATÉGIA, MAS SÃO CANECAS DIFERENTES: varie a cena, o achado e a paleta; o texto é o mesmo em todas. As duas primeiras ideias que vêm à cabeça são as que todo mundo tem: descarte-as.`,
+      `VISUAL: o estilo e a composição já estão na estratégia; tire o melhor deles. Em "cores", 3 a 5 cores com nome e a função de cada uma (principal, apoio, destaque; o fundo é o branco da caneca), fugindo do bege com laranja e do azul-escuro com dourado. Em "letras", o desenho da letra no espírito do estilo e da ideia (de cordel, de placa antiga, manuscrita solta, dos anos 70, de gibi...), e o tamanho dela na arte, ou "sem texto". Letra sem serifa comum é o último recurso. ${LETRA_INTEIRA} ${TAMANHO_DA_LETRA}`,
+      '"para_quem": quem ganha a caneca e de quem, em uma linha. "ideia": a cena e o achado, em até 40 palavras. "frase": copie a da estratégia, sem mudar uma letra, ou vazio se ela é "sem texto".',
+      recentes.length > 0 && `ÚLTIMAS CANECAS FEITAS (título | estilo | jeito | cores). Não repita as combinações nem as cores dominantes delas:\n${recentes.slice(0, 12).map((x) => `- ${deUmaLinha(x.sorteio, x)}`).join("\n")}`,
       titulos.length > 0 && "JÁ EXISTEM NA LOJA (faça algo diferente destas):\n" + titulos.map((t) => `- ${t}`).join("\n"),
     ].filter(Boolean).join("\n\n"),
   };
@@ -191,25 +199,23 @@ export function pedidoDasPropostas({ sorteio, titulos, recentes = [], opcoes = O
 /** Diretor de arte: dá notas às propostas, escolhe uma, corrige e fecha. `naVitrine`: quantas imagens das últimas canecas vão junto. */
 export function pedidoDaIdeia({ sorteio, categorias, propostas, naVitrine = 0, gosto = {}, opcoes = OPCOES_PADRAO, irmas = [] }) {
   const { campos } = sorteio;
-  const notas = sorteio.imagem ? NOTAS_DA_IMAGEM : NOTAS;
   return {
     esquema: objeto({
-      notas: lista(objeto({ proposta: { type: "integer" }, ...Object.fromEntries(Object.keys(notas).map((n) => [n, { type: "integer" }])), critica: T })),
+      notas: lista(objeto({ proposta: { type: "integer" }, ...Object.fromEntries(Object.keys(NOTAS).map((n) => [n, { type: "integer" }])), critica: T })),
       escolhida: { type: "integer" }, porque: T, titulo: T, categoria: { type: "string", enum: categorias }, tags: lista(T), ...visualDe, desenho: T, textos: lista(T),
       campos: lista(objeto({ tipo: { type: "string", enum: Object.keys(TIPOS).filter((t) => t !== "outro") }, rotulo: T, instrucao: T, atual: T })),
     }),
     texto: [
       "Você é o diretor de arte de uma loja brasileira de canecas para presente. Tem olho treinado, não se encanta com proposta morna e responde pela venda. Um criador trouxe as propostas abaixo: escolha UMA, melhore o que estiver fraco e feche o pedido para o ilustrador.",
       ...encomenda({ sorteio, opcoes, irmas }), O_QUE_VENDE, BORDAS,
-      naVitrine > 0 && sorteio.imagem && `A primeira imagem é a de inspiração. As outras ${naVitrine} são canecas que a loja já tem: não repita nenhuma delas.`,
-      naVitrine > 0 && !sorteio.imagem && `As ${naVitrine} imagens são as últimas canecas da vitrine. A nova precisa se diferenciar: dentro da estratégia e das orientações, fuja das cores e das cenas delas.`,
+      naVitrine > 0 && `As ${naVitrine} imagens são as últimas canecas da vitrine. A nova precisa se diferenciar: dentro da estratégia e das orientações, fuja das cores e das cenas delas.`,
       gosto.sim?.length > 0 && `O QUE JÁ DEU CERTO (vendidas ou escolhidas pelo dono): ${gosto.sim.join("; ")}. Aprenda o tipo de ideia, sem copiar.`,
       gosto.nao?.length > 0 && `O QUE O DONO JOGOU FORA: ${gosto.nao.join("; ")}. Fique longe.`,
       `PROPOSTAS\n${propostas.map((p, i) => `${i + 1}. Para quem: ${p.para_quem}\n   Ideia: ${p.ideia}\n   Frase: ${p.frase || "sem texto"}\n   Visual: cores: ${p.cores}; letras: ${p.letras}`).join("\n")}`,
-      `EM "notas", avalie todas, de 0 a 10, com rigor e usando a escala inteira:\n${Object.entries(notas).map(([n, o]) => `- ${n}: ${o}`).join("\n")}\nEm "critica", o ponto mais fraco. Depois, "escolhida": a melhor no conjunto; na dúvida, ${sorteio.imagem ? "a mais próxima da imagem de inspiração" : "a mais surpreendente das que se entendem na hora"}. "porque": em uma frase simples, por que ela vende.`,
+      `EM "notas", avalie todas, de 0 a 10, com rigor e usando a escala inteira:\n${Object.entries(NOTAS).map(([n, o]) => `- ${n}: ${o}`).join("\n")}\nEm "critica", o ponto mais fraco. Depois, "escolhida": a melhor no conjunto; na dúvida, a mais surpreendente das que se entendem na hora. "porque": em uma frase simples, por que ela vende.`,
       'O PEDIDO FINAL parte da escolhida já com a crítica resolvida. "cores" e "letras": troque se houver opção melhor para a ideia. A letra nasce do mesmo estilo do desenho e tem personalidade: legível não quer dizer sem graça. ' + LETRA_INTEIRA + " " + TAMANHO_DA_LETRA,
       '"desenho": a arte em até 120 palavras, para o ilustrador: cena, personagens e o que fazem, elemento dominante, onde fica cada coisa na faixa horizontal (metade esquerda e metade direita aparecem de lados diferentes da caneca) e o que a torna especial. Poucos elementos, com o desenho em destaque e o texto em bloco compacto. As duas metades ficam bem ocupadas, porque cada lado da caneca mostra só uma. Rostos e letras ficam longe das bordas. Diga com que elementos do tema a arte se desfaz no branco à esquerda, à direita e no topo, e o que acontece embaixo.',
-      '"textos": cada texto da arte, exatamente como deve sair: português do Brasil correto, com acentos, no máximo 2 textos e 8 palavras em cada. Vazio se a arte for melhor sem texto e nada for personalizável por texto.',
+      '"textos": cada texto da arte, exatamente como deve sair: português do Brasil correto, com acentos, só a frase da estratégia, sem mudar uma letra, e o que é personalizável por texto. Vazio se a estratégia é "sem texto" e nada for personalizável por texto.',
       campos.length
         ? `"campos": exatamente estes, nesta ordem: ${campos.join(", ")}. Em "atual", o que está na arte: para nome, frase e data, o texto exato, que também entra em "textos" e aparece UMA vez só; para personagem, quem está desenhado no exemplo, bem concreto (ex.: "menina de cabelo cacheado e óculos"), nunca "a foto do cliente". "rotulo" é o nome do campo para o cliente (ex.: "Nome da professora") e "instrucao", uma dica curta para ele preencher.`
         : '"campos": vazio.',
@@ -285,7 +291,7 @@ export function pedidoDaRevisao(ideia, naVitrine = 0, sorteio = {}) {
       naVitrine > 0
         ? '6. "parecida": as outras imagens são canecas que a loja já tem e servem só para esta pergunta. Um cliente diria que a primeira é quase igual a alguma delas, por ter a mesma cena, a mesma frase ou o mesmo desenho, composição e cores juntos? Só o assunto ou só o estilo em comum não conta.' + (sorteio.imagem ? " Canecas feitas da mesma inspiração dividem assunto, estilo e cores: só conta se for praticamente o mesmo desenho. A segunda imagem, a de inspiração, não entra nesta pergunta." : "")
         : '6. "parecida": false.',
-      sorteio.imagem ? '7. "desobedeceu": vazio. "inspiracao": a SEGUNDA imagem é a de inspiração, e o dono quer a arte bem próxima dela. "perto" se dá para reconhecer nela o assunto, a técnica e o clima, com um desenho novo; "longe" se quem viu a inspiração não a reconheceria; "copia" se é praticamente o mesmo desenho, com a mesma pose, os mesmos detalhes e a mesma arrumação.' : `7. "desobedeceu": o dono da loja pediu: "${[sorteio.assunto, sorteio.orientacoes].filter(Boolean).join(". ")}". Se a arte contraria claramente uma ordem que dá para ver na imagem (o que aparece, de que lado, estilo, cor, frase), diga qual, em poucas palavras. Vazio se cumpriu, se é questão de gosto ou se a ordem fala do conjunto de artes e não desta.`,
+      sorteio.imagem ? '7. "desobedeceu": vazio. "inspiracao": a SEGUNDA imagem é a de inspiração, e o dono quer a arte bem próxima dela. "perto" se dá para reconhecer nela o assunto, a técnica e o clima, com um desenho novo (o texto igual é de propósito e não conta); "longe" se quem viu a inspiração não a reconheceria; "copia" se é praticamente o mesmo desenho, com a mesma pose, os mesmos detalhes e a mesma arrumação.' : `7. "desobedeceu": o dono da loja pediu: "${[sorteio.assunto, sorteio.orientacoes].filter(Boolean).join(". ")}". Se a arte contraria claramente uma ordem que dá para ver na imagem (o que aparece, de que lado, estilo, cor, frase), diga qual, em poucas palavras. Vazio se cumpriu, se é questão de gosto ou se a ordem fala do conjunto de artes e não desta.`,
     ].join("\n\n"),
   };
 }

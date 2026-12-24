@@ -207,7 +207,6 @@ function ajustesDoRobo({ opcoes }) {
     el("div", { class: "grade-campos" },
       el("label", { class: "campo" }, "Criar uma arte a cada", escolha("intervalo", INTERVALOS.map((h) => [h, h === 1 ? "1 hora" : `${h} horas`]))),
       el("label", { class: "campo" }, "Máximo por dia", numero("limite", 1, MAX_DIA)),
-      el("label", { class: "campo" }, "Personalizáveis, em cada 100", numero("personalizaveis", 0, 100)),
       el("label", { class: "campo" }, "Exigência do revisor", escolha("nota", Object.entries(NOTAS).map(([v, t]) => [Number(v), t])))),
     el("label", { class: "campo" }, "O que você quer ver em todas as artes", texto("pedido", 1000, "Ex.: frases engraçadas de trabalho, cores vivas, coisas do interior")),
     el("label", { class: "campo" }, "O que evitar em todas", texto("evitar", 500, "Ex.: fundo escuro, letra cursiva")),
@@ -226,7 +225,7 @@ function planoDoTema(i) {
   return el("details", { class: "plano", open: abertas.get(i.id), ontoggle: (e) => abertas.set(i.id, e.target.open) },
     el("summary", {}, `Ver ${estrategias.length === 1 ? "a estratégia" : `as ${estrategias.length} estratégias`}`),
     analise && el("p", {}, el("strong", {}, "O que o robô entendeu: "), analise),
-    el("ol", {}, estrategias.map((e) => el("li", {}, el("strong", {}, e.nome), e.feita && el("span", { class: "feita" }, "criada"), el("p", {}, e.caminho),
+    el("ol", {}, estrategias.map((e) => el("li", {}, el("strong", {}, e.nome), e.feita && el("span", { class: "feita" }, "criada"), el("p", {}, e.caminho), e.frase && el("p", {}, e.frase === "sem texto" ? "Sem texto" : `Texto: “${e.frase}”`),
       el("p", { class: "mini" }, [e.para_quem && `Para: ${e.para_quem}`, e.estilo, e.jeito, TROCA[e.troca] ?? "arte pronta"].filter(Boolean).join(" · "))))));
 }
 
@@ -268,13 +267,17 @@ function filaDeImagens(quantas) {
       if (falhas.length) aviso(`${falhas.length} de ${total} não foram enviadas: ${falhas.map(([f]) => f.arquivo.name).join(", ")}. ${falhas[0][1].message}`, true);
       else aviso(`${total} ${total === 1 ? "imagem" : "imagens"} na fila. O robô já está lendo.`);
     });
-  } }, el("p", { class: "mini" }, "Não precisa escrever nada. O robô lê cada imagem (assunto, estilo, cores e frase) e cria desenhos novos bem próximos dela. Sai uma arte por vez, no intervalo dos ajustes."),
-  el("label", { class: "botao-arquivo escolher" }, "Escolher imagens", escolher), previa, quantas("Artes de cada imagem", 3), el("div", { class: "botoes" }, botao));
+  } }, el("p", { class: "mini" }, "Não precisa escrever nada. O robô mantém o assunto, o estilo e a frase de cada imagem e faz um desenho novo. Se a imagem não tem frase, a arte também não terá. Sai uma arte por vez, no intervalo dos ajustes."),
+  el("label", { class: "botao-arquivo escolher" }, "Escolher imagens", escolher), previa, quantas("Artes de cada imagem", 1), el("div", { class: "botoes" }, botao));
 }
 
 function temasDoRobo(ideias) {
   const quantas = (rotulo, valor) => el("label", { class: "campo quantas" }, rotulo, el("input", { name: "quantas", type: "number", min: 1, max: MAX_POR_IDEIA, value: valor, required: true, inputmode: "numeric" }));
-  const campos = (i = {}) => i.imagem ? [quantas("Artes desta imagem", i.quantas)] : [
+  const campos = (i = {}) => i.imagem ? [
+    el("p", { class: "mini" }, "Em branco, o robô usa a mesma frase da imagem, ou nenhuma se ela não tem."),
+    ...["frase", "outras"].map((nome) => el("label", { class: "campo" }, DETALHES[nome][0], el("textarea", { name: nome, rows: 2, maxlength: DETALHES[nome][1] }, i.detalhes?.[nome] ?? ""))),
+    el("label", { class: "campo" }, "O que o cliente troca", el("select", { name: "troca" }, Object.entries(TROCAS_DO_TEMA).filter(([v]) => v !== "nome e data").map(([v, t]) => el("option", { value: v === "nada" ? "" : v, selected: i.detalhes?.troca === v }, t)))),
+    quantas("Artes desta imagem", i.quantas)] : [
     el("label", { class: "campo" }, "Tema", el("textarea", { name: "texto", rows: 2, maxlength: 500, required: true, placeholder: "Ex.: pescador que conta vantagem" }, i.texto ?? "")),
     el("p", { class: "mini" }, "Só o tema é obrigatório. O que você deixar em branco, o robô decide; o que preencher, ele segue em todas as artes do tema."),
     el("div", { class: "grade-campos detalhes" }, Object.entries(DETALHES).map(([nome, [rotulo, maxlength, placeholder]]) => el("label", { class: nome === "outras" ? "campo inteiro" : "campo" }, rotulo,
@@ -302,7 +305,7 @@ function temasDoRobo(ideias) {
       caixa.replaceChildren(el("form", { class: "nova-ideia", onsubmit: (e) => {
         e.preventDefault();
         comBotao(e.submitter, mandar({ acao: "robo_ideia", id: i.id, ...ler(e.target) }, "Tema salvo."));
-      } }, ...campos(i), !i.imagem && el("p", { class: "mini" }, "Se o tema ou as orientações mudarem, o robô refaz as estratégias que ainda não viraram arte."),
+      } }, ...campos(i), el("p", { class: "mini" }, i.imagem ? "Se a frase, as orientações ou a troca mudarem, o robô refaz o que ainda não virou arte." : "Se o tema ou as orientações mudarem, o robô refaz as estratégias que ainda não viraram arte."),
       el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar"), el("button", { type: "button", onclick: ver }, "Cancelar"))));
       caixa.querySelector("textarea, input").focus();
     };

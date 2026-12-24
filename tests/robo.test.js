@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
-import { camposComLugar, encomendar, lerEstrategias, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDasEstrategias, pedidoDasPropostas, pedidoDasVariacoes, tamanhoDoTexto, visualDaIdeia } from "../supabase/functions/caneca-robo/ideias.js";
+import { camposComLugar, encomendar, lerEstrategias, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDasEstrategias, pedidoDasPropostas, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, tamanhoDoTexto, visualDaIdeia } from "../supabase/functions/caneca-robo/ideias.js";
 import { andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia } from "../site/lib/robo.js";
 import { montarPersonalizacao } from "../site/lib/modelo.js";
 
@@ -64,13 +64,13 @@ const propostas = { propostas: [{ para_quem: "tutor de gato", ideia: "Gato no tr
 const boa = (mais) => ({ texto_lido: ["O SOFÁ É DO TICO!"], problemas: [], cortado: false, marca_ou_famoso: false, defeito_no_desenho: false, e_so_a_arte: true, nota: 8, interesse: 8, areas: [], ...mais });
 
 test("ajustes do admin valem nas perguntas, e o que vier errado vira o padrão", () => {
-  const opcoes = normalizarOpcoes({ personalizaveis: "50", limite: 999, intervalo: 5, nota: "8", pedido: " cores vivas ", evitar: "preto", temas: ["Pets"], pesquisar: true });
-  assert.deepEqual(opcoes, { intervalo: 1, limite: 24, personalizaveis: 50, nota: 8, pedido: "cores vivas", evitar: "preto" });
+  const opcoes = normalizarOpcoes({ limite: 999, intervalo: 5, nota: "8", pedido: " cores vivas ", evitar: "preto", temas: ["Pets"], pesquisar: true });
+  assert.deepEqual(opcoes, { intervalo: 1, limite: 24, nota: 8, pedido: "cores vivas", evitar: "preto" });
   const sorteio = encomendar({ pedida: ideias[0], estrategia: ideias[0].estrategias[0] });
   for (const { texto } of [pedidoDasEstrategias({ tema: "Gato mandão", orientacoes: "Sempre em aquarela.", quantas: 4, opcoes }), pedidoDasPropostas({ sorteio, titulos: [], opcoes }), pedidoDaIdeia({ sorteio, categorias: ["Pet"], propostas: [], opcoes })]) {
     assert.ok(texto.includes("cores vivas") && texto.includes("NÃO QUER: preto") && texto.includes("Sempre em aquarela.") && texto.includes("Gato mandão"));
   }
-  assert.match(pedidoDasEstrategias({ tema: "x", quantas: 4, opcoes }).texto, /mire em 2 de 4/);
+  assert.match(pedidoDasEstrategias({ tema: "x", quantas: 4, opcoes }).texto, /o robô não inventa frases/);
   const fixa = pedidoDasEstrategias({ tema: "x", quantas: 4, troca: "nome" });
   assert.deepEqual(fixa.esquema.properties.estrategias.items.properties.troca.enum, ["nome"]);
   assert.ok(/já decidiu: nome/.test(fixa.texto) && !/mire em/.test(fixa.texto));
@@ -137,33 +137,44 @@ test("criar segue a estratégia da vez, com as irmãs à vista; sem tema, espera
   assert.ok(!feitos.some((f) => /openai|robo_vez/.test(f.url)));
 });
 
-test("imagem de inspiração: o robô lê, planeja perto dela e a manda em todas as etapas", async () => {
+test("imagem do dono: copia a frase que já existe, não inventa nenhuma e pede um desenho novo", async () => {
+  const plano = (mais = {}) => ({ assunto: "Ema de botas", leitura: "Ema de óculos.", textos: ["CADA UM COM\nSEUS PROBLEMA"], nome: "", letras: "pretas", cores: "rosa", estilo: "cartum", categoria: "Humor", tags: ["ema"], artes: [{ titulo: "Ema de Botas", muda: "Está de costas.", desenho: "Ema de costas à esquerda, o texto à direita." }], ...mais });
   ideias = [{ id: "i", texto: "Imagem enviada", imagem: "robo/a.jpg", quantas: 1, ativa: true, estrategias: [] }];
-  respostas = [{ assunto: "Gato astronauta", leitura: "Gato laranja de capacete, em aquarela.", analise: "Vi um gato.", estrategias: [caminho("v", "nada")] },
-    propostas, ideiaDaIA([]), boa({ inspiracao: "longe" })];
+  respostas = [plano(), boa({ inspiracao: "copia", texto_lido: ["Cada um com seus problema"], desobedeceu: "nada disso" })];
   await pedir({ acao: "criar" }, { "x-robo": "certa" });
-  assert.deepEqual([ideias[0].texto, ideias[0].leitura, ideias[0].estrategias.length], ["Gato astronauta", "Gato laranja de capacete, em aquarela.", 1]);
+  assert.deepEqual([ideias[0].texto, ideias[0].estrategias.length, ideias[0].estrategias[0].frase], ["Ema de botas", 1, "CADA UM COM SEUS PROBLEMA"]);
   const perguntas = feitos.filter((f) => f.url.endsWith("/responses")).map((f) => JSON.parse(f.body).input[0].content);
-  assert.equal(perguntas.length, 4);
-  perguntas.forEach((c, i) => assert.match(c[i === 3 ? 2 : 1].image_url, /robo\/a\.jpg$/));
-  assert.ok(perguntas.slice(1, 3).every(([{ text }]) => /Gato astronauta\. Gato laranja de capacete/.test(text) && /fique perto/.test(text)));
+  assert.equal(perguntas.length, 2, "só lê a imagem e revisa: ninguém propõe frase");
+  perguntas.forEach((c, n) => assert.match(c[n + 1].image_url, /robo\/a\.jpg$/));
   const { url, body } = feitos.find((f) => f.url.includes("/images/"));
   assert.ok(url.endsWith("/images/edits") && body.get("quality") === "low" && body.getAll("image[]").length === 1);
-  assert.match(body.get("prompt"), /must clearly recall it/);
-  assert.match(linha.motivo, /longe da imagem/);
-  assert.match(body.get("prompt"), /LETTERS: every letter is one complete, solid shape/);
-  assert.match(motivoDaRecusa({ textos: [] }, boa({ letras_falhadas: true, problemas: ["Riscos em Sofia"] })), /Letras com falhas: Riscos em Sofia/);
-  assert.match(body.get("prompt"), /no wider than 32%/);
-  assert.match(body.get("prompt"), /ORGANIC EDGES/);
-  assert.doesNotMatch(body.get("prompt"), /fills the whole canvas|WHITE EDGES|may run to the edges/);
-  assert.ok(perguntas.slice(0, 3).every(([{ text }]) => /ACABAMENTO DAS BORDAS/.test(text)));
-  assert.match(motivoDaRecusa({ textos: [] }, boa({ borda_dura: true })), /Laterais ou topo sem acabamento/);
+  const prompt = body.get("prompt");
+  for (const trecho of [/exatamente assim[^\n]*"CADA UM COM SEUS PROBLEMA"/, /Ema de costas/, /visibly different from the reference/, /LETTERS: every letter is one complete/, /no wider than 38%/, /ORGANIC EDGES/]) assert.match(prompt, trecho);
+  assert.doesNotMatch(prompt, /no wider than 32%|fills the whole canvas/);
+  assert.match(linha.motivo, /igual demais/);
+  assert.deepEqual(linha.ideia.campos, []);
+
+  // sem texto na imagem: arte sem texto; com nome, frase do dono ou troca pedida: o que foi pedido, e só
+  const pronta = (r, detalhes = {}, campos = []) => ideiaDaImagem({ fiel: lerPlanoDaImagem(plano(r), { quantas: 1, detalhes }).estrategias[0].fiel, campos, pessoa: "Bento" }, ["Humor"]);
+  const troca = (r, detalhes) => lerPlanoDaImagem(plano(r), { quantas: 1, detalhes }).estrategias[0].troca;
+  assert.deepEqual(pronta({ textos: [] }).textos, []);
+  assert.equal(troca({ textos: ["Café da Bia"], nome: "Bia" }), "nome");
+  assert.equal(troca({ textos: ["Café"], nome: "Bia" }), "nada", "nome que não está no texto não vale");
+  assert.equal(pronta({ textos: ["Café da Bia"], nome: "Bia" }, {}, ["nome"]).campos[0].atual, "Bia");
+  assert.deepEqual(pronta({}, { frase: "Bom dia" }).textos, ["Bom dia"]);
+  assert.deepEqual(pronta({ textos: [] }, { troca: "nome" }, ["nome"]).textos, ["Bento"]);
+  assert.match(pedidoDaImagem({ quantas: 2, categorias: ["Humor"], detalhes: { frase: "Bom dia" } }).texto, /exatamente 2\.[\s\S]*O DONO ESCREVEU A FRASE[^\n]*Bom dia/);
+});
+
+test("revisor: motivos de recusa do acabamento", () => {
+  const motivo = (r) => motivoDaRecusa({ textos: [] }, boa(r));
+  assert.match(motivo({ letras_falhadas: true, problemas: ["Riscos em Sofia"] }), /Letras com falhas: Riscos em Sofia/);
+  assert.match(motivo({ borda_dura: true }), /Laterais ou topo sem acabamento/);
+  assert.match(motivo({ texto_exagerado: true }), /Texto grande demais/);
+  assert.match(motivo({ partes_falhadas: true }), /Partes da arte/);
+  assert.match(motivo({ inspiracao: "longe" }), /longe da imagem/);
+  assert.equal(motivo({ inspiracao: "perto" }), "");
   assert.match(tamanhoDoTexto({ jeito: "letras grandes como protagonistas, com poucos desenhos em volta" }), /lettering leads/);
-  assert.match(motivoDaRecusa({ textos: [] }, boa({ texto_exagerado: true })), /Texto grande demais/);
-  assert.match(motivoDaRecusa({ textos: [] }, boa({ partes_falhadas: true })), /Partes da arte/);
-  assert.match(motivoDaRecusa({ textos: [] }, boa({ inspiracao: "copia" })), /igual demais/);
-  assert.equal(motivoDaRecusa({ textos: [] }, boa({ inspiracao: "perto" })), "");
-  assert.match(pedidoDasVariacoes({ quantas: 6 }).texto, /exatamente 6\. Todas mantêm o assunto/);
 });
 
 test("ritmo acelerado: a cada 20 minutos até a data, depois volta aos ajustes", async () => {
