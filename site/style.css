@@ -176,7 +176,7 @@ main { max-width: 1320px; margin: 0 auto; padding: 1.25rem var(--lateral) 3rem; 
 /* listas de artes */
 .catalogo-secao { margin-top: 2.5rem; }
 .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; margin-top: 1rem; }
-.card { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; background: #fff; border: 1px solid var(--linha); border-radius: var(--raio); overflow: hidden; text-align: left; padding: 0; min-width: 0; transition: box-shadow .15s, border-color .15s; }
+.card { position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; background: #fff; border: 1px solid var(--linha); border-radius: var(--raio); overflow: hidden; text-align: left; padding: 0; min-width: 0; transition: box-shadow .15s, border-color .15s; }
 .card:hover { background: #fff; box-shadow: 0 6px 18px #1b1f271a; }
 .card img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #e4e7ec; }
 .card .info { padding: .7rem .85rem .8rem; }
@@ -233,6 +233,9 @@ dialog::backdrop { background: #1b1f278c; }
 .rodape-janela .botoes { margin-top: 0; justify-content: flex-end; }
 #imp-status { margin-bottom: .5rem; }
 #imp-medidas { padding-right: 2.5rem; }
+.janela-video { width: min(560px, 94vw); }
+#video-tela { display: block; width: 100%; aspect-ratio: 1; max-height: 66vh; object-fit: contain; border-radius: 11px; margin: 1rem 0 .7rem; background: #d3d0cc; }
+.tem-video { position: absolute; top: .5rem; right: .5rem; display: flex; align-items: center; gap: .3rem; background: #1b1f27e6; color: #fff; border-radius: 99px; padding: .2rem .6rem .2rem .45rem; font-size: .78rem; font-weight: 600; }
 .pergunta { border-radius: var(--raio); padding: 1.4rem; width: min(430px, 92vw); }
 .pergunta p { margin-top: .5rem; color: var(--suave); }
 .pergunta textarea { margin-top: .8rem; }
@@ -286,7 +289,7 @@ dialog::backdrop { background: #1b1f278c; }
   .guias button { padding-inline: .4rem; }
   .acoes { display: grid; grid-template-columns: 1fr 1fr; }
   .acoes .primario { grid-column: 1 / -1; min-height: 50px; }
-  .rodape-janela .acoes button:last-child { grid-column: 1 / -1; }
+  .rodape-janela .acoes button:last-child, .janela-video #video-enviar, #video-atual { grid-column: 1 / -1; }
   .ajuste #ajustar { justify-self: stretch; min-height: 50px; }
   .marcacao button:not(.link) { flex: 1; }
   .mockup-grade, .detalhe-grade, .impressao-grade { grid-template-columns: minmax(0, 1fr); }

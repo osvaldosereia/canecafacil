@@ -41,6 +41,12 @@ O botão **Imprimir** (na aba Criar ou na Vitrine) abre uma prévia da folha. O 
 - **Ajustes → Imprimir folha de teste**: confere bordas, medida, cores e o sentido do texto.
 - Na janela do navegador, use escala **100%** e margens **Nenhuma**.
 
+## Vídeo girando
+
+O botão **Vídeo girando** (na arte em edição, em Artes criadas e na Vitrine) cria um MP4 quadrado de 8 s, com a caneca dando uma volta completa sobre uma base. É uma caneca 3D (`site/lib/giro.js`) com a arte exata, feita no próprio aparelho: não usa a IA nem conta no limite diário. O vídeo fica guardado junto da arte.
+
+As bibliotecas (three.js e mp4-muxer) estão juntas em `site/vendor/giro-libs.js` e só são baixadas quando se cria um vídeo. Para atualizar, crie um arquivo que reexporte o que `giro.js` usa das duas e rode `esbuild --bundle --minify --format=esm`.
+
 ## Peças
 
 - `site/`: a interface (HTML, CSS e JS puro).

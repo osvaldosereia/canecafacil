@@ -32,19 +32,22 @@ export function aviso(texto, erro = false) {
   tempoAviso = setTimeout(() => t.hidePopover?.(), erro ? 7000 : 3500);
 }
 
-/** Mostra a espera enquanto `fn` roda; se falhar, avisa e devolve undefined. */
+/** Mostra a espera enquanto `fn(dizer)` roda (dizer(texto) = andamento); se falhar, avisa e devolve undefined. */
 export async function ocupado(texto, fn) {
   const janela = $("#ocupado");
   const inicio = Date.now();
   $("#aviso").hidePopover?.(); // o aviso anterior já não vale
   $("#ocupado-texto").textContent = texto;
   $("#ocupado-tempo").textContent = "";
+  let andamento = "";
+  const dizer = (t) => { andamento = t; $("#ocupado-tempo").textContent = t; };
   const relogio = setInterval(() => {
+    if (andamento) return;
     const s = Math.round((Date.now() - inicio) / 1000);
     if (s >= 3) $("#ocupado-tempo").textContent = `${s} s`;
   }, 1000);
   if (!janela.open) janela.showModal();
-  try { return await fn(); }
+  try { return await fn(dizer); }
   catch (erro) { console.error(erro); aviso(erro.message || "Algo deu errado.", true); return undefined; }
   finally { clearInterval(relogio); janela.close(); }
 }

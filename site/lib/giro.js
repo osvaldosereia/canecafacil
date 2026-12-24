@@ -1,0 +1,257 @@
+// Vídeo da caneca girando: uma caneca 3D, em milímetros, com a arte exata enrolada nela.
+// Tudo acontece no aparelho de quem usa; nada passa pela IA.
+
+import { clarearFundo } from "./branco.js";
+
+const QUADROS = 240;
+const POR_SEGUNDO = 30;
+const LADO = 1080; // vídeo quadrado, em pixels
+const BITS = 3_500_000;
+const RAIO = 41; // caneca de 350 ml: 82 mm de diâmetro e 95 mm de altura
+const ALTURA = 95;
+const FAIXA = { de: 3.5, ate: ALTURA - 2 }; // parte reta da parede, onde a arte aparece
+
+// o H.264 abre em qualquer lugar (WhatsApp, Instagram); o VP9 fica para quem não tiver H.264
+const CODECS = [
+  { codec: "avc1.640028", mp4: "avc", avc: { format: "avc" } },
+  { codec: "avc1.42002a", mp4: "avc", avc: { format: "avc" } },
+  { codec: "vp09.00.40.08", mp4: "vp9" },
+];
+
+/**
+ * Onde a arte fica em volta da caneca, em radianos (0 = oposto à alça), e o giro inicial.
+ * A arte inteira começa mostrando o começo dela; a de um lado só começa de frente.
+ */
+export function voltaDaArte(larguraMm, lado = "unica") {
+  const arco = Math.min(larguraMm / RAIO, Math.PI * 2);
+  const centro = lado === "esq" ? -arco / 2 : lado === "dir" ? arco / 2 : 0;
+  return { arco, centro, inicio: lado === "unica" ? arco / 4 : -centro };
+}
+
+async function texturaDaArte(T, blob, alturaMm) {
+  const img = await createImageBitmap(blob);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.min(img.width, 3072);
+  canvas.height = Math.round((img.height * canvas.width) / img.width);
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  img.close();
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  clarearFundo(pixels.data);
+  ctx.putImageData(pixels, 0, 0);
+  // a arte é centralizada na altura; o que passa da parte reta não aparece
+  const base = (ALTURA - alturaMm) / 2;
+  const de = Math.max(FAIXA.de, base);
+  const ate = Math.min(FAIXA.ate, base + alturaMm);
+  const textura = new T.CanvasTexture(canvas);
+  textura.colorSpace = T.SRGBColorSpace;
+  textura.repeat.y = (ate - de) / alturaMm;
+  textura.offset.y = (de - base) / alturaMm;
+  return { textura, de, ate };
+}
+
+/** Estúdio que se reflete no esmalte: paredes claras e três painéis de luz. */
+function estudio(T) {
+  const cena = new T.Scene();
+  cena.background = new T.Color(0.62, 0.62, 0.63);
+  const painel = (w, h, x, y, z, brilho) => {
+    const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(brilho, brilho, brilho), side: T.DoubleSide }));
+    m.position.set(x, y, z);
+    m.lookAt(0, 0, 0);
+    cena.add(m);
+  };
+  painel(3, 8, -7, 3, 5, 6);
+  painel(1.6, 7, 8, 2, 3, 3);
+  painel(8, 8, 0, 9, 0, 2.2);
+  const chao = new T.Mesh(new T.PlaneGeometry(40, 40), new T.MeshBasicMaterial({ color: new T.Color(0.5, 0.49, 0.48) }));
+  chao.rotation.x = -Math.PI / 2;
+  chao.position.y = -3;
+  cena.add(chao);
+  return cena;
+}
+
+function degrade(T, lado, centro, raio, cores) {
+  const c = document.createElement("canvas");
+  c.width = c.height = lado;
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(lado / 2, centro, 0, lado / 2, centro, raio);
+  for (const [onde, cor] of cores) g.addColorStop(onde, cor);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, lado, lado);
+  return new T.CanvasTexture(c);
+}
+
+function corpoDaCaneca(T, material) {
+  const pontos = [];
+  const p = (x, y) => pontos.push(new T.Vector2(x, y));
+  p(0, 2); p(34, 2); p(35, 0); p(37.5, 0);
+  for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI / 2; p(37.5 + 3.5 * Math.sin(a), 3.5 - 3.5 * Math.cos(a)); }
+  p(RAIO, ALTURA - 2);
+  for (let i = 0; i <= 16; i++) { const a = (i / 16) * Math.PI; p(RAIO - 2 + 2 * Math.cos(a), ALTURA - 2 + 2 * Math.sin(a)); }
+  p(RAIO - 4, 10);
+  for (let i = 1; i <= 8; i++) { const a = (i / 8) * Math.PI / 2; p(RAIO - 9 + 5 * Math.cos(a), 10 - 5 * Math.sin(a)); }
+  p(0, 5);
+  return new T.Mesh(new T.LatheGeometry(pontos, 160), material);
+}
+
+function alca(T, material) {
+  const curva = new T.CatmullRomCurve3([
+    [77.5, -36], [78.5, -46], [77, -58], [68, -67.5], [53, -70.5], [37, -67.5], [24, -58], [18.5, -47], [16.5, -36],
+  ].map(([y, z]) => new T.Vector3(0, y, z)));
+  const N = 140, M = 36, posicoes = [], faces = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, o = curva.getPointAt(t);
+    const n = new T.Vector3(1, 0, 0).cross(curva.getTangentAt(t)).normalize();
+    const ponta = Math.min(t, 1 - t);
+    const grossura = 1 + 0.3 * Math.exp((-ponta * ponta) / 0.004); // engrossa onde encontra o corpo
+    for (let j = 0; j <= M; j++) {
+      const a = (j / M) * 2 * Math.PI, x = Math.cos(a) * 7 * grossura, y = Math.sin(a) * 4.3 * grossura;
+      posicoes.push(x, o.y + n.y * y, o.z + n.z * y);
+      if (i < N && j < M) { const k = i * (M + 1) + j; faces.push(k, k + M + 1, k + 1, k + 1, k + M + 1, k + M + 2); }
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(posicoes, 3));
+  g.setIndex(faces);
+  g.computeVertexNormals();
+  const dosDoisLados = material.clone();
+  dosDoisLados.side = T.DoubleSide;
+  return new T.Mesh(g, dosDoisLados);
+}
+
+async function montarCena(T, { arte, largura, altura, lado }) {
+  const volta = voltaDaArte(largura, lado);
+  const render = new T.WebGLRenderer({ antialias: true });
+  render.setPixelRatio(1);
+  render.setSize(LADO, LADO, false);
+  render.toneMapping = T.NeutralToneMapping;
+  render.shadowMap.enabled = true;
+  render.shadowMap.type = T.VSMShadowMap;
+
+  const cena = new T.Scene();
+  cena.environment = new T.PMREMGenerator(render).fromScene(estudio(T), 0.015).texture;
+  cena.environmentIntensity = 0.8;
+  cena.background = degrade(T, 1024, 470, 820, [[0, "#e9e7e4"], [0.55, "#d3d0cc"], [1, "#aeaaa6"]]);
+  cena.background.colorSpace = T.SRGBColorSpace;
+  const camera = new T.PerspectiveCamera(21, 1, 1, 2000);
+  camera.position.set(0, 128, 455);
+  camera.lookAt(0, 42, 0);
+
+  const luz = new T.DirectionalLight(0xffffff, 1.1);
+  luz.position.set(-160, 300, 200);
+  luz.castShadow = true;
+  luz.shadow.mapSize.set(2048, 2048);
+  Object.assign(luz.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 50, far: 700 });
+  luz.shadow.radius = 14;
+  luz.shadow.blurSamples = 20;
+  luz.shadow.bias = -0.0005;
+  cena.add(luz);
+
+  const giro = new T.Group();
+  cena.add(giro);
+  const por = (peca) => { peca.castShadow = peca.receiveShadow = true; giro.add(peca); return peca; };
+  const esmalte = { color: 0xffffff, roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 };
+  const ceramica = new T.MeshPhysicalMaterial(esmalte);
+  por(corpoDaCaneca(T, ceramica));
+  por(alca(T, ceramica));
+
+  const { textura, de, ate } = await texturaDaArte(T, arte, altura);
+  textura.anisotropy = render.capabilities.getMaxAnisotropy();
+  const estampa = new T.Mesh(
+    new T.CylinderGeometry(RAIO + 0.06, RAIO + 0.06, ate - de, 200, 1, true, volta.centro - volta.arco / 2, volta.arco),
+    new T.MeshPhysicalMaterial({ ...esmalte, map: textura }),
+  );
+  estampa.position.y = (de + ate) / 2;
+  estampa.receiveShadow = true;
+  giro.add(estampa);
+
+  por(new T.Mesh(
+    new T.LatheGeometry([[0, -8], [58.5, -8], [60, -6.5], [60, -1.5], [58.5, 0], [0, 0]].map((v) => new T.Vector2(...v)), 160),
+    new T.MeshPhysicalMaterial({ color: 0xf0eeeb, roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.3 }),
+  ));
+  const piso = new T.Mesh(new T.PlaneGeometry(900, 900), new T.ShadowMaterial({ opacity: 0.3 }));
+  piso.rotation.x = -Math.PI / 2;
+  piso.position.y = -10;
+  piso.receiveShadow = true;
+  cena.add(piso);
+  const sombra = (raio, y, forca) => {
+    const cor = `rgba(0,0,0,${forca})`;
+    const m = new T.Mesh(new T.PlaneGeometry(raio * 2, raio * 2), new T.MeshBasicMaterial({
+      map: degrade(T, 256, 128, 128, [[0, cor], [0.62, cor], [1, "rgba(0,0,0,0)"]]), transparent: true, depthWrite: false,
+    }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = y;
+    cena.add(m);
+  };
+  sombra(54, 0.15, 0.34);
+  sombra(96, -9.8, 0.38);
+
+  return {
+    canvas: render.domElement,
+    desenhar(fracao) {
+      // gira para a esquerda: a arte passa na ordem em que se lê
+      giro.rotation.y = volta.inicio - fracao * 2 * Math.PI;
+      render.render(cena, camera);
+    },
+    fechar() { render.dispose(); render.forceContextLoss(); },
+  };
+}
+
+async function gravar({ Muxer, ArrayBufferTarget }, cena, opcao, config, progresso) {
+  const destino = new ArrayBufferTarget();
+  const mp4 = new Muxer({ target: destino, fastStart: "in-memory", video: { codec: opcao.mp4, width: LADO, height: LADO, frameRate: POR_SEGUNDO } });
+  let falha = null;
+  const codificador = new VideoEncoder({ output: (trecho, meta) => mp4.addVideoChunk(trecho, meta), error: (e) => { falha = e; } });
+  const duracao = 1e6 / POR_SEGUNDO;
+  try {
+    codificador.configure(config);
+    for (let i = 0; i < QUADROS; i++) {
+      cena.desenhar(i / QUADROS);
+      const quadro = new VideoFrame(cena.canvas, { timestamp: Math.round(i * duracao), duration: Math.round(duracao) });
+      codificador.encode(quadro, { keyFrame: i % 60 === 0 });
+      quadro.close();
+      progresso(i / QUADROS);
+      // devolve a vez à tela e espera o codificador alcançar
+      do { await new Promise((ok) => setTimeout(ok, 0)); } while (!falha && codificador.encodeQueueSize > 3);
+      if (falha) throw falha;
+    }
+    await codificador.flush();
+    if (falha) throw falha;
+  } finally {
+    if (codificador.state !== "closed") codificador.close();
+  }
+  mp4.finalize();
+  return new Blob([destino.buffer], { type: "video/mp4" });
+}
+
+/**
+ * Cria o vídeo MP4 de uma volta completa, que emenda o fim com o começo.
+ * arte: Blob; largura e altura em mm; lado: "unica", "esq" ou "dir"; progresso(0 a 1).
+ */
+export async function criarVideo({ arte, largura, altura, lado = "unica", progresso = () => {} }) {
+  if (!globalThis.VideoEncoder) throw new Error("Este navegador não cria vídeos. Atualize-o ou use o Chrome ou o Edge.");
+  const comum = { width: LADO, height: LADO, bitrate: BITS, framerate: POR_SEGUNDO };
+  const opcoes = [];
+  for (const o of CODECS) {
+    const config = { codec: o.codec, ...comum, ...(o.avc && { avc: o.avc }) };
+    const { supported } = await VideoEncoder.isConfigSupported(config).catch(() => ({}));
+    if (supported) opcoes.push([o, config]);
+  }
+  if (!opcoes.length) throw new Error("Este aparelho não consegue gravar vídeo pelo navegador. Tente em outro.");
+  const libs = await import("../vendor/giro-libs.js");
+  const acordado = await navigator.wakeLock?.request("screen").catch(() => null); // a tela não apaga no meio
+  let cena;
+  try {
+    try { cena = await montarCena(libs, { arte, largura, altura, lado }); }
+    catch (erro) { console.error(erro); throw new Error("Não consegui montar a caneca 3D neste aparelho. Tente em outro."); }
+    for (const [i, [opcao, config]] of opcoes.entries()) {
+      try { return await gravar(libs, cena, opcao, config, progresso); }
+      catch (erro) { console.error(opcao.codec, erro); if (i === opcoes.length - 1) throw new Error("Não consegui gravar o vídeo neste aparelho. Tente em outro."); }
+    }
+  } finally {
+    cena?.fechar();
+    acordado?.release();
+  }
+}

@@ -16,6 +16,7 @@ globalThis.fetch = async (url, opcoes = {}) => {
   if (/caneca_facil_(artes|geradas)/.test(url) && opcoes.method === "POST") {
     return Response.json([{ ...JSON.parse(opcoes.body), criado_em: "2026-12-23T00:00:00Z" }]);
   }
+  if (url.includes("select=video")) return Response.json(url.includes("sumiu") ? [] : [{ video: "geradas/velho.mp4" }]);
   if (url.includes("/rest/v1/")) return opcoes.method ? new Response("") : Response.json([]);
   return Response.json({});
 };
@@ -66,4 +67,18 @@ test("toda arte gerada é guardada; se guardar falhar, a imagem ainda chega", as
   assert.equal(falha.status, 200);
   assert.equal(falha.dados.imagem, "QUJD");
   assert.equal(falha.dados.gerada, null);
+});
+
+test("vídeo entra na arte, toma o lugar do anterior e só aceita MP4", async () => {
+  const mp4 = btoa("\0\0\0\x18ftypisom");
+  const { status, dados } = await pedir({ acao: "video", onde: "gerada", id: "abc-12345", video: mp4 });
+  assert.equal(status, 200);
+  assert.match(dados.video, /^geradas\/abc-12345-video-[0-9a-f]{8}\.mp4$/);
+  assert.deepEqual(chamadas.map((c) => c.metodo), ["GET", "POST", "PATCH", "DELETE"]);
+  assert.equal(chamadas[1].corpo.type, "video/mp4");
+  assert.ok(chamadas[3].url.endsWith("/geradas/velho.mp4"));
+  for (const errado of [{ video: "QUJD" }, { onde: "outra" }, { id: "sumiu-123" }]) {
+    assert.equal((await pedir({ acao: "video", onde: "gerada", id: "abc-12345", video: mp4, ...errado })).status, 400);
+    assert.ok(!chamadas.some((c) => c.url.includes("/storage/")));
+  }
 });

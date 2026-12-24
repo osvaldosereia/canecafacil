@@ -9,9 +9,10 @@ import {
   blobParaBase64, base64ParaBlob, prepararInspiracao, metadesDaArte, miniatura, marcarArea, baixarJpg,
 } from "./lib/imagem.js";
 import { abrirImpressao, imprimirTeste, ligarImpressao } from "./impressao.js";
-import { ligarCatalogo, carregarCatalogo, guardarNoCatalogo } from "./catalogo.js";
+import { ligarCatalogo, carregarCatalogo, guardarNoCatalogo, videoNoCatalogo } from "./catalogo.js";
+import { gerarVideo, guardarVideo, ligarVideo, mostrarVideo, situacaoDoVideo } from "./video.js";
 import {
-  NOMES, projeto, usarFerramenta, alvo, camadaAtiva, temArte, limparProjeto, adicionarVersao, comporArte, renderEditor, ligarEditor, marcaAtual, tirarMarca,
+  NOMES, projeto, usarFerramenta, geradaAtual, alvo, camadaAtiva, temArte, limparProjeto, adicionarVersao, comporArte, renderEditor, ligarEditor, marcaAtual, tirarMarca,
 } from "./editor.js";
 import { areaDoAlvo, imagemAtual } from "./lib/composicao.js";
 import { el, icone, aviso, ocupado, perguntar, ligarJanelas } from "./ui.js";
@@ -30,6 +31,7 @@ const estado = {
   grupo: ler("caneca.grupo", null), // categoria de comandos aberta
   gerenciar: false, // mostra os botões de editar e apagar comandos
   mockup: null, // { blob, url }
+  video: null, // vídeo girando da arte em edição (Blob)
   salvo: true,
   filtro: { busca: "", categoria: "" },
 };
@@ -310,7 +312,7 @@ async function pedirImagem(chave, prompt, tamanho, obterBlobs, texto, info) {
     const blob = base64ParaBlob(r.imagem, r.tipo);
     if (r.gerada) guardarNoCatalogo(r.gerada, blob); // sem esperar: só falta a miniatura
     else if (r.gerada === null) aviso("A arte foi gerada, mas não entrou no catálogo. Baixe-a para não perder.", true);
-    await adicionarVersao(chave, blob);
+    await adicionarVersao(chave, blob, r.gerada?.id);
     return true;
   });
 }
@@ -346,6 +348,53 @@ async function ajustarComIA(evento) {
   mostrarArte();
 }
 
+function trocarVideo(blob) {
+  estado.video = blob;
+  $("#video-atual span").textContent = blob ? "Ver vídeo" : "Vídeo girando";
+}
+
+async function videoAtual() {
+  if (!temArte()) return;
+  if (estado.video) { mostrarVideo(estado.video, "caneca"); return; }
+  const blob = await gerarVideo(async () => ({ arte: await comporArte(), ...estado.config.arte }));
+  if (!blob) return;
+  trocarVideo(blob);
+  const gerada = geradaAtual();
+  mostrarVideo(blob, "caneca", gerada ? "Guardando em Artes criadas…" : "Para guardar o vídeo no site, salve a arte no acervo.");
+  if (!gerada) return;
+  try {
+    videoNoCatalogo(gerada, await guardarVideo("gerada", gerada, blob));
+    situacaoDoVideo("Guardado em Artes criadas, junto da arte.");
+  } catch (erro) {
+    situacaoDoVideo(`O vídeo não foi guardado: ${erro.message} Baixe-o para não perder.`);
+  }
+}
+
+/** Vídeo de uma arte do acervo: abre o que existe ou cria e guarda. */
+async function videoDoItem(item, medidas, lado) {
+  const nome = nomeArquivo(item, "caneca");
+  if (item.arquivos.video) {
+    const blob = await ocupado("Abrindo…", () => blobArquivo(item.arquivos.video));
+    if (blob) mostrarVideo(blob, nome);
+    return;
+  }
+  const blob = await gerarVideo(async () => ({ arte: await blobArquivo(item.arquivos.arte), ...medidas, lado }));
+  if (!blob) return;
+  $("#detalhe").close();
+  mostrarVideo(blob, nome, "Guardando na Vitrine…");
+  try {
+    videoNoAcervo(item.id, await guardarVideo("acervo", item.id, blob));
+    situacaoDoVideo("Guardado na Vitrine, junto da arte.");
+  } catch (erro) {
+    situacaoDoVideo(`O vídeo não foi guardado: ${erro.message} Baixe-o para não perder.`);
+  }
+}
+
+function videoNoAcervo(id, caminho) {
+  estado.itens = estado.itens.map((i) => (i.id === id ? { ...i, arquivos: { ...i.arquivos, video: caminho } } : i));
+  if (!$("#aba-vitrine").hidden) renderVitrine();
+}
+
 function limparMockup() {
   if (estado.mockup) URL.revokeObjectURL(estado.mockup.url);
   estado.mockup = null;
@@ -354,6 +403,7 @@ function limparMockup() {
 /** A arte mudou: o mockup antigo não vale mais. */
 function arteMudou() {
   if (estado.mockup) { limparMockup(); renderMockup(); }
+  trocarVideo(null);
   estado.salvo = false;
 }
 
@@ -399,8 +449,13 @@ async function salvarNoAcervo(evento) {
       miniatura: await blobParaBase64(mini),
     });
     estado.itens = [item, ...estado.itens];
+    let recado = `"${titulo}" salvo no acervo.`;
+    if (estado.video) {
+      try { videoNoAcervo(item.id, await guardarVideo("acervo", item.id, estado.video)); }
+      catch (erro) { console.error(erro); recado = `"${titulo}" salvo, mas sem o vídeo. Crie-o de novo pela Vitrine.`; }
+    }
     novaCriacao();
-    aviso(`"${titulo}" salvo no acervo.`);
+    aviso(recado);
     irPara("vitrine");
   });
 }
@@ -408,6 +463,7 @@ async function salvarNoAcervo(evento) {
 function novaCriacao() {
   limparProjeto();
   limparMockup();
+  trocarVideo(null);
   estado.salvo = true;
   irPasso("pedido");
   $("#titulo").value = "";
@@ -435,7 +491,7 @@ async function editarLados(blob) {
 async function usarGerada(item, blob) {
   projeto.modo = item.lado === "unica" ? "unica" : "lados";
   if (item.lado !== "unica") projeto.lado = item.lado;
-  await adicionarVersao(item.lado, blob);
+  await adicionarVersao(item.lado, blob, item.id); // sem id quando veio do acervo
   $("#detalhe").close();
   irPara("criar");
   renderAlvo();
@@ -501,6 +557,7 @@ function renderVitrine() {
     img.addEventListener("error", () => { img.src = urlArquivo(item.arquivos.mockup); }, { once: true });
     return el("button", { type: "button", class: "card", onclick: () => abrirDetalhe(item) },
       img,
+      item.arquivos.video ? el("span", { class: "tem-video" }, icone("video"), "Vídeo") : null,
       el("div", { class: "info" },
         el("b", {}, item.titulo),
         el("span", {}, `${item.categoria || "Sem categoria"} · ${new Date(item.criadoEm).toLocaleDateString("pt-BR")}`)));
@@ -535,7 +592,8 @@ function abrirDetalhe(item) {
         el("img", { src: urlArquivo(item.arquivos.arte), alt: "Arte para impressão" })),
       el("div", {},
         el("div", { class: "botoes acoes" },
-          acao("Imprimir", () => imprimir({ id: item.id, nome: nomeArquivo(item, "arte").replace(/-arte$/, ""), rotulo: item.titulo, carregar: arte }, item.medidas), { cls: "primario", desenho: "imprimir" })),
+          acao("Imprimir", () => imprimir({ id: item.id, nome: nomeArquivo(item, "arte").replace(/-arte$/, ""), rotulo: item.titulo, carregar: arte }, item.medidas), { cls: "primario", desenho: "imprimir" }),
+          acao(item.arquivos.video ? "Ver vídeo" : "Vídeo girando", () => videoDoItem(item, m, umLado ? "dir" : "unica"), { desenho: "video" })),
         el("h3", {}, "Usar de novo"),
         el("div", { class: "botoes" },
           ...(umLado ? [noLado("esq"), noLado("dir")] : [acao("Editar lados", async () => {
@@ -702,6 +760,8 @@ function ligarEventos() {
     await imprimirTeste({ papel, espelhar });
   });
   ligarImpressao();
+  ligarVideo();
+  $("#video-atual").addEventListener("click", videoAtual);
   $("#aprovar").addEventListener("click", () => (estado.mockup ? mostrar("#mockup-cartao") : gerarMockup()));
   $("#refazer-mockup").addEventListener("click", gerarMockup);
   $("#salvar").addEventListener("submit", salvarNoAcervo);
@@ -751,7 +811,10 @@ function ligarEventos() {
 ligarEventos();
 ligarCatalogo({
   blobArquivo, usar: usarGerada, imprimir: imprimirGerada,
-  larguraMm: (lado) => areaDoAlvo(lado, estado.config.arte.largura, estado.config.arte.altura).w,
+  medidasMm: (lado) => {
+    const { w, h } = areaDoAlvo(lado, estado.config.arte.largura, estado.config.arte.altura);
+    return { largura: w, altura: h };
+  },
 });
 localStorage.removeItem("caneca.token"); // o token antigo do GitHub não é mais usado
 irPara(["criar", "vitrine", "ajustes"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "criar");

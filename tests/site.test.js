@@ -10,6 +10,7 @@ import { clarearFundo } from "../site/lib/branco.js";
 import { jpgComDpi } from "../site/lib/jpg.js";
 import { areaNaImagem, areaNaTela } from "../site/lib/marca.js";
 import { montarPromptArea } from "../site/lib/prompt.js";
+import { voltaDaArte } from "../site/lib/giro.js";
 import { BIBLIOTECA, GRUPOS, listarComandos, agruparComandos } from "../site/lib/comandos.js";
 
 test("pixels da arte padrão: 300 DPI, múltiplos de 16, dentro dos limites", () => {
@@ -195,4 +196,16 @@ test("impressão: quase branco vira branco puro e as cores ficam como estão", (
   assert.deepEqual([...dados.subarray(0, 4)], [255, 255, 255, 255]);
   assert.ok(dados[4] > 244 && dados[4] < 255, "passagem suave");
   assert.deepEqual([...dados.subarray(8)], [240, 250, 255, 255, 200, 30, 40, 255]);
+});
+
+test("vídeo: a arte deixa a alça livre e começa pelo início dela", () => {
+  const inteira = voltaDaArte(210);
+  assert.ok(inteira.arco < Math.PI * 2);
+  assert.equal(inteira.centro, 0);
+  assert.ok(Math.abs(inteira.inicio - inteira.arco / 4) < 1e-9);
+  // um lado só: encosta no meio da caneca e começa de frente
+  const dir = voltaDaArte(105, "dir");
+  assert.ok(Math.abs(dir.centro - dir.arco / 2) < 1e-9);
+  assert.equal(dir.inicio, -dir.centro);
+  assert.ok(voltaDaArte(400).arco <= Math.PI * 2);
 });

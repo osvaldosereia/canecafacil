@@ -28,6 +28,8 @@
     <symbol id="i-fechar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="i-lixo" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7"/></symbol>
     <symbol id="i-marcar" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3.5v4h-4M10 9l5 3-5 3z"/></symbol>
+    <symbol id="i-enviar" viewBox="0 0 24 24"><path d="M12 15V4m-4.5 4.5L12 4l4.5 4.5M5 12.5V20h14v-7.5"/></symbol>
     <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4.5 4.5"/></symbol>
   </svg>
 
@@ -130,6 +132,7 @@
               <button type="button" id="aprovar" class="primario">Aprovar e gerar mockup</button>
               <button type="button" id="imprimir-atual"><svg class="ic" aria-hidden="true"><use href="#i-imprimir"/></svg>Imprimir</button>
               <button type="button" id="baixar-atual"><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg>Baixar JPG</button>
+              <button type="button" id="video-atual"><svg class="ic" aria-hidden="true"><use href="#i-video"/></svg><span>Vídeo girando</span></button>
             </div>
 
             <div class="ferramentas">
@@ -349,6 +352,17 @@
       </div>
     </div>
     <input id="imp-arquivo" type="file" accept="image/*" hidden>
+  </dialog>
+
+  <dialog id="video" class="janela janela-video">
+    <form method="dialog"><button class="fechar" aria-label="Fechar"><svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg></button></form>
+    <h2>Vídeo girando</h2>
+    <video id="video-tela" loop muted playsinline controls></video>
+    <p id="video-situacao" class="mini" role="status"></p>
+    <div class="botoes acoes">
+      <button type="button" id="video-baixar" class="primario"><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg>Baixar vídeo</button>
+      <button type="button" id="video-enviar"><svg class="ic" aria-hidden="true"><use href="#i-enviar"/></svg>Compartilhar</button>
+    </div>
   </dialog>
 
   <dialog id="pergunta" class="pergunta">

@@ -2,6 +2,7 @@
 
 import { chamar, urlArquivo } from "./lib/nuvem.js";
 import { miniatura, blobParaBase64, baixarJpg } from "./lib/imagem.js";
+import { gerarVideo, guardarVideo, mostrarVideo, situacaoDoVideo } from "./video.js";
 import { el, icone, aviso, ocupado, perguntar } from "./ui.js";
 
 const $ = (s) => document.querySelector(s);
@@ -19,6 +20,7 @@ function render() {
     : !estado.carregado ? "Carregando…" : !estado.itens.length ? "Nenhuma arte criada ainda." : "";
   $("#catalogo").replaceChildren(...estado.itens.map((item) => el("button", { type: "button", class: "card", onclick: () => abrir(item) },
     el("img", { src: urlArquivo(item.arquivos.miniatura || item.arquivos.arte), alt: descricao(item) || LADOS[item.lado], loading: "lazy" }),
+    item.arquivos.video ? el("span", { class: "tem-video" }, icone("video"), "Vídeo") : null,
     el("div", { class: "info" },
       el("b", {}, descricao(item) || LADOS[item.lado]),
       el("span", {}, `${LADOS[item.lado]} · ${quando(item)}`)))));
@@ -52,6 +54,33 @@ export async function guardarNoCatalogo(item, blob) {
   }
 }
 
+/** Um vídeo novo passou a fazer parte da arte `id`. */
+export function videoNoCatalogo(id, caminho) {
+  estado.itens = estado.itens.map((i) => (i.id === id ? { ...i, arquivos: { ...i.arquivos, video: caminho } } : i));
+  render();
+}
+
+async function verVideo(item) {
+  const nome = `caneca-${item.id}`;
+  if (item.arquivos.video) {
+    const blob = await ocupado("Abrindo…", () => app.blobArquivo(item.arquivos.video));
+    if (blob) mostrarVideo(blob, nome);
+    return;
+  }
+  const blob = await gerarVideo(async () => ({
+    arte: await app.blobArquivo(item.arquivos.arte), ...app.medidasMm(item.lado), lado: item.lado,
+  }));
+  if (!blob) return;
+  $("#detalhe").close();
+  mostrarVideo(blob, nome, "Guardando em Artes criadas…");
+  try {
+    videoNoCatalogo(item.id, await guardarVideo("gerada", item.id, blob));
+    situacaoDoVideo("Guardado em Artes criadas, junto da arte.");
+  } catch (erro) {
+    situacaoDoVideo(`O vídeo não foi guardado: ${erro.message} Baixe-o para não perder.`);
+  }
+}
+
 async function excluir(item) {
   if (!await perguntar({ titulo: "Excluir esta arte?", texto: "Ela sai de Artes criadas para toda a equipe.", ok: "Excluir", perigo: true })) return;
   await ocupado("Excluindo…", async () => {
@@ -71,7 +100,8 @@ function abrir(item) {
     el("div", { class: "botoes acoes" },
       acao("Abrir no editor", com((blob) => app.usar(item, blob)), "primario"),
       acao("Imprimir", com((blob) => app.imprimir(item, blob)), "", "imprimir"),
-      acao("Baixar JPG", com((blob) => baixarJpg(blob, `arte-${item.id}`, app.larguraMm(item.lado))), "", "baixar")),
+      acao("Baixar JPG", com((blob) => baixarJpg(blob, `arte-${item.id}`, app.medidasMm(item.lado).largura)), "", "baixar"),
+      acao(item.arquivos.video ? "Ver vídeo" : "Vídeo girando", () => verVideo(item), "", "video")),
     el("p", { class: "mini" }, `Criada em ${quando(item)}`),
     item.ajuste ? el("p", { class: "mini" }, `Observações do ajuste: ${item.ajuste}`) : null,
     item.comandos?.length || item.extra

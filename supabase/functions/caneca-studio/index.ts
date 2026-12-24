@@ -11,6 +11,7 @@ const MAX_TOTAL = 8_294_400;
 const MAX_IMAGENS = 4;
 const MAX_BYTES_IMAGEM = 8 * 1024 * 1024;
 const MAX_PROMPT = 12_000;
+const MAX_BYTES_VIDEO = 8 * 1024 * 1024; // o mesmo limite do bucket
 const POR_PAGINA = 24; // catálogo de artes geradas
 
 const ORIGENS = new Set([
@@ -39,6 +40,8 @@ type Pedido = {
   miniatura?: string;
   info?: { lado?: unknown; comandos?: unknown; extra?: unknown; ajuste?: unknown };
   antes?: unknown;
+  onde?: unknown;
+  video?: unknown;
 };
 
 class ErroPedido extends Error {
@@ -89,13 +92,13 @@ async function supabase(caminho: string, opcoes: RequestInit & { headers?: Recor
 
 type Linha = {
   id: string; titulo: string; categoria: string; criado_em: string;
-  medidas: unknown; comandos: unknown; extra: string;
+  medidas: unknown; comandos: unknown; extra: string; video?: string | null;
 };
 
 const item = (l: Linha) => ({
   id: l.id, titulo: l.titulo, categoria: l.categoria, criadoEm: l.criado_em,
   medidas: l.medidas, comandos: l.comandos, extra: l.extra,
-  arquivos: { arte: `${l.id}/arte.webp`, mockup: `${l.id}/mockup.webp`, miniatura: `${l.id}/miniatura.webp` },
+  arquivos: { arte: `${l.id}/arte.webp`, mockup: `${l.id}/mockup.webp`, miniatura: `${l.id}/miniatura.webp`, video: l.video ?? null },
 });
 
 const texto = (v: unknown, maximo: number) => (typeof v === "string" ? v.trim().slice(0, maximo) : "");
@@ -106,7 +109,7 @@ const novoId = () => Date.now().toString(36) + "-" + crypto.randomUUID().slice(0
 async function enviarArquivo(caminho: string, arquivo: File) {
   await supabase(`/storage/v1/object/${BUCKET}/${caminho}`, {
     method: "POST",
-    headers: { "Content-Type": "image/webp", "cache-control": "max-age=31536000" },
+    headers: { "Content-Type": arquivo.type, "cache-control": "max-age=31536000" },
     body: arquivo,
   });
 }
@@ -163,13 +166,13 @@ async function mudarArte(id: string, mudancas: Record<string, unknown>) {
 // ---- catálogo: toda imagem gerada fica guardada ----
 type Gerada = {
   id: string; criado_em: string; lado: string; tamanho: string;
-  comandos: unknown; extra: string; ajuste: string; miniatura: boolean;
+  comandos: unknown; extra: string; ajuste: string; miniatura: boolean; video?: string | null;
 };
 
 const gerada = (g: Gerada) => ({
   id: g.id, criadoEm: g.criado_em, lado: g.lado, tamanho: g.tamanho,
   comandos: g.comandos, extra: g.extra, ajuste: g.ajuste,
-  arquivos: { arte: `geradas/${g.id}.webp`, miniatura: g.miniatura ? `geradas/${g.id}-mini.webp` : null },
+  arquivos: { arte: `geradas/${g.id}.webp`, miniatura: g.miniatura ? `geradas/${g.id}-mini.webp` : null, video: g.video ?? null },
 });
 
 /** Guarda a imagem recém-gerada. Se falhar, a imagem ainda é entregue (devolve null). */
@@ -212,6 +215,28 @@ async function guardarMiniatura(id: string, base64: unknown) {
   if (!linhas.length) throw new ErroPedido(400, "Arte inválida.");
   await enviarArquivo(`geradas/${id}-mini.webp`, arquivo);
   await supabase(`/rest/v1/caneca_facil_geradas?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ miniatura: true }) });
+}
+
+/** Vídeo da caneca girando, feito no navegador. Cada arte tem um: o novo toma o lugar do anterior. */
+async function guardarVideo(onde: unknown, id: string, base64: unknown) {
+  if (onde !== "acervo" && onde !== "gerada") throw new ErroPedido(400, "Vídeo inválido.");
+  if (typeof base64 !== "string" || base64.length > MAX_BYTES_VIDEO * 1.4) throw new ErroPedido(400, "Vídeo grande demais.");
+  let bytes: Uint8Array;
+  try { bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)); }
+  catch { throw new ErroPedido(400, "Vídeo inválido."); }
+  // todo MP4 começa com uma caixa "ftyp"
+  if (String.fromCharCode(...bytes.slice(4, 8)) !== "ftyp") throw new ErroPedido(400, "Vídeo inválido.");
+  if (bytes.length > MAX_BYTES_VIDEO) throw new ErroPedido(400, "Vídeo grande demais.");
+  const tabela = onde === "acervo" ? "caneca_facil_artes" : "caneca_facil_geradas";
+  const linhas = await supabase(`/rest/v1/${tabela}?select=video&id=eq.${id}&excluida_em=is.null`) as Array<{ video: string | null }>;
+  if (!linhas.length) throw new ErroPedido(400, "Arte inválida.");
+  const final = `video-${crypto.randomUUID().slice(0, 8)}.mp4`; // nome novo: o navegador guarda os arquivos por um ano
+  const caminho = onde === "acervo" ? `${id}/${final}` : `geradas/${id}-${final}`;
+  await enviarArquivo(caminho, new File([bytes as BlobPart], final, { type: "video/mp4" }));
+  await supabase(`/rest/v1/${tabela}?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ video: caminho }) });
+  const anterior = linhas[0].video;
+  if (anterior) await supabase(`/storage/v1/object/${BUCKET}/${anterior}`, { method: "DELETE" }).catch(() => {});
+  return caminho;
 }
 
 /** Cada imagem gerada custa dinheiro: sem a contagem, não gera. */
@@ -349,6 +374,9 @@ Deno.serve(async (req) => {
     if (pedido.acao === "miniatura") {
       await guardarMiniatura(validarId(pedido.id), pedido.miniatura);
       return json(origem, 200, { ok: true });
+    }
+    if (pedido.acao === "video") {
+      return json(origem, 200, { video: await guardarVideo(pedido.onde, validarId(pedido.id), pedido.video) });
     }
     if (pedido.acao === "excluir_gerada") {
       await supabase(`/rest/v1/caneca_facil_geradas?id=eq.${validarId(pedido.id)}`, {

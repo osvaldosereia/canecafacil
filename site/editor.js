@@ -54,17 +54,20 @@ export function limparProjeto() {
   projeto.camadas = novasCamadas();
 }
 
-/** Acrescenta uma imagem à camada e passa a mostrá-la, centralizada. */
-export async function adicionarVersao(chave, blob) {
+/** Acrescenta uma imagem à camada e passa a mostrá-la, centralizada. gerada: id no catálogo, se ela veio de lá. */
+export async function adicionarVersao(chave, blob, gerada = null) {
   const menor = await reduzirImagem(blob);
   const camada = projeto.camadas[chave];
-  camada.versoes.push({ url: URL.createObjectURL(menor), blob: menor, bitmap: await createImageBitmap(menor) });
+  camada.versoes.push({ gerada, url: URL.createObjectURL(menor), blob: menor, bitmap: await createImageBitmap(menor) });
   Object.assign(camada, { atual: camada.versoes.length - 1, zoom: 1, dx: 0, dy: 0 });
   opcoes.mudou();
   renderEditor();
 }
 
 const carregarFontes = () => Promise.all(FONTES.map((f) => document.fonts.load(`${f.peso} 40px "${f.nome}"`).catch(() => null)));
+
+/** Arte do catálogo de que a montagem atual saiu (nos dois lados, a do primeiro lado que tiver). */
+export const geradaAtual = () => alvosDoModo().map((a) => imagemAtual(projeto.camadas[a])?.gerada).find(Boolean) || null;
 
 function tamanhoEmPixels() {
   const { largura, altura } = opcoes.medidas();
