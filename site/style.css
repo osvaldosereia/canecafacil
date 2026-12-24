@@ -175,7 +175,7 @@ main { max-width: 1320px; margin: 0 auto; padding: 1.25rem var(--lateral) 3rem; 
 .mockup-fotos figure { margin: 0; display: grid; gap: .45rem; align-content: start; }
 .mockup-fotos figure:only-child { grid-column: 1 / -1; }
 .mockup-fotos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 11px; }
-.opcoes-baixar { display: grid; gap: .5rem; }
+.opcoes-baixar { display: grid; gap: .5rem; margin-top: 1rem; }
 
 /* listas de artes */
 .catalogo-secao { margin-top: 2.5rem; }
