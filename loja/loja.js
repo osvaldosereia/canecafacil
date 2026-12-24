@@ -210,6 +210,7 @@ async function colocarNoCarrinho(a) {
   if (!a.tela.confere.checked) { recado("Confira a arte e marque a caixinha antes de continuar."); return; }
   const { registro } = a.escolhida;
   if (a.cena && !registro.foto) {
+    girarSozinha(a, false);
     girar(a, a.giro.inicio);
     registro.foto = await paraBlob(a.cena.canvas).catch(() => null);
   }
@@ -227,6 +228,9 @@ function telaDoModelo(a) {
   t.gerando = el("div", { class: "gerando", hidden: true, role: "status" }, "Criando a sua arte. Leva até um minuto.", el("div", { class: "barra" }, t.andamento));
   t.giro = el("div", { class: "giro" });
   t.barras = [barraDeGiro(a)];
+  t.sozinhas = [];
+  t.sozinha = botaoGirarSozinha(a);
+  t.sozinha.hidden = true; // até o 3D chegar
   t.lupa = el("button", { type: "button", class: "ver-perto", onclick: () => verDePerto(a, "caneca") }, "Ver de perto");
   t.erro = el("p", { class: "erro", role: "alert", hidden: true });
   t.gerar = el("button", { class: "forte largo", type: "submit" }, "Ver minha caneca");
@@ -246,7 +250,7 @@ function telaDoModelo(a) {
   $("#personalizar").replaceChildren(
     el("a", { class: "volta", href: "#modelos" }, "Voltar aos modelos"),
     el("div", { class: "prod" },
-      el("div", { class: "palco", style: `background:${corDe(modelo)}` }, t.giro, t.lupa, t.barras[0], el("button", { type: "button", class: "arte", "aria-label": "Ver a arte aberta de perto", onclick: () => verDePerto(a, "arte") }, t.arte), t.gerando),
+      el("div", { class: "palco", style: `background:${corDe(modelo)}` }, t.giro, el("div", { class: "ver" }, t.sozinha, t.lupa), t.barras[0], el("button", { type: "button", class: "arte", "aria-label": "Ver a arte aberta de perto", onclick: () => verDePerto(a, "arte") }, t.arte), t.gerando),
       el("div", {},
         el("h1", { tabindex: "-1", style: "font-size:clamp(30px,4vw,42px)" }, modelo.titulo),
         el("p", { class: "preco" }, PRECO, " ", el("small", {}, "caneca de cerâmica, 350 ml")),
@@ -266,10 +270,42 @@ function girar(a, angulo) {
   for (const b of a.tela.barras) b.value = Math.round(parte * 1000);
 }
 
+const SEGUNDOS_POR_VOLTA = 9;
+
+/** Liga ou desliga o giro sozinho. Qualquer giro feito à mão desliga. */
+function girarSozinha(a, ligar) {
+  if (a.sozinha === ligar) return;
+  a.sozinha = ligar;
+  for (const b of a.tela.sozinhas) rotularGiro(a, b);
+  if (!ligar) return;
+  let antes = performance.now();
+  const passo = (agora) => {
+    if (a !== aberto || !a.sozinha || !a.cena) return;
+    const andou = Math.min(agora - antes, 100); // ao voltar de outra aba, segue de onde parou
+    antes = agora;
+    // fora da tela não gasta bateria
+    const { top, bottom } = a.cena.canvas.getBoundingClientRect();
+    if (bottom > 0 && top < innerHeight && a.cena.canvas.isConnected) girar(a, a.angulo - (andou / 1000 / SEGUNDOS_POR_VOLTA) * 2 * Math.PI);
+    requestAnimationFrame(passo);
+  };
+  requestAnimationFrame(passo);
+}
+
+function rotularGiro(a, botao) {
+  botao.textContent = a.sozinha ? "Parar" : "Girar sozinha";
+}
+
+function botaoGirarSozinha(a) {
+  const botao = el("button", { type: "button", class: "ver-perto", onclick: () => girarSozinha(a, !a.sozinha) });
+  rotularGiro(a, botao);
+  a.tela.sozinhas.push(botao);
+  return botao;
+}
+
 /** Barra que vai do lado esquerdo da arte (começo) até o lado direito (fim). */
 function barraDeGiro(a) {
   return el("input", { type: "range", min: 0, max: 1000, value: 0, "aria-label": "Girar a caneca",
-    oninput: (e) => girar(a, a.giro.inicio - (e.target.value / 1000) * a.giro.curso) });
+    oninput: (e) => { girarSozinha(a, false); girar(a, a.giro.inicio - (e.target.value / 1000) * a.giro.curso); } });
 }
 
 function verDePerto(a, aba) {
@@ -277,11 +313,12 @@ function verDePerto(a, aba) {
   const barra = barraDeGiro(a);
   a.tela.barras.push(barra);
   a.lupa = ampliar({
-    el, cena: a.cena, url: a.tela.arte.src, barra, aba,
-    girar: (delta) => girar(a, a.angulo + delta),
+    el, cena: a.cena, url: a.tela.arte.src, barra: el("div", { class: "giro-pe" }, botaoGirarSozinha(a), barra), aba,
+    girar: (delta) => { girarSozinha(a, false); girar(a, a.angulo + delta); },
     aoFechar: () => {
       a.lupa = null;
       a.tela.barras.pop();
+      a.tela.sozinhas.pop();
       if (!a.cena) return;
       a.tela.giro.prepend(a.cena.canvas);
       a.cena.enquadrar({ largura: 450, altura: 450 });
@@ -294,7 +331,7 @@ function ligarGiro(a) {
   const { giro } = a.tela;
   let x0 = null;
   let a0;
-  giro.addEventListener("pointerdown", (e) => { x0 = e.clientX; a0 = a.angulo; giro.setPointerCapture(e.pointerId); });
+  giro.addEventListener("pointerdown", (e) => { girarSozinha(a, false); x0 = e.clientX; a0 = a.angulo; giro.setPointerCapture(e.pointerId); });
   giro.addEventListener("pointermove", (e) => { if (x0 !== null) girar(a, a0 + (e.clientX - x0) * 2.4 / giro.clientWidth); });
   for (const fim of ["pointerup", "pointercancel"]) giro.addEventListener(fim, () => { x0 = null; });
 }
@@ -314,6 +351,7 @@ async function vestirCaneca(a, arte, url) {
       cena.canvas.setAttribute("aria-label", "Caneca que gira ao arrastar");
       $(".espera", a.tela.giro)?.remove();
       a.tela.giro.prepend(cena.canvas);
+      a.tela.sozinha.hidden = false;
     }
     // arte inteira: do lado esquerdo ao direito; de um lado só: uma volta completa
     const inicio = a.cena.anguloDe(pecas.lado === "unica" ? 0.25 : 0.5);
@@ -420,7 +458,7 @@ async function abrirModelo(id) {
   if (location.hash !== `#modelo/${id}`) return;
   const modelo = modelos.find((m) => m.id === id);
   if (!modelo) { location.replace("#modelos"); setTimeout(recado, 100, "Este modelo saiu da loja."); return; }
-  const a = (aberto = { modelo, respostas: {}, versoes: [], fotos: [], escolhida: null, restantes: null, cena: null, angulo: 0, giro: { inicio: 0, curso: Math.PI }, qtd: 1, ocupado: false });
+  const a = (aberto = { modelo, respostas: {}, versoes: [], fotos: [], escolhida: null, restantes: null, cena: null, angulo: 0, giro: { inicio: 0, curso: Math.PI }, qtd: 1, ocupado: false, sozinha: false });
   document.title = `${modelo.titulo} | Caneca Fácil`;
   telaDoModelo(a);
   renderTentativas(a);
