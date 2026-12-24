@@ -1,5 +1,5 @@
 // Robô de artes: de hora em hora cria uma caneca sozinho. Fica à parte das outras funções: se parar, o site segue normal.
-// 1. criar: o relógio do banco chama; sorteia o tema, a IA dá a ideia, desenha e revisa.
+// 1. criar: o relógio do banco chama; sorteia o tema; a IA propõe, escolhe a melhor proposta, desenha e revisa (ideias.js).
 // 2. pendentes e concluir: o robô do GitHub (robo/acabar.mjs) faz as fotos e o vídeo da caneca e guarda tudo.
 
 import { PADRAO, pixelsDaArte } from "../../../site/lib/medidas.js";
@@ -8,7 +8,7 @@ import { normalizarConfig } from "../../../site/lib/acervo.js";
 import { normalizarOpcoes, proximaIdeia } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, chaveOpenAI, env, guardarPublico } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
-import { camposComLugar, categoriasDoRobo, instrucoesDaArte, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDaRevisao, sortear } from "./ideias.js";
+import { camposComLugar, categoriasDoRobo, instrucoesDaArte, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDaRevisao, pedidoDasPropostas, sortear, visualDaIdeia } from "./ideias.js";
 
 const IMAGEM = { model: "gpt-image-2.6-flare", quality: "low" };
 const CABECA = "gpt-6-luna";
@@ -31,9 +31,9 @@ async function openai(caminho: string, corpo: unknown) {
 }
 
 /** Pergunta à IA de texto e recebe um objeto no formato pedido. */
-async function perguntar({ texto, esquema }: Pergunta, imagem?: string, outras: string[] = []) {
+async function perguntar({ texto, esquema }: Pergunta, { imagem, outras = [], esforco = "medium" }: { imagem?: string; outras?: string[]; esforco?: string } = {}) {
   const r = await openai("responses", {
-    model: CABECA, store: false,
+    model: CABECA, store: false, reasoning: { effort: esforco },
     input: [{ role: "user", content: [{ type: "input_text", text: texto }, ...(imagem ? [{ type: "input_image", image_url: "data:image/webp;base64," + imagem, detail: "high" }] : []),
       ...outras.map((image_url) => ({ type: "input_image", image_url, detail: "low" }))] }],
     text: { format: { type: "json_schema", name: "resposta", strict: true, schema: esquema } },
@@ -47,12 +47,14 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
   const uso: unknown[] = [];
   const anotar = (mudancas: Pedido) => banco(`caneca_facil_robo?id=eq.${id}`, { ...mudancas, uso }, "PATCH");
   try {
-    const [recentes, [ajustes], artes, ideias, pedidas] = await Promise.all([
-      banco(`caneca_facil_robo?select=sorteio,titulo:ideia->>titulo,desenho:ideia->>desenho&id=neq.${id}&order=criado_em.desc&limit=80`),
+    const [recentes, [ajustes], artes, ideias, pedidas, [robo], pedidos] = await Promise.all([
+      banco(`caneca_facil_robo?select=id,situacao,sorteio,titulo:ideia->>titulo,desenho:ideia->>desenho&id=neq.${id}&order=criado_em.desc&limit=80`),
       banco("caneca_facil_ajustes?select=dados&id=eq.1"),
-      banco("caneca_facil_artes?select=titulo&excluida_em=is.null&order=criado_em.desc&limit=80"),
+      banco("caneca_facil_artes?select=id,titulo,modelo,excluida_em&order=criado_em.desc&limit=200"),
       banco("caneca_facil_robo_ideias?select=*&order=criada_em"),
       banco("caneca_facil_robo?select=id,pedida,situacao,sorteio,ideia&pedida=not.is.null&order=criado_em.desc&limit=1000"),
+      banco("caneca_facil_robo_ajustes?select=publicar&id=eq.1"),
+      banco("caneca_facil_pedidos?select=itens&teste=is.false&order=criado_em.desc&limit=100"),
     ]);
     const config = normalizarConfig(ajustes?.dados);
     const categorias = categoriasDoRobo(config.categorias);
@@ -61,19 +63,37 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     // as reprovadas também contam como já tentadas, para não insistir no mesmo caminho
     const irmas = pedida ? pedidas.filter((p: Pedido) => p.pedida === pedida.id) : [];
     const sorteio = sortear({ opcoes, pedida, irmas: irmas.map((i: Pedido) => i.sorteio), recentes: recentes.map((r: Pedido) => r.sorteio) });
-    const titulos = [...new Set([...recentes.filter((r: Pedido) => r.titulo).map((r: Pedido) => `${r.titulo}: ${String(r.desenho).slice(0, 90)}`), ...artes.map((a: Pedido) => a.titulo)])] as string[];
+    const titulos = [...new Set([...recentes.filter((r: Pedido) => r.titulo).map((r: Pedido) => `${r.titulo}: ${String(r.desenho).slice(0, 90)}`), ...artes.filter((a: Pedido) => !a.excluida_em).slice(0, 80).map((a: Pedido) => a.titulo)])] as string[];
     await anotar({ sorteio, pedida: pedida?.id ?? null });
 
-    const criacao = await perguntar(pedidoDaIdeia({ sorteio, categorias, titulos, opcoes, irmas: irmas.map((i: Pedido) => i.ideia).filter((i: Pedido) => i.titulo) }));
-    uso.push({ etapa: "ideia", ...criacao.uso });
-    const ideia = lerIdeia(criacao.dados, { sorteio, categorias });
-    if (ideia.estilo) Object.assign(sorteio, { estilo: ideia.estilo, comandos: [sorteio.comandos[0], ideia.estilo, sorteio.comandos[2]] });
-    await anotar({ ideia, sorteio });
+    // o gosto da loja: o que vendeu e o que o dono mostrou ou jogou fora. Com o robô publicando sozinho, estar no site não quer dizer nada.
+    const doRobo = new Set(recentes.map((r: Pedido) => r.id));
+    const vendidos = pedidos.flatMap((p: { itens: Pedido[] }) => (p.itens ?? []).map((i) => i.titulo));
+    const nomesDe = (filtro: (a: Pedido) => unknown) => artes.filter((a: Pedido) => doRobo.has(a.id) && filtro(a)).map((a: Pedido) => a.titulo).slice(0, 15);
+    const gosto = {
+      sim: [...new Set([...vendidos, ...(robo?.publicar ? [] : nomesDe((a) => a.modelo && !a.excluida_em))])].filter(Boolean).slice(0, 20),
+      nao: nomesDe((a) => a.excluida_em),
+    };
+    const boas = (l: Pedido[]) => l.filter((i) => i.situacao === "pronta" || i.situacao === "gerada");
+    // para a IA olhar: as artes da mesma ideia e as últimas da loja
+    const vitrine = [...new Set([...boas(irmas).slice(0, 4), ...boas(recentes)].map((i) => i.id))].slice(0, 6)
+      .map((outra) => `${env("SUPABASE_URL")}/storage/v1/object/public/caneca-facil/${outra}/arte.webp`);
+    const doDono = { sorteio, opcoes, irmas: irmas.map((i: Pedido) => i.ideia).filter((i: Pedido) => i?.titulo) };
+
+    const criador = await perguntar(pedidoDasPropostas({ ...doDono, titulos, recentes }));
+    uso.push({ etapa: "propostas", ...criador.uso });
+    const propostas = criador.dados.propostas ?? [];
+    if (!propostas.length) throw new Error("O criador não trouxe propostas.");
+    const diretor = await perguntar(pedidoDaIdeia({ ...doDono, categorias, propostas, naVitrine: vitrine.length, gosto }), { outras: vitrine, esforco: "high" });
+    uso.push({ etapa: "escolha", propostas, notas: diretor.dados.notas, escolhida: diretor.dados.escolhida, ...diretor.uso });
+    const ideia = lerIdeia(diretor.dados, { sorteio, categorias });
+    const visual = visualDaIdeia(diretor.dados, sorteio);
+    await anotar({ ideia, sorteio: visual });
 
     const medidas = { ...PADRAO.arte, ...config.arte };
     const pixels = pixelsDaArte(medidas.largura, medidas.altura);
     const r = await openai("images/generations", {
-      ...IMAGEM, prompt: montarPromptArte({ comandos: sorteio.comandos, extra: instrucoesDaArte(ideia), arte: medidas, pixels }),
+      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia), arte: medidas, pixels }),
       size: pixels.tamanho, output_format: "webp", output_compression: 95, background: "opaque", n: 1,
     });
     uso.push({ etapa: "arte", ...r.usage });
@@ -81,10 +101,8 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     if (!imagem) throw new Error("A OpenAI não devolveu a imagem");
     await guardarPublico(`${id}/arte.webp`, emBytes(imagem));
 
-    const vizinhas = irmas.filter((i: Pedido) => i.situacao === "pronta" || i.situacao === "gerada").slice(0, 6)
-      .map((i: Pedido) => `${env("SUPABASE_URL")}/storage/v1/object/public/caneca-facil/${i.id}/arte.webp`);
-    const revisao = await perguntar(pedidoDaRevisao(ideia, vizinhas.length), imagem, vizinhas);
-    uso.push({ etapa: "revisão", nota: revisao.dados.nota, problemas: revisao.dados.problemas, ...revisao.uso });
+    const revisao = await perguntar(pedidoDaRevisao(ideia, vitrine.length), { imagem, outras: vitrine });
+    uso.push({ etapa: "revisão", nota: revisao.dados.nota, interesse: revisao.dados.interesse, problemas: revisao.dados.problemas, ...revisao.uso });
     const motivo = motivoDaRecusa(ideia, revisao.dados, opcoes.nota);
     await anotar({ motivo, situacao: motivo ? "reprovada" : "gerada", ideia: { ...ideia, medidas, campos: camposComLugar(ideia.campos, revisao.dados.areas) } });
   } catch (erro) {

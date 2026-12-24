@@ -157,7 +157,7 @@ async function mudar(pedido: Pedido, pessoa: Pessoa) {
 async function robo() {
   const [[ajustes], linhas, ideias, pedidas] = await Promise.all([
     banco("caneca_facil_robo_ajustes?select=ligado,publicar,opcoes"),
-    banco("caneca_facil_robo?select=id,criado_em,situacao,motivo,titulo:ideia->>titulo,campos:ideia->campos&order=criado_em.desc&limit=48"),
+    banco("caneca_facil_robo?select=id,criado_em,situacao,motivo,titulo:ideia->>titulo,porque:ideia->>porque,estilo:sorteio->>estilo,campos:ideia->campos&order=criado_em.desc&limit=48"),
     banco("caneca_facil_robo_ideias?select=*&order=criada_em"),
     banco("caneca_facil_robo?select=pedida,situacao&pedida=not.is.null&order=criado_em.desc&limit=1000"),
   ]);

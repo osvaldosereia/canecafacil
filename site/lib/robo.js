@@ -24,8 +24,8 @@ export function normalizarOpcoes(o) {
   };
 }
 
-/** Custo de cada arte criada, medido em dezembro de 2026: imagem low, ideia e revisão. */
-export const DOLARES_POR_ARTE = 0.022;
+/** Custo de cada arte criada, medido em dezembro de 2026: imagem low, propostas, escolha e revisão. */
+export const DOLARES_POR_ARTE = 0.025;
 export const artesPorDia = ({ intervalo, limite }) => Math.min(limite, Math.floor(24 / intervalo));
 
 export const MAX_POR_IDEIA = 20;

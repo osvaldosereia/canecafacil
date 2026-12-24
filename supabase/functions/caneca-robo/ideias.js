@@ -1,4 +1,6 @@
-// A cabeça do robô: sorteia o tema, pede a ideia à IA e confere a arte pronta. Sem rede: dá para testar.
+// A cabeça do robô, como uma pequena agência. Sem rede: dá para testar.
+// O programa sorteia o tema e o que o cliente troca. O criador faz propostas completas, cada uma com um visual pensado para a ideia;
+// o diretor de arte compara com a vitrine, escolhe e fecha uma; o revisor confere a arte pronta.
 
 import { BIBLIOTECA } from "../../../site/lib/comandos.js";
 import { OPCOES_PADRAO } from "../../../site/lib/robo.js";
@@ -15,12 +17,12 @@ const TROCAS = [
   [10, ["frase"], "a FRASE principal"],
   [8, ["nome", "data"], "um NOME e uma DATA ou número"],
 ];
-/** Jeitos de contar uma ideia: dentro da mesma ideia da equipe, cada arte usa um. */
+/** Composições que funcionam na faixa da caneca. A IA escolhe uma; as usadas há pouco ficam de fora. */
 const JEITOS = [
-  "uma cena do dia a dia, com começo e fim, atravessando a faixa", "frase grande como protagonista, com letras trabalhadas e poucos desenhos em volta",
-  "um personagem só, muito expressivo, em destaque", "um bicho fazendo coisa de gente", "coleção de objetos do assunto, bem arrumados, como uma prancha ilustrada",
-  "visto bem de perto: um detalhe do assunto ocupando a faixa inteira", "paisagem ou lugar que lembra o assunto", "duas metades que se completam: pergunta de um lado, resposta do outro",
-  "selo ou emblema central, como um rótulo", "dupla ou turma interagindo", "o assunto em miniatura, num mundo pequenino", "símbolo simples e elegante, com bastante respiro",
+  "cena contínua que atravessa a faixa inteira", "letras grandes como protagonistas, com poucos desenhos em volta", "um personagem só, muito expressivo, em close",
+  "coleção de objetos bem arrumados, como prancha ilustrada", "padrão repetido na faixa toda, com um respiro para o texto", "um detalhe visto bem de perto, ocupando a faixa",
+  "paisagem ou lugar panorâmico", "pergunta de um lado, resposta do outro", "antes e depois, em duas metades de cores opostas", "selo ou emblema central, como rótulo",
+  "dupla ou turma interagindo", "mundo em miniatura", "símbolo simples com muito respiro", "tira de três momentos", "texto e desenho entrelaçados numa forma só",
 ];
 // a IA repete sempre os mesmos nomes: o programa sorteia
 const NOMES = "Ana Alice Antônio Arthur Beatriz Benício Bento Camila Caio Carla César Clara Cláudia Daniel Davi Débora Eduardo Elisa Enzo Fernanda Francisco Gabriela Gustavo Heitor Helena Heloísa Iara Isabela Ísis João Jorge José Júlia Larissa Laura Leandro Letícia Lívia Lorena Lucas Luísa Manuela Marcelo Marcos Maria Mariana Mateus Miguel Murilo Natália Nina Otávio Patrícia Paulo Pedro Rafael Raquel Renata Ricardo Rosa Samuel Sandra Sofia Sônia Tânia Téo Tiago Valentina Vera Vicente Vitória Yasmin".split(" ");
@@ -63,8 +65,9 @@ function comPeso(lista, peso, acaso) {
 const um = (lista, acaso) => lista[Math.floor(acaso() * lista.length)];
 
 /**
- * Quem sorteia é o programa, e não a IA, que tende a repetir sempre as mesmas ideias.
- * `recentes`: sorteios anteriores, do mais novo para o mais antigo: tema e estilo só voltam depois de um tempo.
+ * Quem sorteia o assunto é o programa, e não a IA, que tende a repetir sempre os mesmos. O visual não é sorteado: a IA escolhe o que
+ * combina com a ideia, entre os estilos e as composições que a loja não usou há pouco (`estilos` e `jeitos`).
+ * `recentes`: sorteios anteriores, do mais novo para o mais antigo.
  * `opcoes`: os ajustes do admin (site/lib/robo.js). `pedida`: a ideia da equipe, no lugar do tema; `irmas`: os sorteios das artes que ela já teve.
  */
 export function sortear({ hoje = new Date(), recentes = [], opcoes = OPCOES_PADRAO, acaso = Math.random, pedida = null, irmas = [] } = {}) {
@@ -79,12 +82,16 @@ export function sortear({ hoje = new Date(), recentes = [], opcoes = OPCOES_PADR
   const tema = pedida ? { nome: pedida.texto, texto: pedida.texto } : comDatas && (!grupos.length || acaso() < 0.3) ? um(novos(datas, usados("tema", 6)), acaso)
     : um(novos(comandos(comPeso(grupos, (g) => PESOS[g], acaso)), temas), acaso);
   const daIdeia = (chave) => irmas.map((s) => s?.[chave]);
-  const estilo = um(novos(comandos("Estilo do desenho"), new Set([...usados("estilo", 15), ...daIdeia("estilo")])), acaso);
-  const clima = um(novos(comandos("Luz e clima").slice(0, 9), new Set(daIdeia("clima"))), acaso);
-  const jeito = pedida ? um(novos(JEITOS.map((nome) => ({ nome })), new Set(daIdeia("jeito"))), acaso).nome : "";
+  const livres = (nomes, chave, quantos) => novos(nomes.map((nome) => ({ nome })), new Set([...usados(chave, quantos), ...daIdeia(chave)])).map((c) => c.nome);
+  const todos = comandos("Estilo do desenho").map((c) => c.nome);
+  // a ideia da equipe pode pedir um estilo: aí todos ficam à mão
+  const estilos = pedida ? todos : livres(todos, "estilo", 12), jeitos = livres(JEITOS, "jeito", 5);
   const [, campos, troca] = acaso() * 100 < opcoes.personalizaveis ? comPeso(TROCAS, ([p]) => p, acaso) : [0, [], ""];
   const nomes = novos(NOMES.map((nome) => ({ nome })), usados("pessoa", 30)), pets = novos(NOMES_DE_PET.map((nome) => ({ nome })), usados("pet", 15));
-  return { tema: tema.nome, estilo: estilo.nome, clima: clima.nome, jeito, campos, troca, pessoa: um(nomes, acaso).nome, pet: um(pets, acaso).nome, comandos: [tema.texto, estilo.texto, clima.texto] };
+  return {
+    tema: tema.nome, pedida: Boolean(pedida), assunto: tema.texto, campos, troca, pessoa: um(nomes, acaso).nome, pet: um(pets, acaso).nome,
+    estilos, jeitos, surpresa: um(livres(todos, "estilo", 20), acaso),
+  };
 }
 
 const lista = (items, mais = {}) => ({ type: "array", items, ...mais });
@@ -94,32 +101,75 @@ const T = { type: "string" };
 /** Categorias da equipe em que o robô pode pôr as artes. */
 export const categoriasDoRobo = (todas) => todas.filter((c) => !/famos|empresa|time/i.test(c));
 
-export function pedidoDaIdeia({ sorteio, categorias, titulos, opcoes = OPCOES_PADRAO, irmas = [] }) {
+const NOTAS = { venda: "alguém compraria na hora para dar de presente ou para si, e sabe para quem é", originalidade: "surpreende e não parece caneca que já se viu mil vezes",
+  leitura: "entende-se em 2 segundos, a um metro de distância, em cada lado da caneca", casamento: "estilo, cores e letras nasceram para esta ideia, e não serviriam para qualquer outra",
+  vitrine: "destaca-se e fica diferente das canecas que já estão na vitrine" };
+const O_QUE_VENDE = `O QUE FAZ UMA CANECA VENDER
+- É específica: fala de um tipo de pessoa e de um momento real ("quem corrige prova no domingo"), e não de "professores" em geral. A pessoa pensa "isso é a cara de fulano".
+- Tem uma ideia só: um achado de humor, de afeto ou de beleza, que o desenho e a frase contam juntos. A frase não descreve o desenho, ela completa.
+- Tem visual de quem entende do assunto: poucas cores bem escolhidas (3 a 5), um elemento dominante, contraste forte, letra com personalidade. Bonita na estante mesmo para quem não lê a frase.
+- Impressa em porcelana, funciona o que é grande e limpo. Detalhe miúdo, sombra suja e muitos elementos somem.
+- Cansado, evite: xícara fumegante sem motivo, coraçõezinhos e florzinhas para encher espaço, fundo bege com folhas, bichinho fofo sorrindo parado, "amor de mãe", "movida a café", "melhor pai do mundo".`;
+const visualDe = ({ estilos, jeitos }) => ({ estilo: { type: "string", enum: estilos }, jeito: { type: "string", enum: jeitos }, cores: T, letras: T });
+const deUmaLinha = (s, i) => [i?.titulo ?? s?.tema, s?.estilo, s?.jeito, s?.cores].filter(Boolean).join(" | ");
+
+/** O que o criador e o diretor de arte precisam saber sobre a encomenda. */
+function encomenda({ sorteio, opcoes, irmas }) {
   const { campos, troca } = sorteio;
+  return [
+    `${sorteio.pedida ? "IDEIA DO DONO DA LOJA (ela manda: siga o assunto com fidelidade; se ela pede frase, cor, estilo ou detalhe, use)" : "ASSUNTO DESTA CANECA (parta dele e afunile para algo específico)"}: ${sorteio.assunto}`,
+    campos.length
+      ? `PERSONALIZÁVEL: o cliente vai trocar ${troca}. A arte gira em volta disso, com o elemento grande e fácil de trocar, e a ideia continua boa com qualquer outro nome, pessoa ou pet.${campos.some((c) => c === "nome") ? ` O nome de exemplo é "${sorteio.pessoa}" para pessoa ou "${sorteio.pet}" para pet.` : ""}`
+      : "ARTE PRONTA: o cliente não troca nada.",
+    campos.includes("personagem") && "O personagem é um só: uma pessoa ou um pet, grande, de rosto bem visível, de frente ou meio perfil, separado do texto. Ele é a figura principal da cena. Se o assunto for de bichos ou de brinquedos, o personagem é o pet ou a criança do cliente dentro desse mundo.",
+    irmas.length > 0 && `ESTA IDEIA JÁ TEVE AS ARTES ABAIXO. A nova fica ao lado delas na vitrine: outra frase, outra cena, outros personagens, outra composição e outras cores. Nada de repetir a mesma piada com outras palavras.\n${irmas.map((i) => `- ${i.titulo}: ${i.desenho} Textos: ${(i.textos ?? []).join(" / ") || "nenhum"}`).join("\n")}`,
+    "PROIBIDO: personagens, filmes, séries, jogos, músicas, times, marcas, logotipos, produtos de marca, pessoas reais ou famosas, letras de música, citações de autores; palavrão, sexo, política, bebida ou cigarro para crianças, estereótipos ofensivos.",
+    opcoes.pedido && `PEDIDO DO DONO DA LOJA (siga sempre que couber no assunto): ${opcoes.pedido}`,
+    opcoes.evitar && `O DONO DA LOJA NÃO QUER: ${opcoes.evitar}`,
+  ];
+}
+
+/** Criador: `PROPOSTAS` canecas completas, cada uma com o seu visual. Pedir várias de uma vez varia muito mais que pedir uma. */
+export const PROPOSTAS = 5;
+export function pedidoDasPropostas({ sorteio, titulos, recentes = [], opcoes = OPCOES_PADRAO, irmas = [] }) {
+  return {
+    esquema: objeto({ propostas: lista(objeto({ para_quem: T, ideia: T, frase: T, ...visualDe(sorteio) })) }),
+    texto: [
+      `Você é o criador de uma loja brasileira de canecas para presente, conhecida por ideias que ninguém mais tem. Crie ${PROPOSTAS} propostas de caneca para a encomenda abaixo.`,
+      ...encomenda({ sorteio, opcoes, irmas }), O_QUE_VENDE,
+      `AS ${PROPOSTAS} SÃO DE MUNDOS DIFERENTES: varie o público, a emoção (engraçada, carinhosa, elegante, poética, atrevida), a presença de texto, a paleta, o estilo e o jeito. As duas primeiras ideias que vêm à cabeça são as que todo mundo tem: descarte-as.`,
+      `VISUAL: escolha "estilo" e "jeito" pelo que a ideia pede, como faria um ilustrador, e não por enfeite${sorteio.pedida ? "" : `. Estude também o estilo "${sorteio.surpresa}": use-o em uma proposta, se achar uma ideia que nasça dele`}. Em "cores", 3 a 5 cores com nome e a função de cada uma (fundo, principal, destaque), fugindo do bege com laranja e do azul-escuro com dourado. Em "letras", o tipo de letra e o tamanho dela na arte, ou "sem texto".`,
+      '"para_quem": quem ganha a caneca e de quem, em uma linha. "ideia": a cena e o achado, em até 40 palavras. "frase": no máximo 8 palavras, português do Brasil natural, do jeito que se fala, ou vazio se for melhor sem texto.',
+      recentes.length > 0 && `ÚLTIMAS CANECAS FEITAS (título | estilo | jeito | cores). Não repita as combinações nem as cores dominantes delas:\n${recentes.slice(0, 12).map((x) => `- ${deUmaLinha(x.sorteio, x)}`).join("\n")}`,
+      titulos.length > 0 && "JÁ EXISTEM NA LOJA (faça algo diferente destas):\n" + titulos.map((t) => `- ${t}`).join("\n"),
+    ].filter(Boolean).join("\n\n"),
+  };
+}
+
+/** Diretor de arte: dá notas às propostas, escolhe uma, corrige e fecha. `naVitrine`: quantas imagens das últimas canecas vão junto. */
+export function pedidoDaIdeia({ sorteio, categorias, propostas, naVitrine = 0, gosto = {}, opcoes = OPCOES_PADRAO, irmas = [] }) {
+  const { campos } = sorteio;
   return {
     esquema: objeto({
-      conceitos: lista(T), estilo_pedido: T, titulo: T, categoria: { type: "string", enum: categorias }, tags: lista(T), desenho: T, textos: lista(T),
+      notas: lista(objeto({ proposta: { type: "integer" }, ...Object.fromEntries(Object.keys(NOTAS).map((n) => [n, { type: "integer" }])), critica: T })),
+      escolhida: { type: "integer" }, porque: T, titulo: T, categoria: { type: "string", enum: categorias }, tags: lista(T), ...visualDe(sorteio), desenho: T, textos: lista(T),
       campos: lista(objeto({ tipo: { type: "string", enum: Object.keys(TIPOS).filter((t) => t !== "outro") }, rotulo: T, instrucao: T, atual: T })),
     }),
     texto: [
-      "Você é diretor de criação de uma loja brasileira de canecas personalizadas para presente. Crie UMA caneca que alguém compraria na hora: uma ideia clara, com humor, afeto ou beleza, específica do dia a dia no Brasil, e nada genérica.",
-      `SORTEIO DESTA CANECA\n- ${sorteio.jeito ? "Ideia do dono da loja" : "Tema"}: ${sorteio.comandos[0]}\n${sorteio.jeito ? `- Jeito de contar: ${sorteio.jeito}\n` : ""}- Estilo do desenho: ${sorteio.comandos[1]}\n- Clima: ${sorteio.comandos[2]}`,
-      sorteio.jeito && "A IDEIA DO DONO MANDA: siga o assunto dela com fidelidade. Se ela pede uma frase, uma cor ou um detalhe, use. Se ela pede um estilo de desenho, escreva-o em \"estilo_pedido\", e ele vale no lugar do sorteado; se não pede, deixe vazio.",
-      !sorteio.jeito && 'Deixe "estilo_pedido" vazio.',
-      irmas.length > 0 && `ESTA IDEIA JÁ TEVE AS ARTES ABAIXO. A nova é outra caneca, para ficar ao lado delas na vitrine: mude a frase, a cena, os personagens, a composição e as cores. Nada de repetir a mesma piada com outras palavras.\n${irmas.map((i) => `- ${i.titulo}: ${i.desenho} Textos: ${(i.textos ?? []).join(" / ") || "nenhum"}`).join("\n")}`,
+      "Você é o diretor de arte de uma loja brasileira de canecas para presente. Tem olho treinado, não se encanta com proposta morna e responde pela venda. Um criador trouxe as propostas abaixo: escolha UMA, melhore o que estiver fraco e feche o pedido para o ilustrador.",
+      ...encomenda({ sorteio, opcoes, irmas }), O_QUE_VENDE,
+      naVitrine > 0 && `As ${naVitrine} imagens são as últimas canecas da vitrine. A nova precisa parecer de outro ilustrador: outra técnica, outra cor de fundo, outra arrumação.`,
+      gosto.sim?.length > 0 && `O QUE JÁ DEU CERTO (vendidas ou escolhidas pelo dono): ${gosto.sim.join("; ")}. Aprenda o tipo de ideia, sem copiar.`,
+      gosto.nao?.length > 0 && `O QUE O DONO JOGOU FORA: ${gosto.nao.join("; ")}. Fique longe.`,
+      `PROPOSTAS\n${propostas.map((p, i) => `${i + 1}. Para quem: ${p.para_quem}\n   Ideia: ${p.ideia}\n   Frase: ${p.frase || "sem texto"}\n   Visual: ${p.estilo}; ${p.jeito}; cores: ${p.cores}; letras: ${p.letras}`).join("\n")}`,
+      `EM "notas", avalie todas, de 0 a 10, com rigor e usando a escala inteira:\n${Object.entries(NOTAS).map(([n, o]) => `- ${n}: ${o}`).join("\n")}\nEm "critica", o ponto mais fraco. Depois, "escolhida": a melhor no conjunto; na dúvida, a mais surpreendente das que se entendem na hora. "porque": em uma frase simples, por que ela vende.`,
+      'O PEDIDO FINAL parte da escolhida já com a crítica resolvida. "estilo", "jeito", "cores" e "letras": troque se houver opção melhor para a ideia.',
+      '"desenho": a arte em até 120 palavras, para o ilustrador: cena, personagens e o que fazem, elemento dominante, onde fica cada coisa na faixa horizontal (metade esquerda e metade direita aparecem de lados diferentes da caneca) e o que a torna especial. Pouca coisa e grande. Rostos, personagens inteiros e letras ficam longe das bordas, principalmente das pontas esquerda e direita, que se encontram atrás da alça.',
+      '"textos": cada texto da arte, exatamente como deve sair: português do Brasil correto, com acentos, no máximo 2 textos e 8 palavras em cada. Vazio se a arte for melhor sem texto e nada for personalizável por texto.',
       campos.length
-        ? `PERSONALIZÁVEL: o cliente vai trocar ${troca}. Desenhe a arte em volta disso, com o elemento grande e fácil de trocar. Em "campos", crie exatamente estes, nesta ordem: ${campos.join(", ")}. Em "atual", escreva o que está na arte: para nome, frase e data, o texto exato, que também entra em "textos" e aparece UMA vez só na arte; para personagem, quem está desenhado no exemplo, bem concreto (ex.: "menina de cabelo cacheado e óculos"), nunca "a foto do cliente". Se houver nome, use "${sorteio.pessoa}" para pessoa ou "${sorteio.pet}" para pet. "rotulo" é o nome do campo para o cliente (ex.: "Nome da professora") e "instrucao", uma dica curta para ele preencher.`
-        : 'ARTE PRONTA: o cliente não troca nada. Deixe "campos" vazio.',
-      campos.includes("personagem") && "O personagem é um só: uma pessoa ou um pet, grande, de rosto bem visível, de frente ou meio perfil, e separado do texto. Ele é a figura principal da cena, diga isso em \"desenho\". Se o tema for de bichos ou de brinquedos, o personagem é o pet ou a criança do cliente dentro desse mundo.",
-      'EM "conceitos", escreva 4 ideias bem diferentes entre si, de uma linha. Depois desenvolva só a melhor nos outros itens.',
-      'EM "desenho", descreva a arte em até 120 palavras: cena, personagens, onde fica cada coisa na faixa horizontal (metade esquerda e metade direita aparecem de lados diferentes da caneca), cores e tipo de letra. Pouca coisa e grande é melhor que muita coisa pequena.',
-      'EM "textos", ponha cada texto da arte, exatamente como deve sair: português do Brasil correto, com acentos, no máximo 2 textos e 8 palavras em cada. A frase é original, natural, do jeito que se fala, e não um clichê. Pode ficar vazio se a arte for melhor sem texto e nada for personalizável por texto.',
-      "Na faixa, rostos, personagens inteiros e letras ficam longe das bordas, principalmente das pontas esquerda e direita, que se encontram atrás da alça.",
-      "TÍTULO: 2 a 5 palavras, como nome de produto, sem o nome de exemplo. TAGS: 4 a 8, minúsculas, que o cliente buscaria: para quem é, ocasião, assunto.",
-      "PROIBIDO: personagens, filmes, séries, jogos, músicas, times, marcas, logotipos, produtos de marca, pessoas reais ou famosas, letras de música, citações de autores; palavrão, sexo, política, bebida ou cigarro para crianças, estereótipos ofensivos.",
-      opcoes.pedido && `PEDIDO DO DONO DA LOJA (siga sempre que couber no tema): ${opcoes.pedido}`,
-      opcoes.evitar && `O DONO DA LOJA NÃO QUER: ${opcoes.evitar}`,
-      titulos.length > 0 && "JÁ EXISTEM NA LOJA (faça algo diferente destas):\n" + titulos.map((t) => `- ${t}`).join("\n"),
+        ? `"campos": exatamente estes, nesta ordem: ${campos.join(", ")}. Em "atual", o que está na arte: para nome, frase e data, o texto exato, que também entra em "textos" e aparece UMA vez só; para personagem, quem está desenhado no exemplo, bem concreto (ex.: "menina de cabelo cacheado e óculos"), nunca "a foto do cliente". "rotulo" é o nome do campo para o cliente (ex.: "Nome da professora") e "instrucao", uma dica curta para ele preencher.`
+        : '"campos": vazio.',
+      '"titulo": 2 a 5 palavras, como nome de produto, sem o nome de exemplo. "tags": 4 a 8, minúsculas, que o cliente buscaria: para quem é, ocasião, assunto.',
     ].filter(Boolean).join("\n\n"),
   };
 }
@@ -130,8 +180,8 @@ const letras = (t) => String(t).toLowerCase().normalize("NFC").replace(/[^\p{L}\
 export function lerIdeia(r, { sorteio, categorias }) {
   const curto = (v, n) => String(v ?? "").trim().slice(0, n);
   const ideia = {
-    titulo: curto(r.titulo, 60), estilo: sorteio.jeito ? curto(r.estilo_pedido, 200) : "", categoria: categorias.includes(r.categoria) ? r.categoria : "", tags: normalizarTags(r.tags),
-    desenho: curto(r.desenho, 1500), textos: (r.textos ?? []).map((t) => curto(t, 120)).filter(Boolean).slice(0, 4),
+    titulo: curto(r.titulo, 60), categoria: categorias.includes(r.categoria) ? r.categoria : "", tags: normalizarTags(r.tags),
+    desenho: curto(r.desenho, 1500), textos: (r.textos ?? []).map((t) => curto(t, 120)).filter(Boolean).slice(0, 4), porque: curto(r.porque, 300),
   };
   if (!ideia.titulo || !ideia.desenho) throw new Error("A ideia veio incompleta.");
   const campos = sorteio.campos.map((tipo) => (r.campos ?? []).find((c) => c.tipo === tipo));
@@ -143,28 +193,38 @@ export function lerIdeia(r, { sorteio, categorias }) {
   return ideia;
 }
 
+/** O visual fechado pelo diretor de arte, para guardar no sorteio e mandar ao gerador. */
+export function visualDaIdeia(r, sorteio) {
+  const curto = (v) => String(v ?? "").trim().slice(0, 300);
+  const visual = { estilo: curto(r.estilo), jeito: curto(r.jeito), cores: curto(r.cores), letras: curto(r.letras) };
+  const { estilos, jeitos, surpresa, ...resto } = sorteio; // as listas não precisam ficar guardadas
+  return { ...resto, ...visual, comandos: [
+    sorteio.assunto, comandos("Estilo do desenho").find((c) => c.nome === visual.estilo)?.texto ?? visual.estilo, `Composição: ${visual.jeito}`, visual.cores && `Paleta: ${visual.cores}`, visual.letras && `Letras: ${visual.letras}`,
+  ].filter(Boolean) };
+}
+
 /** O que vai junto dos comandos no prompt da arte. */
 export const instrucoesDaArte = ({ desenho, textos }) => [desenho,
   textos.length ? `Textos da arte, exatamente assim, uma vez cada, e nenhum outro: ${textos.map((t) => `"${t}"`).join(" e ")}` : "Sem nenhum texto",
   "Personagens e elementos originais, sem marcas, logotipos, famosos ou personagens conhecidos"].join(". ");
 
-/** `irmas`: quantas artes da mesma ideia vão junto, depois da nova, para comparar. */
-export function pedidoDaRevisao(ideia, irmas = 0) {
+/** `naVitrine`: quantas artes da loja vão junto, depois da nova, para comparar. */
+export function pedidoDaRevisao(ideia, naVitrine = 0) {
   const caixa = objeto({ campo: { type: "integer" }, x1: { type: "integer" }, y1: { type: "integer" }, x2: { type: "integer" }, y2: { type: "integer" } });
   const sim = { type: "boolean" };
   return {
-    esquema: objeto({ texto_lido: lista(T), problemas: lista(T), cortado: sim, marca_ou_famoso: sim, defeito_no_desenho: sim, e_so_a_arte: sim, nota: { type: "integer" }, areas: lista(caixa), parecida: sim }),
+    esquema: objeto({ texto_lido: lista(T), problemas: lista(T), cortado: sim, marca_ou_famoso: sim, defeito_no_desenho: sim, e_so_a_arte: sim, nota: { type: "integer" }, interesse: { type: "integer" }, areas: lista(caixa), parecida: sim }),
     texto: [
       "Você é o revisor exigente de uma gráfica. A PRIMEIRA imagem é a arte plana que será impressa em volta de uma caneca. Só passa o que um cliente pagaria para ter.",
       '1. "texto_lido": antes de tudo, copie cada texto da imagem letra por letra, como está DESENHADO, com os erros que tiver. Não corrija.',
       '2. "cortado": algum texto ou rosto principal está cortado pela borda, ou um personagem perdeu uma parte de um jeito que parece erro? Retrato da cintura para cima, orelha encostando no alto e enfeites que saem pela borda são normais. "defeito_no_desenho": há membros a mais ou faltando, rosto deformado, letras quebradas ou partes borradas? "marca_ou_famoso": aparece marca, logotipo, time, personagem conhecido ou pessoa famosa? "e_so_a_arte": é só a arte plana, sem desenho de caneca-produto, moldura de papel ou fundo de estúdio?',
-      `3. "nota" de 0 a 10: beleza, clareza da ideia e vontade de comprar. 7 é boa para vender. A ideia era: ${ideia.titulo}. ${ideia.desenho}`,
+      `3. "nota" de 0 a 10: beleza, clareza da ideia e vontade de comprar. 7 é boa para vender. "interesse" de 0 a 10: numa página com cem canecas, o olho para nesta? 5 é correta mas comum, igual a tantas; 8 chama e dá vontade de mostrar a alguém. Não seja gentil. A ideia era: ${ideia.titulo}. ${ideia.desenho}`,
       '4. "problemas": os defeitos que viu, em frases curtas. Vazio se não há.',
       ideia.campos.length
         ? `5. "areas": a caixa que cobre por inteiro cada item abaixo, sem pegar os vizinhos, em milésimos da imagem (0 a 1000; x da esquerda para a direita, y de cima para baixo). Não ponha o que não achar.\n${ideia.campos.map((c, i) => `campo ${i + 1}: ${TIPOS[c.tipo].letras ? "o texto" : "o personagem"} "${c.atual}"`).join("\n")}`
         : '5. "areas": vazio.',
-      irmas > 0
-        ? '6. "parecida": as outras imagens são artes que a loja já tem com o mesmo assunto. Servem só para esta pergunta. Um cliente diria que a primeira é quase igual a alguma delas, por ter a mesma cena, a mesma composição ou a mesma frase? Só o assunto em comum não conta.'
+      naVitrine > 0
+        ? '6. "parecida": as outras imagens são canecas que a loja já tem e servem só para esta pergunta. Um cliente diria que a primeira é quase igual a alguma delas, por ter a mesma cena, a mesma frase ou o mesmo desenho, composição e cores juntos? Só o assunto ou só o estilo em comum não conta.'
         : '6. "parecida": false.',
     ].join("\n\n"),
   };
@@ -179,11 +239,12 @@ export function motivoDaRecusa(ideia, r, notaMinima = OPCOES_PADRAO.nota) {
   if (errado) return `Texto errado: era "${errado}" e saiu "${(r.texto_lido ?? []).join(" / ")}"`;
   if (!r.e_so_a_arte) return "Não é só a arte plana";
   if (r.marca_ou_famoso) return "Parece ter marca, personagem ou pessoa conhecida";
-  if (r.parecida) return "Parecida demais com outra arte da mesma ideia";
+  if (r.parecida) return "Parecida demais com outra caneca da loja";
   if (r.cortado) return "Tem parte importante cortada";
   if (r.defeito_no_desenho) return "Defeito no desenho" + (r.problemas?.[0] ? `: ${r.problemas[0]}` : "");
   const falta = (ideia.campos ?? []).find((c, i) => !(r.areas ?? []).some((a) => a.campo === i + 1 && caixaBoa(a)));
   if (falta) return `Não apareceu na arte o que o cliente troca: ${falta.rotulo}`;
+  if (r.interesse < notaMinima - 1) return "Correta, mas comum demais" + (r.problemas?.[0] ? `: ${r.problemas[0]}` : "");
   return r.nota >= notaMinima ? "" : `Nota ${r.nota}` + (r.problemas?.[0] ? `: ${r.problemas[0]}` : "");
 }
 
