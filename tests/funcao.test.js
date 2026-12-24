@@ -93,12 +93,13 @@ test("modelo: guarda tags e campos limpos, e uma aba antiga não apaga nada", as
   const base = { acao: "editar", id: "arte-1234", titulo: "T", categoria: "" };
   await pedir({ ...base, tags: ["natal", "natal", " "], modelo: true, personalizar: [
     { id: "a", tipo: "nome", rotulo: "Nome", instrucao: "i", atual: "Ana", area: { x: 0.1, y: 0, w: 0.5, h: 0.2, lixo: 1 }, lixo: 1 },
+    { id: "p", tipo: "personagem", resposta: "foto" },
     { id: "b", tipo: "invalido" },
   ] });
   const salvo = JSON.parse(chamadas[0].corpo);
   assert.deepEqual(salvo.tags, ["natal"]);
   assert.equal(salvo.modelo, true);
-  assert.deepEqual(salvo.personalizar, [{ id: "a", tipo: "nome", rotulo: "Nome", instrucao: "i", atual: "Ana", obrigatorio: true, area: { x: 0.1, y: 0, w: 0.5, h: 0.2 } }]);
+  assert.deepEqual(salvo.personalizar, [{ id: "a", tipo: "nome", rotulo: "Nome", instrucao: "i", atual: "Ana", obrigatorio: true, area: { x: 0.1, y: 0, w: 0.5, h: 0.2 } }, { id: "p", tipo: "personagem", rotulo: "", instrucao: "", atual: "", obrigatorio: true, resposta: "foto", area: null }]);
   await pedir(base);
   assert.deepEqual(Object.keys(JSON.parse(chamadas[0].corpo)), ["titulo", "categoria"]);
   assert.equal((await pedir({ acao: "editar_gerada", id: "arte-1234", titulo: " Ana " })).status, 200);
