@@ -5,7 +5,7 @@ import { filtrarItens } from "./lib/acervo.js";
 import { montarCaneca } from "./lib/giro.js";
 import { base64ParaBlob, blobParaBase64, marcarAreas, prepararInspiracao } from "./lib/imagem.js";
 import { pixelsDaArte } from "./lib/medidas.js";
-import { TIPOS, erroNasRespostas, montarPersonalizacao } from "./lib/modelo.js";
+import { TIPOS, aceitaFoto, erroNasRespostas, montarPersonalizacao } from "./lib/modelo.js";
 import { urlArquivo } from "./lib/nuvem.js";
 import { $, aparelho, el, pedir, recado } from "./base.js";
 import { telaFinalizar, telaMeusPedidos, telaPedido } from "./compra.js";
@@ -132,19 +132,20 @@ function fecharModelo() {
 }
 
 function campoDoCliente(a, c) {
-  const { foto: aceitaFoto, maximo } = TIPOS[c.tipo];
+  const { maximo } = TIPOS[c.tipo];
+  const comFoto = aceitaFoto(c);
   const r = (a.respostas[c.id] = { texto: "", foto: null });
   const id = `campo-${c.id}`;
   const curto = c.tipo === "nome" || c.tipo === "data" || c.tipo === "frase";
   const entrada = el(curto ? "input" : "textarea", {
     id, maxlength: maximo, rows: curto ? null : 2, "aria-describedby": `${id}-dica`,
-    placeholder: aceitaFoto ? "Ou descreva aqui" : c.atual ? `No modelo: ${c.atual}` : null,
+    placeholder: comFoto ? (c.resposta === "foto" ? "Quer contar algum detalhe? (opcional)" : "Ou descreva aqui") : c.atual ? `No modelo: ${c.atual}` : null,
     oninput: (e) => { r.texto = e.target.value; },
   });
   return el("div", { class: "campo" },
     el("label", { for: id }, c.rotulo + (c.obrigatorio ? "" : " (opcional)")),
     el("small", { id: `${id}-dica` }, c.instrucao),
-    aceitaFoto && campoFoto(a, r, c.rotulo), entrada);
+    comFoto && campoFoto(a, r, c.rotulo), entrada);
 }
 
 function campoFoto(a, r, rotulo) {
@@ -162,6 +163,7 @@ function campoFoto(a, r, rotulo) {
     if (foto) { previa.src = URL.createObjectURL(foto); a.fotos.push(previa.src); }
     previa.hidden = tirar.hidden = !foto;
     nome.textContent = foto ? "Foto pronta" : "Nenhuma foto";
+    if (foto) mostrarErro(a, "");
     a.atualizarAceite();
   }
   return el("div", { class: "foto" }, previa, el("label", { class: "bt" }, "Escolher foto", entrada), nome, tirar);

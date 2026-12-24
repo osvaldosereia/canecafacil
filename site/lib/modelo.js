@@ -8,9 +8,11 @@ export const TIPOS = {
   nome: { titulo: "Nome", rotulo: "Nome", instrucao: "Escreva o nome como deve aparecer na caneca.", maximo: 30, letras: true },
   frase: { titulo: "Frase", rotulo: "Frase", instrucao: "Escreva a frase que vai na caneca.", maximo: 120, letras: true },
   data: { titulo: "Data ou número", rotulo: "Data", instrucao: "Escreva a data como deve aparecer na caneca.", maximo: 30, letras: true },
-  personagem: { titulo: "Personagem", rotulo: "Personagem", instrucao: "Envie uma foto de rosto, de frente e bem iluminada, ou descreva a pessoa.", maximo: 300, foto: true },
+  personagem: { titulo: "Personagem ou pet", rotulo: "Personagem", instrucao: "Envie uma foto da pessoa ou do pet, de frente e bem iluminada.", maximo: 300, foto: true },
   outro: { titulo: "Outro detalhe", rotulo: "Detalhe", instrucao: "Descreva como você quer.", maximo: 300, foto: true },
 };
+/** Como o cliente responde aos campos que aceitam foto. */
+export const RESPOSTAS = { ambos: "Enviar uma foto ou descrever", foto: "Enviar uma foto (obrigatória)", texto: "Só escrever" };
 export const MAX_CAMPOS = 12;
 export const MAX_FOTOS = 3; // o gerador recebe 4 imagens: a arte e mais 3
 
@@ -19,9 +21,9 @@ const texto = (v, maximo) => (typeof v === "string" ? v.trim().slice(0, maximo) 
 const fracao = (v) => Number.isFinite(v) && v >= 0 && v <= 1;
 
 export function novoCampo(tipo, campos = []) {
-  const { rotulo, instrucao } = TIPOS[tipo];
+  const { rotulo, instrucao, foto } = TIPOS[tipo];
   const iguais = campos.filter((c) => c.tipo === tipo).length;
-  return { id: crypto.randomUUID().slice(0, 8), tipo, rotulo: iguais ? `${rotulo} ${iguais + 1}` : rotulo, instrucao, atual: "", obrigatorio: true, area: null };
+  return { id: crypto.randomUUID().slice(0, 8), tipo, rotulo: iguais ? `${rotulo} ${iguais + 1}` : rotulo, instrucao, atual: "", obrigatorio: true, area: null, ...(foto && { resposta: tipo === "outro" ? "texto" : "ambos" }) };
 }
 
 export function normalizarCampos(lista) {
@@ -30,9 +32,13 @@ export function normalizarCampos(lista) {
     rotulo: texto(c.rotulo, 60) || TIPOS[c.tipo].rotulo,
     instrucao: texto(c.instrucao, 200), atual: texto(c.atual, 200),
     obrigatorio: c.obrigatorio !== false,
+    ...(TIPOS[c.tipo].foto && { resposta: RESPOSTAS[c.resposta] ? c.resposta : "ambos" }),
     area: c.area && ["x", "y", "w", "h"].every((k) => fracao(c.area[k])) ? c.area : null,
   }));
 }
+
+/** Se o cliente vê o botão de enviar foto neste campo. */
+export const aceitaFoto = (campo) => Boolean(TIPOS[campo.tipo].foto && campo.resposta !== "texto");
 
 /** O que falta para o modelo funcionar bem, ou "" se está tudo certo. */
 export function faltaNoCampo(campo) {
@@ -54,7 +60,9 @@ const respondido = (r) => Boolean(r && (texto(r.texto, 300) || r.foto));
 /** Primeiro problema nas respostas do cliente ({ [id]: { texto, foto } }), ou "". */
 export function erroNasRespostas(campos, respostas) {
   const falta = campos.find((c) => c.obrigatorio && !respondido(respostas[c.id]));
-  if (falta) return `Preencha "${falta.rotulo}".`;
+  if (falta) return aceitaFoto(falta) && falta.resposta === "foto" ? `Envie a foto em "${falta.rotulo}".` : `Preencha "${falta.rotulo}".`;
+  const semFoto = campos.find((c) => c.resposta === "foto" && respondido(respostas[c.id]) && !respostas[c.id].foto);
+  if (semFoto) return `Envie a foto em "${semFoto.rotulo}".`;
   if (!campos.some((c) => respondido(respostas[c.id]))) return "Preencha pelo menos um campo.";
   if (campos.filter((c) => respostas[c.id]?.foto).length > MAX_FOTOS) return `Envie no máximo ${MAX_FOTOS} fotos.`;
   return "";
@@ -89,7 +97,8 @@ export function montarPersonalizacao(campos, respostas) {
     else {
       if (respostas[c.id].foto) {
         fotos.push(respostas[c.id].foto);
-        partes.push(`Image ${fotos.length + 1} is the reference photo. Redraw the subject with a faithful likeness to that photo (face, skin tone, hair, glasses, age), in the SAME illustration style, pose, size and place as the original.`);
+        partes.push(`Image ${fotos.length + 1} is the reference photo. Turn the main person or animal of that photo into a drawing and put it in the place of the original one. FROM THE PHOTO take the identity, faithfully: for a person, face, skin tone, hair, beard, glasses and age; for a pet, species, breed, muzzle and ear shape, fur length and color, and the exact markings. If breed or colors differ from the original drawing, the photo wins. This includes EVERY visible body part: head, ears, neck, arms, hands or paws and tail take the skin or fur color of the photo, none stays from the old character. FROM THE ARTWORK keep the illustration style, line and texture, the pose, size and place, and the clothes, hats, accessories and objects the character wears or holds. Ignore the background, leash, clothes and other people or animals of the photo. Never paste the photo: the result is fully redrawn in the style of the art.`);
+        partes.push("If this same character is repeated in the artwork, replace EVERY copy of it with the new one, each keeping its own pose, and leave no copy of the old character.");
       }
       if (novo) partes.push(`Customer description (Portuguese), only about this element: "${novo}".`);
     }

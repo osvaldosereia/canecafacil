@@ -1,6 +1,6 @@
 // Personalização de uma arte: assinalar o que o cliente pode trocar e testar como ele vai ver.
 
-import { TIPOS, MAX_CAMPOS, novoCampo, normalizarCampos, faltaNoCampo, erroNasRespostas, montarPersonalizacao } from "./lib/modelo.js";
+import { TIPOS, RESPOSTAS, MAX_CAMPOS, aceitaFoto, novoCampo, normalizarCampos, faltaNoCampo, erroNasRespostas, montarPersonalizacao } from "./lib/modelo.js";
 import { areaNaImagem } from "./lib/marca.js";
 import { blobParaBase64, base64ParaBlob, marcarAreas, prepararInspiracao } from "./lib/imagem.js";
 import { pixelsDaArte } from "./lib/medidas.js";
@@ -59,7 +59,13 @@ function cartao(campo, i) {
         if (aberto.marcando) $("#modelo-arte").scrollIntoView({ behavior: "smooth", block: "center" });
       } }, icone("marcar"), marcando ? "Cancelar" : campo.area ? "Marcar de novo" : "Marcar na arte")),
     falta,
-    entrada("O que está na arte hoje", "atual", 200, TIPOS[campo.tipo].letras ? "Ex.: Maria" : "Ex.: mulher de óculos no centro"),
+    entrada("O que está na arte hoje", "atual", 200, TIPOS[campo.tipo].letras ? "Ex.: Maria" : "Ex.: cachorro preto de boina, repetido 3 vezes"),
+    campo.resposta && el("label", { class: "campo" }, "Como o cliente responde",
+      el("select", { onchange: (e) => { campo.resposta = e.target.value; render(); } },
+        ...Object.entries(RESPOSTAS).map(([valor, nome]) => el("option", { value: valor, selected: valor === campo.resposta }, nome))),
+      el("span", { class: "mini" }, aceitaFoto(campo)
+        ? "Aparece o botão \"Escolher foto\". A IA transforma a foto em desenho, no estilo desta arte."
+        : "O cliente não envia foto neste campo.")),
     entrada("Nome do campo para o cliente", "rotulo", 60),
     entrada("Instrução para o cliente", "instrucao", 200),
     el("label", { class: "marcar" }, el("input", { type: "checkbox", checked: campo.obrigatorio, onchange: (e) => { campo.obrigatorio = e.target.checked; } }), " O cliente precisa preencher"));
@@ -123,6 +129,8 @@ function ligarMarcacao() {
 // ---------- testar como cliente ----------
 let teste = null; // { campos, respostas, urls }
 
+const dicaDoTexto = (c) => (!aceitaFoto(c) ? "" : c.resposta === "foto" ? "Quer contar algum detalhe? (opcional)" : "Ou descreva aqui");
+
 /** Formulário que o cliente vê: só os campos assinalados. */
 function formularioDoCliente(campos, respostas) {
   return campos.map((c) => {
@@ -130,13 +138,13 @@ function formularioDoCliente(campos, respostas) {
     const r = (respostas[c.id] = { texto: "", foto: null });
     const id = `resposta-${c.id}`;
     const entrada = el(c.tipo === "nome" || c.tipo === "data" ? "input" : "textarea", {
-      id, maxlength: tipo.maximo, rows: 2, "aria-describedby": `${id}-dica`, oninput: (e) => { r.texto = e.target.value; },
+      id, maxlength: tipo.maximo, rows: 2, "aria-describedby": `${id}-dica`, placeholder: dicaDoTexto(c), oninput: (e) => { r.texto = e.target.value; },
     });
     const nomeFoto = el("span", { class: "mini" });
     return el("div", { class: "campo-cliente" },
       el("label", { for: id }, c.rotulo + (c.obrigatorio ? "" : " (opcional)")),
       el("p", { id: `${id}-dica`, class: "mini" }, c.instrucao),
-      tipo.foto ? el("div", { class: "botoes" },
+      aceitaFoto(c) ? el("div", { class: "botoes" },
         el("label", { class: "botao-arquivo" }, icone("imagem"), "Escolher foto",
           el("input", { type: "file", accept: "image/*", class: "escondido", onchange: async (e) => {
             const [arquivo] = e.target.files;

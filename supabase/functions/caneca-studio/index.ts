@@ -126,6 +126,7 @@ function listaDeCampos(v: unknown) {
     return {
       id: texto(c.id, 20), tipo: c.tipo, rotulo: texto(c.rotulo, 60), instrucao: texto(c.instrucao, 200), atual: texto(c.atual, 200),
       obrigatorio: c.obrigatorio !== false,
+      ...(["ambos", "foto", "texto"].includes(c.resposta) && { resposta: c.resposta }),
       area: a && fracao(a.x) && fracao(a.y) && fracao(a.w) && fracao(a.h) ? { x: a.x, y: a.y, w: a.w, h: a.h } : null,
     };
   });

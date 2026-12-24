@@ -10,7 +10,7 @@ import { clarearFundo } from "../site/lib/branco.js";
 import { jpgComDpi } from "../site/lib/jpg.js";
 import { areaNaImagem, areaNaTela } from "../site/lib/marca.js";
 import { montarPromptArea } from "../site/lib/prompt.js";
-import { normalizarCampos, normalizarTags, erroNasRespostas, montarPersonalizacao } from "../site/lib/modelo.js";
+import { aceitaFoto, normalizarCampos, normalizarTags, erroNasRespostas, montarPersonalizacao } from "../site/lib/modelo.js";
 import { voltaDaArte } from "../site/lib/giro.js";
 import { BIBLIOTECA, GRUPOS, listarComandos, agruparComandos, ordemDosGrupos, renomearGrupo, excluirGrupo, regrasDosComandos, avisosDeCombinacao, secaoDoGrupo, NOMES_SECOES } from "../site/lib/comandos.js";
 
@@ -307,4 +307,18 @@ test("comandos: seções, avisos de combinação e uso parcial da imagem", () =>
   for (const [nome, marca] of [["Só o estilo da imagem", /ONLY the drawing style/], ["Só o tema da imagem", /ONLY the theme and the characters/], ["Outra versão para coleção", /same collection/]]) {
     for (const montar of [montarPromptArte, montarPromptLado]) assert.match(montar({ ...base, ...regrasDosComandos(achar(nome)) }), marca);
   }
+});
+
+test("foto do cliente: escolha de como responder, pet e personagem repetido", () => {
+  const [pet, cor, antigo, nome] = normalizarCampos([
+    { id: "p", tipo: "personagem", rotulo: "Seu pet", atual: "cachorro preto", resposta: "foto" }, { id: "c", tipo: "outro", rotulo: "Cor", resposta: "texto" },
+    { id: "a", tipo: "personagem", resposta: "x" }, { id: "n", tipo: "nome", resposta: "foto" }]);
+  assert.deepEqual([pet, cor, antigo, nome].map(aceitaFoto), [true, false, true, false]);
+  assert.equal(antigo.resposta, "ambos");
+  assert.equal("resposta" in nome, false);
+  assert.match(erroNasRespostas([pet], { p: { texto: "um poodle" } }), /Envie a foto em "Seu pet"/);
+  assert.match(erroNasRespostas([{ ...pet, obrigatorio: false }], { p: { texto: "um poodle" } }), /Envie a foto/);
+  assert.equal(erroNasRespostas([pet], { p: { foto: true } }), "");
+  const { prompt } = montarPersonalizacao([pet], { p: { foto: true } });
+  assert.match(prompt, /Image 2 is the reference photo[^]*for a pet, species, breed[^]*replace EVERY copy/);
 });
