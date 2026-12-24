@@ -7,9 +7,9 @@ import { PADRAO, pixelsDaArte } from "../../../site/lib/medidas.js";
 import { montarPromptArte } from "../../../site/lib/prompt.js";
 import { normalizarConfig } from "../../../site/lib/acervo.js";
 import { acelerado, andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia, ritmo } from "../../../site/lib/robo.js";
-import { Erro, atender, banco, chaveOpenAI, env, guardarPublico, linksDasArtes } from "../_comum/base.ts";
+import { Erro, atender, banco, chaveOpenAI, env, guardarArte, guardarPublico, linksDasArtes, sortear } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
-import { ACABAMENTO, tamanhoDoTexto, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDaRevisao, pedidoDasEstrategias, pedidoDasPropostas, pedidoDasVariacoes, visualDaIdeia } from "./ideias.js";
+import { ACABAMENTO, LETRA_FIEL, comandosFieis, pedidoDoPlanoFiel, tamanhoDoTexto, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDaRevisao, pedidoDasEstrategias, pedidoDasPropostas, pedidoDasVariacoes, visualDaIdeia } from "./ideias.js";
 
 const IMAGEM = { model: "gpt-image-2.6-flare", quality: "low" };
 const CABECA = "gpt-6-luna";
@@ -169,6 +169,27 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
   }
 }
 
+/** Ensaio do modo fiel com uma imagem da fila. Não mexe na fila, no acervo nem na loja: a arte fica no balde privado. */
+async function ensaiar(pedido: Pedido, req: Request) {
+  const opcoes = normalizarOpcoes((await comChave(req)).opcoes);
+  if (!/^[0-9a-f-]{36}$/.test(String(pedido.tema))) throw new Erro(400, "Falta o tema.");
+  const [tema] = await banco(`${TEMAS}&id=eq.${pedido.tema}`);
+  const inspiracao = tema && await linkDaInspiracao(tema);
+  if (!inspiracao) throw new Erro(404, "Este tema não tem imagem.");
+  const { dados: plano } = await perguntar(pedidoDoPlanoFiel({ opcoes }), { inspiracao, esforco: "medium" });
+  const arte = plano.artes[0];
+  const pixels = pixelsDaArte(PADRAO.arte.largura, PADRAO.arte.altura);
+  const prompt = [montarPromptArte({ comandos: comandosFieis(plano, arte), arte: PADRAO.arte, pixels, solta: "base", inspiracoes: 1, usar: "fiel" }), plano.textos.length > 0 && LETRA_FIEL, ACABAMENTO].filter(Boolean).join("\n\n");
+  const r = await openai("images/edits", await comInspiracao({ ...IMAGEM, prompt, size: pixels.tamanho, output_format: "webp", output_compression: 95, background: "opaque", n: 1 }, inspiracao));
+  const imagem = r.data?.[0]?.b64_json;
+  if (!imagem) throw new Error("A OpenAI não devolveu a imagem");
+  const caminho = `robo/ensaio-${sortear()}.webp`;
+  await guardarArte(caminho, emBytes(imagem));
+  const ideia = { titulo: arte.titulo, desenho: arte.desenho, textos: plano.textos, campos: [] };
+  const { dados: revisao } = await perguntar(pedidoDaRevisao(ideia, 0, { imagem: tema.imagem, jeito: "letras como na inspiração" }), { imagem, inspiracao });
+  return { plano, motivo: motivoDaRecusa(ideia, revisao, opcoes.nota), revisao, caminho, inspiracao, arte: (await linksDasArtes([caminho]))[caminho] };
+}
+
 async function comChave(req: Request) {
   const [ajustes] = await banco("caneca_facil_robo_ajustes?select=chave,opcoes,acelerado_ate&id=eq.1");
   if (!ajustes || req.headers.get("x-robo") !== ajustes.chave) throw new Erro(403, "Só o relógio pode chamar.");
@@ -248,4 +269,4 @@ async function concluir(pedido: Pedido) {
   return { titulo: ideia.titulo };
 }
 
-atender({ criar, planejar, pendentes: comCracha(pendentes), concluir: comCracha(concluir) });
+atender({ ensaiar, criar, planejar, pendentes: comCracha(pendentes), concluir: comCracha(concluir) });

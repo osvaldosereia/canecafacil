@@ -113,6 +113,31 @@ export function pedidoDasVariacoes({ quantas, opcoes = OPCOES_PADRAO, ja = [] })
   };
 }
 
+/** Imagem do dono, no modo fiel: a IA copia o texto que já existe (ou nenhum) e só pensa em como o desenho se arruma na caneca. */
+export function pedidoDoPlanoFiel({ quantas = 1, opcoes = OPCOES_PADRAO, ja = [] } = {}) {
+  return {
+    esquema: objeto({ assunto: T, leitura: T, textos: lista(T), letras: T, cores: T, estilo: T, artes: lista(objeto({ titulo: T, muda: T, desenho: T })) }),
+    texto: [
+      `O dono de uma loja brasileira de canecas anexou uma estampa de que gostou. Prepare ${quantas === 1 ? "uma arte" : `${quantas} artes`} de caneca bem próxima dela. Ele gostou da imagem COMO ELA É: não melhore a ideia, não acrescente mensagem, não invente história, ocasião, presenteado, nome, frase nem trocadilho.`,
+      '"textos": o texto que faz parte da estampa, copiado letra por letra, na ordem de leitura, com as gírias, os erros de propósito e a língua em que está. Um item para cada frase ou bloco inteiro: não separe palavra por palavra, nem repita. Texto que é parte de um objeto do desenho (rótulo, placa, tela) também entra. Ficam de fora marca d\'água, assinatura, @ de usuário, loja, logotipo e o texto do aplicativo no print. Se a estampa não tem texto, a lista é vazia, e a arte também não terá nenhum.',
+      '"assunto": 3 a 8 palavras. "leitura": em até 80 palavras, só o que se vê: figura principal, pose, expressão, roupa, acessórios, outros elementos e o clima. "estilo": a técnica do desenho, em até 25 palavras. "cores": as cores principais, com nome, e onde estão. "letras": como são as letras (formato, cor, tamanho e lugar), ou "sem texto".',
+      `"artes": exatamente ${quantas}. "titulo": 2 a 4 palavras simples que dizem o que se vê, sem poesia. "muda": em uma linha, para o dono, o que muda em relação à imagem. "desenho": em até 90 palavras, para o ilustrador: a mesma figura, com a mesma atitude, e como a cena ocupa a faixa horizontal da caneca. Só pode mudar um pouco a pose ou o ângulo, a arrumação, e os enfeites que já existem na imagem, que podem se espalhar para preencher a faixa. ${quantas > 1 ? "Uma arte difere da outra pela pose e pela arrumação." : ""} Não escreva frases entre aspas em "desenho": diga só "o texto" e onde ele fica.`,
+      "A METADE ESQUERDA E A DIREITA aparecem em lados diferentes da caneca. Se há texto, a figura fica de um lado e o texto do outro, ou juntos no centro, se na imagem o texto está dentro da figura. Se não há texto, a cena se estende pelos dois lados, sem espaço reservado para letras.",
+      BORDAS,
+      "Personagem de filme, desenho ou jogo, marca e pessoa famosa viram uma figura original no mesmo estilo. Santos e figuras religiosas podem, com respeito e com os seus símbolos.",
+      opcoes.evitar && `O DONO DA LOJA NÃO QUER: ${opcoes.evitar}`,
+      ja.length > 0 && `ARTES QUE ESTA IMAGEM JÁ TEM (mude a pose ou a arrumação):\n${ja.map((e) => `- ${e.desenho}`).join("\n")}`,
+    ].filter(Boolean).join("\n\n"),
+  };
+}
+
+/** As linhas do prompt da arte no modo fiel. */
+export const comandosFieis = (plano, arte) => [
+  plano.assunto, `Na referência: ${plano.leitura}`, `Técnica: ${plano.estilo}`, `Cores: ${plano.cores}`, plano.textos.length > 0 && `Letras: ${plano.letras}`, arte.desenho,
+  plano.textos.length ? `Textos da arte, exatamente assim, uma vez cada, e nenhum outro: ${plano.textos.map((t) => `"${t}"`).join(" e ")}` : "Sem nenhum texto, letra ou número",
+].filter(Boolean);
+export const LETRA_FIEL = "TYPE SIZE: the lettering keeps the character it has in the reference and the same relation to the picture, but it must feel composed, with clear empty space around it: the whole text block is no wider than 45% of the canvas width and no taller than 65% of its height.";
+
 /** Arruma as estratégias da IA: sem repetidas nem vazias. */
 export function lerEstrategias(r, quantas) {
   const curto = (v, n) => String(v ?? "").trim().slice(0, n);
