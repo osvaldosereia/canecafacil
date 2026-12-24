@@ -128,7 +128,7 @@ test("ideias da equipe: alternam, param no combinado e cada arte sai por um cami
 
 test("pesquisador: uma vez por dia, com a fonte conferida, e os achados entram no sorteio", async () => {
   const achado = { assunto: "Quem rega planta de madrugada", publico: "mãe de planta", grupo: "Hobbies e paixões", por_que: "x", visual: "gravura", fonte: "https://exemplo.com/a" };
-  assert.deepEqual(lerAchados({ achados: [achado, { ...achado, fonte: "https://inventada.com" }, { ...achado, grupo: "Outro" }] }, ["https://exemplo.com/a/"]).map((a) => a.fonte), ["https://exemplo.com/a", ""]);
+  assert.deepEqual(lerAchados({ achados: [{ ...achado, fonte: achado.fonte + "#p=1 | https://b.com" }, { ...achado, fonte: "https://inventada.com" }, { ...achado, grupo: "Outro" }] }, ["https://exemplo.com/a/"]).map((a) => a.fonte), ["https://exemplo.com/a#p=1", ""]);
   assert.notEqual(focoDaVez(1)[0], focoDaVez(2)[0]);
   assert.equal((await pedir({ acao: "pesquisar" }, { "x-robo": "errada" })).status, 403);
   await pedir({ acao: "pesquisar" }, { "x-robo": "certa" });
