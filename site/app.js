@@ -10,7 +10,7 @@ import {
 } from "./lib/imagem.js";
 import { abrirImpressao, imprimirTeste, ligarImpressao } from "./impressao.js";
 import { ligarCatalogo, carregarCatalogo, guardarNoCatalogo, videoNoCatalogo, nomeNoCatalogo } from "./catalogo.js";
-import { gerarVideo, guardarVideo, ligarVideo, mostrarVideo, situacaoDoVideo, videoNaFila, cancelarVideo, videoDaArte, temVideoNaFila } from "./video.js";
+import { guardarVideo, ligarVideo, mostrarVideo, videoNaFila, cancelarVideo, temVideoNaFila, porcento, avisarVideoVindo, rotuloDoVideo, criarVideoDaGuardada } from "./video.js";
 import {
   NOMES, projeto, usarFerramenta, geradaAtual, alvo, camadaAtiva, temArte, limparProjeto, adicionarVersao, comporArte, renderEditor, ligarEditor, marcaAtual, tirarMarca,
 } from "./editor.js";
@@ -445,9 +445,6 @@ function renderBotaoVideo() {
   $("#video-atual span").textContent = estado.video ? "Ver vídeo" : estado.videoVindo ? "Criando vídeo…" : "Vídeo girando";
 }
 
-const porcento = (tarefa) => `${Math.round(tarefa.parte * 100)}%`;
-const avisarVideoVindo = (tarefa) => aviso(`O vídeo está sendo criado (${porcento(tarefa)}). Pode continuar trabalhando.`);
-
 /** Situação dos vídeos em segundo plano, no topo da página. */
 function renderFilaDeVideos(fila) {
   $("#fila-video").hidden = !fila.length;
@@ -455,12 +452,14 @@ function renderFilaDeVideos(fila) {
   $("#fila-video span").textContent = (fila[0].blob ? "Guardando vídeo" : `Vídeo ${porcento(fila[0])}`) + (fila.length > 1 ? ` +${fila.length - 1}` : "");
 }
 
-/** Arte aprovada: o vídeo dela é criado e guardado enquanto a pessoa segue trabalhando. */
-function criarVideoDaAprovada(arte) {
+/** Vídeo da arte em edição, ao aprovar ou pelo botão: é criado e guardado enquanto a pessoa segue trabalhando. */
+function criarVideoDaEdicao(arte) {
   if (estado.video || estado.videoVindo || !globalThis.VideoEncoder) return;
   const gerada = geradaAtual();
+  const dados = { arte, ...estado.config.arte };
   estado.videoVindo = videoNaFila({
-    dados: { arte, ...estado.config.arte },
+    gerada,
+    dados: () => dados,
     async pronto(blob) {
       if (this.id) { await guardarNaVitrine(this.id, blob); return; }
       if (estado.videoVindo === this) trocarVideo(blob);
@@ -471,7 +470,7 @@ function criarVideoDaAprovada(arte) {
       if (estado.videoVindo === this) trocarVideo(null);
       aviso(this.id ? `O vídeo de "${this.nome}" não foi guardado. Crie-o pela Vitrine.`
         : this.blob ? "O vídeo não foi guardado em Artes criadas. Ele será guardado quando você salvar no acervo."
-          : "O vídeo não foi criado. Tente pelo botão Vídeo girando.", true);
+          : "O vídeo não foi criado. Tente de novo pelo botão Vídeo girando.", true);
     },
   });
   renderBotaoVideo();
@@ -485,41 +484,25 @@ async function videoAtual() {
   if (!temArte()) return;
   if (estado.video) { mostrarVideo(estado.video, "caneca"); return; }
   if (estado.videoVindo) { avisarVideoVindo(estado.videoVindo); return; }
-  const blob = await gerarVideo(async () => ({ arte: await comporArte(), ...estado.config.arte }));
-  if (!blob) return;
-  trocarVideo(blob);
-  const gerada = geradaAtual();
-  mostrarVideo(blob, "caneca", gerada ? "Guardando em Artes criadas…" : "Para guardar o vídeo no site, salve a arte no acervo.");
-  if (!gerada) return;
-  try {
-    videoNoCatalogo(gerada, await guardarVideo("gerada", gerada, blob));
-    situacaoDoVideo("Guardado em Artes criadas, junto da arte.");
-  } catch (erro) {
-    situacaoDoVideo(`O vídeo não foi guardado: ${erro.message} Baixe-o para não perder.`);
-  }
+  if (!globalThis.VideoEncoder) { aviso("Este navegador não cria vídeos. Atualize-o ou use o Chrome ou o Edge.", true); return; }
+  criarVideoDaEdicao(await comporArte());
+  aviso("Criando o vídeo. Pode continuar trabalhando.");
 }
 
 /** Vídeo de uma arte do acervo: abre o que existe ou cria e guarda. */
 async function videoDoItem({ id }, medidas, lado) {
   const item = estado.itens.find((i) => i.id === id); // o vídeo pode ter chegado com a janela aberta
-  const vindo = videoDaArte(id);
-  if (vindo) { avisarVideoVindo(vindo); return; }
   const nome = nomeArquivo(item, "caneca");
   if (item.arquivos.video) {
     const blob = await ocupado("Abrindo…", () => blobArquivo(item.arquivos.video));
     if (blob) mostrarVideo(blob, nome);
     return;
   }
-  const blob = await gerarVideo(async () => ({ arte: await blobArquivo(item.arquivos.arte), ...medidas, lado }));
-  if (!blob) return;
-  $("#detalhe").close();
-  mostrarVideo(blob, nome, "Guardando na Vitrine…");
-  try {
-    videoNoAcervo(item.id, await guardarVideo("acervo", item.id, blob));
-    situacaoDoVideo("Guardado na Vitrine, junto da arte.");
-  } catch (erro) {
-    situacaoDoVideo(`O vídeo não foi guardado: ${erro.message} Baixe-o para não perder.`);
-  }
+  criarVideoDaGuardada({
+    chave: "id", id, nome: item.titulo,
+    dados: async () => ({ arte: await blobArquivo(item.arquivos.arte), ...medidas, lado }),
+    guardar: (blob) => guardarNaVitrine(id, blob),
+  });
 }
 
 function videoNoAcervo(id, caminho) {
@@ -590,7 +573,7 @@ async function fotografarEm3D() {
         const arte = await comporArte();
         const fotos = await fotosDaCaneca({ arte, ...estado.config.arte }, lados, { mesa: true });
         lados.forEach((lado, i) => guardarFoto("3d", lado, fotos[i]));
-        criarVideoDaAprovada(arte);
+        criarVideoDaEdicao(arte);
         return "sim";
       } catch (erro) { console.error(erro); return "sem 3d"; }
     });
@@ -824,7 +807,7 @@ function abrirDetalhe(item) {
   renderCategoriasSelect(categoria, item.categoria);
   const tags = el("input", { value: (item.tags || []).join(", "), maxlength: 300, list: "tags-usadas", placeholder: "Ex.: natal, academia, amigas" });
   const arte = () => blobArquivo(item.arquivos.arte);
-  const acao = (rotulo, fn, { cls = "", desenho } = {}) => el("button", { type: "button", class: cls, onclick: fn }, desenho && icone(desenho), rotulo);
+  const acao = (rotulo, fn, { cls = "", desenho, video } = {}) => el("button", { type: "button", class: cls, "data-video": video, onclick: fn }, desenho && icone(desenho), rotulo);
   const abrindo = (fn) => () => ocupado("Abrindo…", fn);
   const m = item.medidas || estado.config.arte;
   const umLado = m.largura < estado.config.arte.largura * 0.75; // ex.: a marca da empresa
@@ -848,7 +831,7 @@ function abrirDetalhe(item) {
       el("div", {},
         el("div", { class: "botoes acoes" },
           acao("Imprimir", () => imprimir({ id: item.id, nome: nomeArquivo(item, "arte").replace(/-arte$/, ""), rotulo: item.titulo, carregar: arte }, item.medidas), { cls: "primario", desenho: "imprimir" }),
-          acao(item.arquivos.video ? "Ver vídeo" : "Vídeo girando", () => videoDoItem(item, m, umLado ? "dir" : "unica"), { desenho: "video" })),
+          acao(rotuloDoVideo(item), () => videoDoItem(item, m, umLado ? "dir" : "unica"), { desenho: "video", video: item.id })),
         el("h3", {}, "Site público"),
         el("p", { class: "mini" }, item.modelo ? "Aparece no site. " : "Não aparece no site. ", item.personalizar?.length
           ? `O cliente pode trocar: ${item.personalizar.map((c) => c.rotulo).join(", ")}.`

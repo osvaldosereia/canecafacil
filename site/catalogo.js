@@ -2,7 +2,7 @@
 
 import { chamar, urlArquivo } from "./lib/nuvem.js";
 import { miniatura, blobParaBase64, baixarParte } from "./lib/imagem.js";
-import { gerarVideo, guardarVideo, mostrarVideo, situacaoDoVideo } from "./video.js";
+import { criarVideoDaGuardada, guardarVideo, mostrarVideo, rotuloDoVideo } from "./video.js";
 import { el, icone, aviso, ocupado, perguntar, escolherParte } from "./ui.js";
 
 const $ = (s) => document.querySelector(s);
@@ -60,25 +60,19 @@ export function videoNoCatalogo(id, caminho) {
   render();
 }
 
-async function verVideo(item) {
+async function verVideo({ id }) {
+  const item = estado.itens.find((i) => i.id === id); // o vídeo pode ter chegado com a janela aberta
   const nome = `caneca-${item.id}`;
   if (item.arquivos.video) {
     const blob = await ocupado("Abrindo…", () => app.blobArquivo(item.arquivos.video));
     if (blob) mostrarVideo(blob, nome);
     return;
   }
-  const blob = await gerarVideo(async () => ({
-    arte: await app.blobArquivo(item.arquivos.arte), ...app.medidasMm(item.lado), lado: item.lado,
-  }));
-  if (!blob) return;
-  $("#detalhe").close();
-  mostrarVideo(blob, nome, "Guardando em Artes criadas…");
-  try {
-    videoNoCatalogo(item.id, await guardarVideo("gerada", item.id, blob));
-    situacaoDoVideo("Guardado em Artes criadas, junto da arte.");
-  } catch (erro) {
-    situacaoDoVideo(`O vídeo não foi guardado: ${erro.message} Baixe-o para não perder.`);
-  }
+  criarVideoDaGuardada({
+    chave: "gerada", id, nome: descricao(item).slice(0, 40) || LADOS[item.lado],
+    dados: async () => ({ arte: await app.blobArquivo(item.arquivos.arte), ...app.medidasMm(item.lado), lado: item.lado }),
+    guardar: async (blob) => videoNoCatalogo(id, await guardarVideo("gerada", id, blob)),
+  });
 }
 
 async function excluir(item) {
@@ -116,7 +110,7 @@ async function baixarArte(item) {
 
 function abrir(item) {
   const com = (fn) => () => ocupado("Abrindo…", async () => fn(await app.blobArquivo(item.arquivos.arte)));
-  const acao = (rotulo, fn, cls = "", desenho) => el("button", { type: "button", class: cls, onclick: fn }, desenho && icone(desenho), rotulo);
+  const acao = (rotulo, fn, cls = "", desenho, video) => el("button", { type: "button", class: cls, "data-video": video, onclick: fn }, desenho && icone(desenho), rotulo);
   $("#detalhe-conteudo").replaceChildren(
     el("h2", {}, item.titulo || LADOS[item.lado]),
     el("img", { src: urlArquivo(item.arquivos.arte), alt: "Arte gerada" }),
@@ -124,7 +118,7 @@ function abrir(item) {
       acao("Abrir no editor", com((blob) => app.usar(item, blob)), "primario"),
       acao("Imprimir", com((blob) => app.imprimir(item, blob)), "", "imprimir"),
       acao("Baixar JPG", () => baixarArte(item), "", "baixar"),
-      acao(item.arquivos.video ? "Ver vídeo" : "Vídeo girando", () => verVideo(item), "", "video"),
+      acao(rotuloDoVideo(item), () => verVideo(item), "", "video", item.id),
       acao(item.titulo ? "Mudar nome" : "Dar nome", () => nomear(item), "", "corrigir")),
     el("p", { class: "mini" }, `Criada em ${quando(item)}`),
     item.ajuste ? el("p", { class: "mini" }, `Observações do ajuste: ${item.ajuste}`) : null,
