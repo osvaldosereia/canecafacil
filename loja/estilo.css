@@ -58,6 +58,7 @@ footer .dentro{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px;padding
 footer b{display:block;margin-bottom:8px;color:#fff}footer a{display:block;padding:4px 0}
 /* personalizar */
 .volta{display:inline-block;padding:10px 0;margin-top:14px;font-weight:600;color:var(--cor)}
+.parecidas{border-top:1px solid var(--linha);padding:40px 0 70px}
 .prod{display:grid;grid-template-columns:1.08fr 1fr;gap:clamp(24px,4vw,56px);padding-bottom:60px;align-items:start}
 .palco{border-radius:24px;background:var(--viva);position:sticky;top:88px;overflow:hidden}
 .giro{width:min(100%,560px);margin:auto;aspect-ratio:1;touch-action:pan-y;cursor:grab;position:relative;user-select:none}

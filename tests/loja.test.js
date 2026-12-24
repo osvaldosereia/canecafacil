@@ -1,6 +1,7 @@
 // A função caneca-loja rodando no Node, com o Supabase e a OpenAI simulados.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { relacionadas } from "../site/lib/relacionadas.js";
 
 const chamadas = [];
 let linhas = [];
@@ -172,4 +173,13 @@ test("e-mail do pedido: sai com a chave ligada, sem texto livre do cliente, e fa
   assert.equal(s.dados.email, false);
   assert.equal(gravado.emails[0].ok, false);
   delete env.RESEND_API_KEY;
+});
+
+test("canecas relacionadas: tags, depois categoria e título; completa com as outras, sem repetir a aberta", () => {
+  const m = (id, titulo, categoria, tags) => ({ id, titulo, categoria, tags });
+  const todas = [m("a", "Beach", "Paisagens", ["mar"]), m("b", "Ovos", "Engraçadas", []), m("c", "Clean Ocean", "Paisagens", ["golfinho", "Mar"]),
+    m("d", "Montanha", "Paisagens", []), m("e", "Gato no mar", "", ["mar"]), m("f", "Frida", "Famosos", null)];
+  assert.deepEqual(relacionadas(todas, todas[2]).map((x) => x.id), ["a", "e", "d", "b"]);
+  assert.deepEqual(relacionadas(todas, todas[5], 2).map((x) => x.id), ["a", "b"]);
+  assert.deepEqual(relacionadas([todas[0]], todas[0]), []);
 });

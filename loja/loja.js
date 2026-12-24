@@ -10,6 +10,7 @@ import { urlArquivo } from "./lib/nuvem.js";
 import { $, aparelho, el, lembrar, pedir, recado } from "./base.js";
 import { telaFinalizar, telaMeusPedidos, telaPedido } from "./compra.js";
 import { ampliar } from "./ampliar.js";
+import { relacionadas } from "./lib/relacionadas.js";
 import { abrirCarrinho, ajustarQtd, artesDoModelo, emReais, guardaNoAparelho, guardar, itensDoCarrinho, resumir } from "./carrinho.js";
 
 const PRECO = emReais(resumir([{ qtd: 1 }]).total);
@@ -222,6 +223,7 @@ async function colocarNoCarrinho(a) {
 function telaDoModelo(a) {
   const { modelo } = a;
   const t = (a.tela = {});
+  const parecidas = relacionadas(modelos, modelo);
   const troca = modelo.personalizar.length > 0; // sem campos, a caneca é vendida como está
   t.arte = el("img", { alt: "Arte aberta" });
   t.andamento = el("i");
@@ -256,7 +258,9 @@ function telaDoModelo(a) {
         el("p", { class: "preco" }, PRECO, " ", el("small", {}, "caneca de cerâmica, 350 ml")),
         troca && el("form", { class: "campos", novalidate: true, onsubmit: (e) => { e.preventDefault(); gerar(a); } },
           modelo.personalizar.map((c) => campoDoCliente(a, c)), t.linhaAceite, t.erro, t.gerar, t.tentativas),
-        t.pronto)));
+        t.pronto)),
+    parecidas.length ? el("section", { class: "parecidas", "aria-labelledby": "parecidas" },
+      el("h2", { id: "parecidas" }, "Você também pode gostar"), el("div", { class: "grade" }, parecidas.map(cartao))) : "");
   ligarGiro(a);
 }
 
