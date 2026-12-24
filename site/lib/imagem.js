@@ -243,6 +243,21 @@ export async function baixarJpg(blob, nome, larguraMm) {
   baixar(new Blob([bytes], { type: "image/jpeg" }), `${nome}.jpg`);
 }
 
+/** Página quadrada do carrossel, em JPG: a imagem inteira, centrada em fundo branco. */
+export async function paginaQuadrada(blob, lado = 1440) {
+  const bmp = await createImageBitmap(blob);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = lado;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, lado, lado);
+  ctx.imageSmoothingQuality = "high";
+  const escala = lado / Math.max(bmp.width, bmp.height);
+  const w = bmp.width * escala, h = bmp.height * escala;
+  ctx.drawImage(bmp, (lado - w) / 2, (lado - h) / 2, w, h);
+  return canvasParaBlob(canvas, "image/jpeg", 0.92);
+}
+
 /** Baixa a arte inteira ("unica") ou só a metade de um lado da caneca. */
 export async function baixarParte(blob, parte, nome, larguraMm) {
   if (parte === "unica") return baixarJpg(blob, nome, larguraMm);

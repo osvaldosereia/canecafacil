@@ -13,6 +13,7 @@ const MAX_IMAGENS = 4;
 const MAX_BYTES_IMAGEM = 8 * 1024 * 1024;
 const MAX_PROMPT = 12_000;
 const MAX_BYTES_VIDEO = 8 * 1024 * 1024; // o mesmo limite do bucket
+const MAX_POSTS_DIA = 10; // o site é aberto: segura um uso indevido do Instagram
 const POR_PAGINA = 24; // catálogo de artes geradas
 
 const ORIGENS = new Set([
@@ -45,6 +46,9 @@ type Pedido = {
   antes?: unknown;
   onde?: unknown;
   video?: unknown;
+  legenda?: unknown;
+  ia?: unknown;
+  paginas?: unknown;
 };
 
 class ErroPedido extends Error {
@@ -95,12 +99,12 @@ async function supabase(caminho: string, opcoes: RequestInit & { headers?: Recor
 
 type Linha = {
   id: string; titulo: string; categoria: string; criado_em: string;
-  medidas: unknown; comandos: unknown; extra: string; video?: string | null; mockup_dir?: boolean;
+  medidas: unknown; comandos: unknown; extra: string; video?: string | null; mockup_dir?: boolean; instagram?: string | null;
 };
 
 const item = (l: Linha) => ({
   id: l.id, titulo: l.titulo, categoria: l.categoria, criadoEm: l.criado_em,
-  medidas: l.medidas, comandos: l.comandos, extra: l.extra,
+  medidas: l.medidas, comandos: l.comandos, extra: l.extra, instagram: l.instagram ?? null,
   arquivos: {
     arte: `${l.id}/arte.webp`, miniatura: `${l.id}/miniatura.webp`, video: l.video ?? null,
     mockup: `${l.id}/mockup.webp`, mockupDir: l.mockup_dir ? `${l.id}/mockup-dir.webp` : null,
@@ -130,7 +134,7 @@ async function lerDados() {
     supabase("/rest/v1/caneca_facil_ajustes?select=dados&id=eq.1"),
     supabase("/rest/v1/caneca_facil_artes?select=*&excluida_em=is.null&order=criado_em.desc&limit=1000"),
   ]) as [Array<{ dados: unknown }>, Linha[]];
-  return { config: ajustes[0]?.dados ?? null, itens: artes.map(item) };
+  return { config: ajustes[0]?.dados ?? null, itens: artes.map(item), instagram: Boolean(contaInstagram()) };
 }
 
 async function salvarAjustes(config: unknown) {
@@ -245,6 +249,80 @@ async function guardarVideo(onde: unknown, id: string, base64: unknown) {
   const anterior = linhas[0].video;
   if (anterior) await supabase(`/storage/v1/object/${BUCKET}/${anterior}`, { method: "DELETE" }).catch(() => {});
   return caminho;
+}
+
+// ---- Instagram ----
+/** A conta que publica vem dos segredos da função; sem eles, o botão nem aparece no site. */
+function contaInstagram() {
+  const ler = (nome: string) => Deno.env.get(nome)?.trim() || "";
+  const token = ler("INSTAGRAM_TOKEN");
+  const conta = ler("INSTAGRAM_CONTA");
+  const api = ler("INSTAGRAM_API") || "https://graph.facebook.com";
+  return token && conta ? { token, conta, api } : null;
+}
+
+async function instagram(caminho: string, campos?: Record<string, string>): Promise<Record<string, string>> {
+  const { token, api } = contaInstagram()!;
+  const resposta = await fetch(`${api}/${caminho}`, {
+    method: campos ? "POST" : "GET",
+    headers: { Authorization: "Bearer " + token },
+    body: campos ? new URLSearchParams(campos) : undefined,
+  });
+  const corpo = await resposta.json().catch(() => ({}));
+  if (!resposta.ok || corpo.error) {
+    const e = corpo.error ?? {};
+    console.error("[caneca-studio] instagram", resposta.status, e.code, e.error_subcode, e.message);
+    throw new ErroPedido(502, e.code === 190
+      ? "A autorização do Instagram venceu. É preciso renovar a chave."
+      : "O Instagram recusou o pedido" + (e.error_user_msg ? ": " + e.error_user_msg : ". Tente de novo."));
+  }
+  return corpo;
+}
+
+/** Espera o Instagram terminar de baixar e converter a mídia. */
+async function esperarInstagram(id: string, ate: number) {
+  for (;;) {
+    const { status_code } = await instagram(`${id}?fields=status_code`);
+    if (status_code === "FINISHED") return;
+    if (status_code === "ERROR" || status_code === "EXPIRED") throw new ErroPedido(502, "O Instagram não aceitou uma das páginas. Nada foi publicado.");
+    if (Date.now() > ate) throw new ErroPedido(504, "O Instagram demorou demais para receber as páginas. Nada foi publicado, tente de novo.");
+    await new Promise((ok) => setTimeout(ok, 3000));
+  }
+}
+
+/** Carrossel: o vídeo guardado na arte e depois as fotos, na ordem em que chegam. */
+async function publicarInstagram(pedido: Pedido) {
+  const conta = contaInstagram();
+  if (!conta) throw new ErroPedido(400, "O Instagram ainda não foi conectado.");
+  const id = validarId(pedido.id);
+  const paginas = Array.isArray(pedido.paginas) ? pedido.paginas : [];
+  const fotos = decodificar(paginas.map((base64) => ({ base64, tipo: "image/jpeg" })), 1);
+  const [linha] = await supabase(`/rest/v1/caneca_facil_artes?select=video&id=eq.${id}&excluida_em=is.null`) as Array<{ video: string | null }>;
+  if (!linha?.video) throw new ErroPedido(400, "Crie o vídeo desta arte antes de publicar.");
+  const hoje = new Date(Date.now() - 86_400_000).toISOString();
+  const recentes = await supabase(`/rest/v1/caneca_facil_artes?select=id&instagram_em=gte.${encodeURIComponent(hoje)}`) as unknown[];
+  if (recentes.length >= MAX_POSTS_DIA) throw new ErroPedido(429, `Limite de ${MAX_POSTS_DIA} artes publicadas em 24 horas atingido.`);
+
+  const ate = Date.now() + 100_000; // a função tem cerca de 150 s para responder
+  const publico = (caminho: string) => `${servico().url}/storage/v1/object/public/${BUCKET}/${caminho}`;
+  const lote = crypto.randomUUID().slice(0, 8);
+  const caminhos = fotos.map((_, i) => `${id}/insta-${lote}-${i + 1}.jpg`);
+  await Promise.all(fotos.map((foto, i) => enviarArquivo(caminhos[i], foto)));
+  const filhos = await Promise.all([
+    instagram(`${conta.conta}/media`, { media_type: "VIDEO", video_url: publico(linha.video), is_carousel_item: "true" }),
+    ...caminhos.map((c) => instagram(`${conta.conta}/media`, { image_url: publico(c), is_carousel_item: "true" })),
+  ]);
+  await Promise.all(filhos.map((f) => esperarInstagram(f.id, ate)));
+  const carrossel = await instagram(`${conta.conta}/media`, {
+    media_type: "CAROUSEL", children: filhos.map((f) => f.id).join(","), caption: texto(pedido.legenda, 2200),
+    ...(pedido.ia ? { is_ai_generated: "true" } : {}),
+  });
+  await esperarInstagram(carrossel.id, ate);
+  const post = await instagram(`${conta.conta}/media_publish`, { creation_id: carrossel.id });
+  // já está no ar: daqui em diante nenhuma falha pode parecer que não publicou
+  const link = await instagram(`${post.id}?fields=permalink`).then((p) => p.permalink).catch(() => null) || "publicado";
+  await mudarArte(id, { instagram: link, instagram_em: new Date().toISOString() }).catch(() => {});
+  return link;
 }
 
 /** Cada imagem gerada custa dinheiro: sem a contagem, não gera. */
@@ -386,6 +464,7 @@ Deno.serve(async (req) => {
     if (pedido.acao === "video") {
       return json(origem, 200, { video: await guardarVideo(pedido.onde, validarId(pedido.id), pedido.video) });
     }
+    if (pedido.acao === "instagram") return json(origem, 200, { link: await publicarInstagram(pedido) });
     if (pedido.acao === "excluir_gerada") {
       await supabase(`/rest/v1/caneca_facil_geradas?id=eq.${validarId(pedido.id)}`, {
         method: "PATCH", body: JSON.stringify({ excluida_em: new Date().toISOString() }),

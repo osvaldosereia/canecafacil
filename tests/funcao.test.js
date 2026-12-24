@@ -5,11 +5,17 @@ import assert from "node:assert/strict";
 const chamadas = [];
 let dentroDoLimite = true;
 let falhaNoArquivo = false;
+let situacaoNoInstagram = "FINISHED";
 let handler;
 const env = { SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "servico", OPENAI_API_KEY: "chave-falsa" };
 globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { handler = h; } };
 globalThis.fetch = async (url, opcoes = {}) => {
   chamadas.push({ url, metodo: opcoes.method || "GET", corpo: opcoes.body });
+  if (url.includes("graph.")) {
+    if (url.includes("status_code")) return Response.json({ status_code: situacaoNoInstagram });
+    if (url.includes("permalink")) return Response.json({ permalink: "https://www.instagram.com/p/abc/" });
+    return Response.json({ id: String(chamadas.length) });
+  }
   if (url.includes("openai")) return Response.json({ data: [{ b64_json: "QUJD" }] });
   if (url.includes("contar_imagem")) return Response.json(dentroDoLimite);
   if (falhaNoArquivo && url.includes("/storage/")) return new Response("", { status: 500 });
@@ -87,4 +93,23 @@ test("vídeo entra na arte, toma o lugar do anterior e só aceita MP4", async ()
     assert.equal((await pedir({ acao: "video", onde: "gerada", id: "abc-12345", video: mp4, ...errado })).status, 400);
     assert.ok(!chamadas.some((c) => c.url.includes("/storage/")));
   }
+});
+
+test("instagram: vídeo primeiro, fotos na ordem, e só publica com tudo pronto", async () => {
+  const pedido = { acao: "instagram", id: "arte-1234", legenda: " Oi ", ia: true, paginas: ["QUJD", "QUJD", "QUJD", "QUJD"] };
+  assert.equal((await pedir(pedido)).status, 400); // sem a chave, nada acontece
+  assert.equal((await pedir({ acao: "dados" })).dados.instagram, false);
+  Object.assign(env, { INSTAGRAM_TOKEN: "t-secreto", INSTAGRAM_CONTA: "99" });
+  const { status, dados } = await pedir(pedido);
+  assert.equal(status, 200);
+  assert.equal(dados.link, "https://www.instagram.com/p/abc/");
+  const envios = chamadas.filter((c) => c.url.endsWith("99/media")).map((c) => Object.fromEntries(c.corpo));
+  assert.equal(envios.length, 6);
+  assert.equal(envios[0].media_type, "VIDEO");
+  assert.ok(envios.slice(1, 5).every((e, i) => e.image_url.endsWith(`-${i + 1}.jpg`)));
+  assert.deepEqual([envios[5].media_type, envios[5].caption, envios[5].children.split(",").length], ["CAROUSEL", "Oi", 5]);
+  assert.ok(!JSON.stringify(dados).includes("t-secreto") && !chamadas.some((c) => c.url.includes("t-secreto")));
+  situacaoNoInstagram = "ERROR";
+  assert.equal((await pedir(pedido)).status, 502);
+  assert.ok(!chamadas.some((c) => c.url.includes("media_publish")));
 });

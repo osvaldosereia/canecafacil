@@ -41,6 +41,12 @@ O botão **Imprimir** (na aba Criar ou na Vitrine) abre uma prévia da folha. O 
 - **Ajustes → Imprimir folha de teste**: confere bordas, medida, cores e o sentido do texto.
 - Na janela do navegador, use escala **100%** e margens **Nenhuma**.
 
+## Publicar no Instagram
+
+Na Vitrine, **Publicar no Instagram** monta um carrossel quadrado: vídeo girando, mockup esquerdo, mockup direito, metade esquerda e metade direita da arte. Artes antigas entram com o mockup único. Se a arte não tem vídeo, ele é criado antes. Nada é postado sem confirmar na prévia; o limite é de 10 artes em 24 horas.
+
+O botão só aparece quando a função tem os segredos `INSTAGRAM_TOKEN` e `INSTAGRAM_CONTA` (o ID da conta). `INSTAGRAM_API` troca o endereço da API (padrão `https://graph.facebook.com`; com o Login do Instagram, `https://graph.instagram.com`).
+
 ## Vídeo girando
 
 O botão **Vídeo girando** (na arte em edição, em Artes criadas e na Vitrine) cria um MP4 quadrado de 8 s, com a caneca dando uma volta completa sobre uma base. É uma caneca 3D (`site/lib/giro.js`) com a arte exata, feita no próprio aparelho: não usa a IA nem conta no limite diário. O vídeo fica guardado junto da arte.

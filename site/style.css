@@ -238,6 +238,11 @@ dialog::backdrop { background: #1b1f278c; }
 #imp-status { margin-bottom: .5rem; }
 #imp-medidas { padding-right: 2.5rem; }
 .janela-video { width: min(560px, 94vw); }
+.janela-insta { width: min(720px, 94vw); }
+.insta-paginas { display: flex; gap: .7rem; overflow-x: auto; scroll-snap-type: x mandatory; margin: .8rem 0 1rem; padding-bottom: .4rem; }
+.insta-paginas figure { flex: none; width: min(240px, 66vw); margin: 0; scroll-snap-align: start; }
+.insta-paginas img, .insta-paginas video { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 11px; border: 1px solid var(--linha); }
+.insta-paginas figcaption { margin-top: .35rem; font-size: .85rem; color: var(--suave); }
 #video-tela { display: block; width: 100%; aspect-ratio: 1; max-height: 66vh; object-fit: contain; border-radius: 11px; margin: 1rem 0 .7rem; background: #d3d0cc; }
 .tem-video { position: absolute; top: .5rem; right: .5rem; display: flex; align-items: center; gap: .3rem; background: #1b1f27e6; color: #fff; border-radius: 99px; padding: .2rem .6rem .2rem .45rem; font-size: .78rem; font-weight: 600; }
 .pergunta { border-radius: var(--raio); padding: 1.4rem; width: min(430px, 92vw); }

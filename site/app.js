@@ -15,6 +15,7 @@ import {
   NOMES, projeto, usarFerramenta, geradaAtual, alvo, camadaAtiva, temArte, limparProjeto, adicionarVersao, comporArte, renderEditor, ligarEditor, marcaAtual, tirarMarca,
 } from "./editor.js";
 import { areaDoAlvo, imagemAtual, temConteudo } from "./lib/composicao.js";
+import { abrirInstagram, ligarInstagram } from "./instagram.js";
 import { fotosDaCaneca } from "./lib/giro.js";
 import { el, icone, aviso, ocupado, perguntar, escolherParte, ligarJanelas } from "./ui.js";
 
@@ -70,7 +71,8 @@ async function blobArquivo(caminho) {
 // ---------- dados ----------
 async function carregarDados() {
   try {
-    const { config, itens } = await chamar({ acao: "dados" });
+    const { config, itens, instagram } = await chamar({ acao: "dados" });
+    estado.instagram = Boolean(instagram); // só com a conta conectada o botão aparece
     estado.config = normalizarConfig(config);
     estado.itens = itens || [];
     estado.carregado = true;
@@ -391,6 +393,22 @@ async function videoDoItem(item, medidas, lado) {
   }
 }
 
+/** Abre a prévia do carrossel; sem vídeo guardado, cria e guarda antes. */
+async function instagramDoItem(item, medidas, umLado) {
+  let video;
+  if (item.arquivos.video) video = await ocupado("Abrindo…", () => blobArquivo(item.arquivos.video));
+  else {
+    video = await gerarVideo(async () => ({ arte: await blobArquivo(item.arquivos.arte), ...medidas, lado: umLado ? "dir" : "unica" }));
+    if (!video || !await ocupado("Guardando o vídeo…", async () => { videoNoAcervo(item.id, await guardarVideo("acervo", item.id, video)); return true; })) return;
+  }
+  if (!video) return;
+  $("#detalhe").close();
+  await abrirInstagram({ item, video, umLado, abrir: blobArquivo, publicado: (id, link) => {
+    estado.itens = estado.itens.map((i) => (i.id === id ? { ...i, instagram: link } : i));
+    renderVitrine();
+  } });
+}
+
 function videoNoAcervo(id, caminho) {
   estado.itens = estado.itens.map((i) => (i.id === id ? { ...i, arquivos: { ...i.arquivos, video: caminho } } : i));
   if (!$("#aba-vitrine").hidden) renderVitrine();
@@ -624,7 +642,9 @@ function abrirDetalhe(item) {
       el("div", {},
         el("div", { class: "botoes acoes" },
           acao("Imprimir", () => imprimir({ id: item.id, nome: nomeArquivo(item, "arte").replace(/-arte$/, ""), rotulo: item.titulo, carregar: arte }, item.medidas), { cls: "primario", desenho: "imprimir" }),
-          acao(item.arquivos.video ? "Ver vídeo" : "Vídeo girando", () => videoDoItem(item, m, umLado ? "dir" : "unica"), { desenho: "video" })),
+          acao(item.arquivos.video ? "Ver vídeo" : "Vídeo girando", () => videoDoItem(item, m, umLado ? "dir" : "unica"), { desenho: "video" }),
+          estado.instagram ? acao("Publicar no Instagram", () => instagramDoItem(item, m, umLado), { desenho: "insta" }) : null,
+          item.instagram?.startsWith("https://") ? el("a", { href: item.instagram, target: "_blank", rel: "noopener" }, "Ver post no Instagram") : null),
         el("h3", {}, "Usar de novo"),
         el("div", { class: "botoes" },
           ...(umLado ? [noLado("esq"), noLado("dir")] : [acao("Editar lados", async () => {
@@ -794,6 +814,7 @@ function ligarEventos() {
   });
   ligarImpressao();
   ligarVideo();
+  ligarInstagram();
   $("#video-atual").addEventListener("click", videoAtual);
   $("#aprovar").addEventListener("click", () => (estado.mockup ? mostrar("#mockup-cartao") : gerarMockup()));
   $("#refazer-mockup").addEventListener("click", () => gerarMockup());
