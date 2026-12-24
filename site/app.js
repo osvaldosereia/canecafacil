@@ -19,7 +19,7 @@ import { semAcento } from "./lib/texto.js";
 import { normalizarTags } from "./lib/modelo.js";
 import { abrirModelo, ligarModelo } from "./modelo.js";
 import { fotosDaCaneca, fotosDeVitrine } from "./lib/giro.js";
-import { el, icone, aviso, ocupado, perguntar, escolherParte, ligarJanelas } from "./ui.js";
+import { barraDeRolagem, el, icone, aviso, ocupado, perguntar, escolherParte, ligarJanelas } from "./ui.js";
 
 const MAX_INSPIRACOES = 4;
 
@@ -1114,6 +1114,7 @@ ligarCatalogo({
 localStorage.removeItem("caneca.token"); // o token antigo do GitHub não é mais usado
 const pedida = /^#arte=([0-9a-z-]{8,40})$/.exec(location.hash)?.[1]; // link do admin para uma arte
 irPara(pedida ? "vitrine" : ["criar", "vitrine", "ajustes"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "criar");
+document.querySelectorAll(".grupos").forEach(barraDeRolagem);
 irPasso("pedido");
 renderAlvo();
 renderTudo();

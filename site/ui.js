@@ -96,3 +96,28 @@ export function ligarJanelas() {
     janela.addEventListener("click", (e) => { if (fora && e.target === janela) janela.close(); });
   }
 }
+
+/** Barra de rolagem sempre à vista embaixo de uma lista que rola para o lado: o celular esconde a dele. Dá para arrastar. */
+export function barraDeRolagem(lista) {
+  const polegar = el("i");
+  const barra = el("div", { class: "barra-rolagem", "aria-hidden": "true", hidden: true }, polegar);
+  lista.after(barra);
+  const atualizar = () => {
+    const sobra = lista.scrollWidth - lista.clientWidth;
+    barra.hidden = lista.hidden || sobra < 2;
+    if (barra.hidden) return;
+    const parte = lista.clientWidth / lista.scrollWidth;
+    polegar.style.width = `${parte * 100}%`;
+    polegar.style.left = `${(lista.scrollLeft / sobra) * (1 - parte) * 100}%`;
+  };
+  const levar = (e) => {
+    const { left, width } = barra.getBoundingClientRect();
+    const meia = polegar.offsetWidth / 2;
+    lista.scrollLeft = ((e.clientX - left - meia) / (width - 2 * meia)) * (lista.scrollWidth - lista.clientWidth);
+  };
+  barra.addEventListener("pointerdown", (e) => { barra.setPointerCapture(e.pointerId); levar(e); });
+  barra.addEventListener("pointermove", (e) => { if (barra.hasPointerCapture(e.pointerId)) levar(e); });
+  lista.addEventListener("scroll", atualizar, { passive: true });
+  new ResizeObserver(atualizar).observe(lista);
+  new MutationObserver(atualizar).observe(lista, { childList: true, attributes: true, attributeFilter: ["hidden"] });
+}

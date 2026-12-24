@@ -327,6 +327,11 @@ dialog::backdrop { background: #1b1f278c; }
   /* categorias numa linha só, que rola para o lado */
   .grupos { flex-wrap: nowrap; overflow-x: auto; margin: 0 -1rem; padding: 3px 1rem; scrollbar-width: none; }
   .grupos::-webkit-scrollbar { display: none; }
+  /* a barra do celular some sozinha: esta fica (ui.js) */
+  .barra-rolagem { position: relative; height: 26px; touch-action: none; cursor: pointer; }
+  .barra-rolagem::before, .barra-rolagem i { content: ""; position: absolute; top: 10px; height: 6px; border-radius: 6px; }
+  .barra-rolagem::before { left: 0; right: 0; background: var(--linha); }
+  .barra-rolagem i { background: var(--borda); }
   .comandos { max-height: none; }
   /* a arte continua à vista enquanto se mexe nas ferramentas */
   .palco { position: sticky; top: 0; z-index: 2; margin-inline: -1rem; border-radius: 0; padding: .6rem; }
