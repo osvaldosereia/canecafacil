@@ -56,7 +56,7 @@ const pedir = async (corpo, origem = "https://www.canecafacil.com.br") => {
 let sessao;
 
 test("sem login nada aparece", async () => {
-  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "robo", "robo_mudar", "robo_agora", "robo_pesquisar", "robo_mostrar", "robo_ideias", "robo_ideia", "robo_ideia_apagar"]) {
+  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "robo", "robo_mudar", "robo_agora", "robo_pesquisar", "robo_mostrar", "robo_ideias", "robo_ideia", "robo_ideia_apagar", "robo_achado"]) {
     for (const s of [undefined, "f".repeat(48), "x&vence=gt.0"]) assert.equal((await pedir({ acao, sessao: s, id: PEDIDO })).status, 401, acao);
   }
   assert.equal((await pedir({ acao: "pedidos" }, "https://outro.example")).status, 403);
@@ -128,6 +128,22 @@ test("robô: lista de ideias, uma por linha, com quantidade conferida", async ()
   assert.deepEqual([m.quantas, m.situacao, m.texto], [2, "pausada", "Gato mandão"]);
   assert.equal((await pedir({ acao: "robo_ideia_apagar", sessao, id: "x" })).status, 400);
   assert.equal((await pedir({ acao: "robo_ideia_apagar", sessao, id: r[0].id })).dados.ideias.length, 1);
+});
+
+test("robô: edita e exclui achados da pesquisa, sem perder o que já foi achado", async () => {
+  const achado = (assunto) => ({ assunto, publico: "p", visual: "v", fonte: "https://a.com" });
+  tabelas.caneca_facil_robo_pesquisas = [{ id: 1, achados: [achado("Um"), achado("Dois"), achado("Três")] }];
+  const mudar = async (m) => pedir({ acao: "robo_achado", sessao, pesquisa: 1, ...m });
+  const vistos = (r) => r.dados.pesquisas.map((p) => p.achados.map((a) => a.assunto));
+  assert.deepEqual(vistos(await mudar({ assunto: "Um", novo: { assunto: " Um novo ", publico: "x", visual: "", fonte: "https://b.com" } })), [["Um novo", "Dois", "Três"]]);
+  assert.equal(tabelas.caneca_facil_robo_pesquisas[0].achados[0].fonte, "https://a.com");
+  assert.equal((await mudar({ assunto: "Dois", novo: { assunto: "" } })).status, 400);
+  assert.deepEqual(vistos(await mudar({ assunto: "Dois" })), [["Um novo", "Três"]]);
+  assert.equal((await mudar({ assunto: "Dois" })).status, 404);
+  assert.deepEqual(vistos(await mudar({})), []);
+  assert.equal(tabelas.caneca_facil_robo_pesquisas[0].achados.length, 3);
+  assert.equal((await mudar({ pesquisa: "1&id=gt.0" })).status, 404);
+  tabelas.caneca_facil_robo_pesquisas = [];
 });
 
 test("equipe: só o dono convida; quem é removido perde o acesso na hora", async () => {

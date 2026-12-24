@@ -1,25 +1,38 @@
 // Ajustes do robô de artes. Sem tela: serve para o admin e para as funções.
 
+import { semAcento } from "./texto.js";
+
+/** Temas que têm uma lista de assuntos pronta na biblioteca de comandos. A equipe pode tirar qualquer um e incluir outros. */
 export const TEMAS = ["Amor e família", "Profissões", "Pets", "Hobbies e paixões", "Infantil", "Fé e espiritualidade", "Festas e brindes", "Datas comemorativas"];
 export const INTERVALOS = [1, 2, 3, 4, 6, 12, 24]; // horas
 export const NOTAS = { 6: "Aceitar mais artes", 7: "Normal", 8: "Só as muito boas" };
 export const MAX_DIA = 24;
+export const MAX_TEMAS = 40;
 
-export const OPCOES_PADRAO = Object.freeze({ intervalo: 1, limite: MAX_DIA, personalizaveis: 85, nota: 7, temas: TEMAS, pedido: "", evitar: "", pesquisar: true });
+export const OPCOES_PADRAO = Object.freeze({ intervalo: 1, limite: MAX_DIA, personalizaveis: 85, nota: 7, lista: TEMAS, temas: TEMAS, pedido: "", evitar: "", pesquisar: true });
 
 const inteiro = (v, min, max, padrao) => (Number.isFinite(Number(v)) && v !== "" && v !== null ? Math.round(Math.min(max, Math.max(min, Number(v)))) : padrao);
 const texto = (v, maximo) => (typeof v === "string" ? v.trim().slice(0, maximo) : "");
 
+/** Os temas da loja, sem repetir; o nome de um original volta a ser o original, mesmo escrito sem acento. */
+function listaDeTemas(lista) {
+  const nomes = (Array.isArray(lista) ? lista : TEMAS).map((t) => texto(t, 60).replace(/\s+/g, " ")).filter((t) => t.length > 1)
+    .map((t) => TEMAS.find((o) => semAcento(o) === semAcento(t)) ?? t);
+  const unicos = nomes.filter((t, i) => nomes.findIndex((o) => semAcento(o) === semAcento(t)) === i).slice(0, MAX_TEMAS);
+  return unicos.length ? unicos : [...TEMAS];
+}
+
 /** Completa e confere os ajustes; o que vier errado vira o padrão. */
 export function normalizarOpcoes(o) {
   const p = OPCOES_PADRAO;
-  const temas = TEMAS.filter((t) => Array.isArray(o?.temas) && o.temas.includes(t));
+  const lista = listaDeTemas(o?.lista);
+  const temas = lista.filter((t) => Array.isArray(o?.temas) && o.temas.includes(t));
   return {
     intervalo: INTERVALOS.includes(Number(o?.intervalo)) ? Number(o.intervalo) : p.intervalo,
     limite: inteiro(o?.limite, 1, MAX_DIA, p.limite),
     personalizaveis: inteiro(o?.personalizaveis, 0, 100, p.personalizaveis),
     nota: NOTAS[o?.nota] ? Number(o.nota) : p.nota,
-    temas: temas.length ? temas : [...TEMAS],
+    lista, temas: temas.length ? temas : [...lista], // lista: os que existem; temas: os marcados
     pedido: texto(o?.pedido, 1000), evitar: texto(o?.evitar, 500), pesquisar: o?.pesquisar !== false,
   };
 }

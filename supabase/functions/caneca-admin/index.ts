@@ -154,17 +154,22 @@ async function mudar(pedido: Pedido, pessoa: Pessoa) {
 }
 
 // ---------- robô que cria artes ----------
+type Achado = { assunto: string; publico: string; visual: string; excluido?: boolean };
+
 async function robo() {
   const [[ajustes], linhas, ideias, pedidas, pesquisas] = await Promise.all([
     banco("caneca_facil_robo_ajustes?select=ligado,publicar,opcoes"),
     banco("caneca_facil_robo?select=id,criado_em,situacao,motivo,titulo:ideia->>titulo,porque:ideia->>porque,estilo:sorteio->>estilo,campos:ideia->campos&order=criado_em.desc&limit=48"),
     banco("caneca_facil_robo_ideias?select=*&order=criada_em"),
     banco("caneca_facil_robo?select=pedida,situacao&pedida=not.is.null&order=criado_em.desc&limit=1000"),
-    banco("caneca_facil_robo_pesquisas?select=criada_em,foco,achados&order=criada_em.desc&limit=5"),
+    banco("caneca_facil_robo_pesquisas?select=id,criada_em,foco,achados&order=criada_em.desc&limit=5"),
   ]);
   const prontas = linhas.filter((l: { situacao: string }) => l.situacao === "pronta").map((l: { id: string }) => l.id);
   const artes = prontas.length ? await banco(`caneca_facil_artes?select=id,titulo,categoria,tags,modelo,excluida_em&id=in.(${prontas.join(",")})`) : [];
-  return { ajustes: { ...ajustes, opcoes: normalizarOpcoes(ajustes?.opcoes) }, ideias: andamento(ideias, pedidas), pesquisas, itens: linhas.map((l: { id: string }) => ({ ...l, arte: artes.find((a: { id: string }) => a.id === l.id) ?? null })) };
+  return { ajustes: { ...ajustes, opcoes: normalizarOpcoes(ajustes?.opcoes) }, ideias: andamento(ideias, pedidas),
+    // os excluídos ficam guardados só para o pesquisador não trazer de novo
+    pesquisas: pesquisas.map((p: { achados: Achado[] }) => ({ ...p, achados: p.achados.filter((a) => !a.excluido), excluidos: p.achados.filter((a) => a.excluido).length })).filter((p: { achados: Achado[]; excluidos: number }) => p.achados.length || !p.excluidos),
+    itens: linhas.map((l: { id: string }) => ({ ...l, arte: artes.find((a: { id: string }) => a.id === l.id) ?? null })) };
 }
 
 async function mudarRobo(pedido: Pedido) {
@@ -209,6 +214,23 @@ async function apagarIdeia(pedido: Pedido) {
   return robo();
 }
 
+/** Muda ou exclui um achado da pesquisa; sem `assunto`, exclui a pesquisa toda. */
+async function mudarAchado(pedido: Pedido) {
+  const id = Number(pedido.pesquisa);
+  const [linha] = Number.isSafeInteger(id) ? await banco(`caneca_facil_robo_pesquisas?select=achados&id=eq.${id}`) : [];
+  if (!linha) throw new Erro(404, "Esta pesquisa não existe mais.");
+  const alvo = (a: Achado) => !a.excluido && (pedido.assunto === undefined || a.assunto === pedido.assunto);
+  if (pedido.assunto !== undefined && !linha.achados.some(alvo)) throw new Erro(404, "Este achado não existe mais.");
+  let mudanca: Partial<Achado> = { excluido: true };
+  if (pedido.assunto !== undefined && pedido.novo && typeof pedido.novo === "object") {
+    const novo = pedido.novo as Pedido;
+    mudanca = { assunto: texto(novo.assunto, 200), publico: texto(novo.publico, 160), visual: texto(novo.visual, 200) };
+    if ((mudanca.assunto ?? "").length < 3) throw new Erro(400, "Escreva o assunto.");
+  }
+  await banco(`caneca_facil_robo_pesquisas?id=eq.${id}`, { achados: linha.achados.map((a: Achado) => (alvo(a) ? { ...a, ...mudanca } : a)) }, "PATCH");
+  return robo();
+}
+
 /** Chama o robô como o relógio chama. `criar` agora funciona com ele desligado, dentro do limite do dia. */
 const chamarRobo = (corpo: Pedido) => async () => {
   const [ajustes] = await banco("caneca_facil_robo_ajustes?select=chave&id=eq.1");
@@ -241,6 +263,7 @@ atender({
   robo_pesquisar: soDono(chamarRobo({ acao: "pesquisar" })),
   robo_ideias: soDono(novasIdeias),
   robo_ideia: soDono(mudarIdeia),
+  robo_achado: soDono(mudarAchado),
   robo_ideia_apagar: soDono(apagarIdeia),
   robo_mostrar: comLogin(mostrarDoRobo),
   equipe: soDono(equipe),

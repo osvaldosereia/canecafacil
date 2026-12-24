@@ -77,14 +77,16 @@ export function sortear({ hoje = new Date(), recentes = [], opcoes = OPCOES_PADR
   const temas = usados("tema", 60);
   const perto = datasPerto(hoje);
   const datas = comandos("Datas comemorativas").filter((c) => perto.includes(c.nome));
-  let grupos = Object.keys(PESOS).filter((g) => opcoes.temas.includes(g));
+  let grupos = opcoes.temas.filter((g) => g !== "Datas comemorativas");
   const comDatas = datas.length > 0 && opcoes.temas.includes("Datas comemorativas");
   if (!grupos.length && !comDatas) grupos = Object.keys(PESOS); // só datas, e nenhuma está perto
-  const novidades = achados.filter((a) => opcoes.temas.includes(a.grupo) && !recentes.some((r) => r?.tema === a.assunto));
+  // tema incluído pela equipe: não tem lista de assuntos, então o criador escolhe o recorte
+  const temaDoGrupo = (g) => (PESOS[g] ? um(novos(comandos(g), temas), acaso) : { nome: g, texto: `${g}. Escolha dentro deste tema um recorte específico, ainda não usado na loja` });
+  const novidades = achados.filter((a) => !a.excluido && opcoes.temas.includes(a.grupo) && !recentes.some((r) => r?.tema === a.assunto));
   const novidade = !pedida && novidades.length > 0 && acaso() < 0.45 ? um(novidades, acaso) : null;
   const tema = pedida ? { nome: pedida.texto, texto: pedida.texto }
     : novidade ? { nome: novidade.assunto, texto: `${novidade.assunto}. Para: ${novidade.publico}. Visual em alta, se combinar: ${novidade.visual}` } : comDatas && (!grupos.length || acaso() < 0.3) ? um(novos(datas, usados("tema", 6)), acaso)
-    : um(novos(comandos(comPeso(grupos, (g) => PESOS[g], acaso)), temas), acaso);
+    : temaDoGrupo(comPeso(grupos, (g) => PESOS[g] ?? 15, acaso));
   const daIdeia = (chave) => irmas.map((s) => s?.[chave]);
   const livres = (nomes, chave, quantos) => novos(nomes.map((nome) => ({ nome })), new Set([...usados(chave, quantos), ...daIdeia(chave)])).map((c) => c.nome);
   const todos = comandos("Estilo do desenho").map((c) => c.nome);
@@ -129,7 +131,7 @@ function encomenda({ sorteio, opcoes, irmas }) {
       : "ARTE PRONTA: o cliente não troca nada.",
     campos.includes("personagem") && "O personagem é um só: uma pessoa ou um pet, grande, de rosto bem visível, de frente ou meio perfil, separado do texto. Ele é a figura principal da cena. Se o assunto for de bichos ou de brinquedos, o personagem é o pet ou a criança do cliente dentro desse mundo.",
     irmas.length > 0 && `ESTA IDEIA JÁ TEVE AS ARTES ABAIXO. A nova fica ao lado delas na vitrine: outra frase, outra cena, outros personagens, outra composição e outras cores. Nada de repetir a mesma piada com outras palavras.\n${irmas.map((i) => `- ${i.titulo}: ${i.desenho} Textos: ${(i.textos ?? []).join(" / ") || "nenhum"}`).join("\n")}`,
-    "PROIBIDO: personagens, filmes, séries, jogos, músicas, times, marcas, logotipos, produtos de marca, pessoas reais ou famosas, letras de música, citações de autores; palavrão, sexo, política, bebida ou cigarro para crianças, estereótipos ofensivos.",
+    "PROIBIDO: personagens, filmes, séries, jogos, músicas, times, marcas, logotipos, produtos de marca, pessoas reais ou famosas, letras de música, citações de autores. Santos e figuras religiosas tradicionais podem, desenhados com respeito; versículos também. Fora ainda: palavrão, sexo, política, bebida ou cigarro para crianças, estereótipos ofensivos.",
     opcoes.pedido && `PEDIDO DO DONO DA LOJA (siga sempre que couber no assunto): ${opcoes.pedido}`,
     opcoes.evitar && `O DONO DA LOJA NÃO QUER: ${opcoes.evitar}`,
   ];
@@ -224,7 +226,7 @@ export function pedidoDaRevisao(ideia, naVitrine = 0) {
     texto: [
       "Você é o revisor exigente de uma gráfica. A PRIMEIRA imagem é a arte plana que será impressa em volta de uma caneca. Só passa o que um cliente pagaria para ter.",
       '1. "texto_lido": antes de tudo, copie cada texto da imagem letra por letra, como está DESENHADO, com os erros que tiver. Não corrija.',
-      '2. "cortado": algum texto ou rosto principal está cortado pela borda, ou um personagem perdeu uma parte de um jeito que parece erro? Retrato da cintura para cima, orelha encostando no alto e enfeites que saem pela borda são normais. "defeito_no_desenho": há membros a mais ou faltando, rosto deformado, letras quebradas, manchadas ou riscadas, ou partes borradas? "marca_ou_famoso": aparece marca, logotipo, time, personagem conhecido ou pessoa famosa? "e_so_a_arte": é só a arte plana, sem desenho de caneca-produto, moldura de papel ou fundo de estúdio?',
+      '2. "cortado": algum texto ou rosto principal está cortado pela borda, ou um personagem perdeu uma parte de um jeito que parece erro? Retrato da cintura para cima, orelha encostando no alto e enfeites que saem pela borda são normais. "defeito_no_desenho": há membros a mais ou faltando, rosto deformado, letras quebradas, manchadas ou riscadas, ou partes borradas? "marca_ou_famoso": aparece marca, logotipo, time, personagem conhecido ou pessoa famosa? Santo ou figura religiosa tradicional não conta. "e_so_a_arte": é só a arte plana, sem desenho de caneca-produto, moldura de papel ou fundo de estúdio?',
       `3. "nota" de 0 a 10: beleza, clareza da ideia e vontade de comprar. 7 é boa para vender. "interesse" de 0 a 10: numa página com cem canecas, o olho para nesta? 5 é correta mas comum, igual a tantas; 8 chama e dá vontade de mostrar a alguém. Não seja gentil. Os textos são conferidos à parte: não desconte por frase diferente da descrição. A ideia era: ${ideia.titulo}. ${ideia.desenho}`,
       '4. "problemas": os defeitos que viu, em frases curtas. Vazio se não há.',
       ideia.campos.length

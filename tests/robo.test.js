@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { camposComLugar, datasPerto, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDasPropostas, sortear, visualDaIdeia } from "../supabase/functions/caneca-robo/ideias.js";
-import { focoDaVez, lerAchados } from "../supabase/functions/caneca-robo/pesquisa.js";
+import { focoDaVez, lerAchados, pedidoDaPesquisa } from "../supabase/functions/caneca-robo/pesquisa.js";
 import { andamento, normalizarOpcoes, proximaIdeia } from "../site/lib/robo.js";
 import { montarPersonalizacao } from "../site/lib/modelo.js";
 
@@ -83,7 +83,7 @@ test("sorteio: personalizáveis são a maioria, sem repetir tema recente nem dat
 
 test("ajustes do admin: temas, proporção e pedidos valem no sorteio e na ideia", () => {
   const opcoes = normalizarOpcoes({ temas: ["Pets", "Inventado"], personalizaveis: "100", limite: 999, intervalo: 5, nota: "8", pedido: " cores vivas ", evitar: "preto" });
-  assert.deepEqual(opcoes, { intervalo: 1, limite: 24, personalizaveis: 100, nota: 8, temas: ["Pets"], pedido: "cores vivas", evitar: "preto", pesquisar: true });
+  assert.deepEqual(opcoes, { intervalo: 1, limite: 24, personalizaveis: 100, nota: 8, lista: normalizarOpcoes(null).lista, temas: ["Pets"], pedido: "cores vivas", evitar: "preto", pesquisar: true });
   assert.equal(normalizarOpcoes(null).temas.length, 8);
   const s = [];
   for (let i = 0; i < 60; i++) s.unshift(sortear({ opcoes, recentes: s, hoje: new Date("2026-12-01") }));
@@ -95,6 +95,18 @@ test("ajustes do admin: temas, proporção e pedidos valem no sorteio e na ideia
     assert.ok(texto.includes("cores vivas") && texto.includes("NÃO QUER: preto") && texto.includes(s[0].pet));
   }
   assert.match(motivoDaRecusa({ textos: [] }, boa(), 9), /Nota 8/);
+});
+
+test("temas da equipe: inclui, exclui e usa no sorteio e na pesquisa", () => {
+  const o = normalizarOpcoes({ lista: ["Pets", " Pescaria ", "pescaria", "profissoes", "", 7], temas: ["Pescaria", "Infantil"] });
+  assert.deepEqual([o.lista, o.temas], [["Pets", "Pescaria", "Profissões"], ["Pescaria"]]);
+  assert.equal(normalizarOpcoes({ lista: [] }).lista.length, 8, "nunca fica sem temas");
+  assert.match(sortear({ opcoes: o }).assunto, /^Pescaria\. Escolha/);
+  assert.deepEqual(pedidoDaPesquisa({ foco: focoDaVez(0), temas: o.temas }).esquema.properties.achados.items.properties.grupo.enum, ["Pescaria"]);
+  const achado = { assunto: "Mentira de pescador", publico: "", grupo: "Pescaria", visual: "", fonte: "" };
+  assert.equal(lerAchados({ achados: [achado] }, [], o.temas).length, 1);
+  assert.ok(sortear({ opcoes: o, achados: [achado], acaso: () => 0 }).pesquisado);
+  assert.ok(!sortear({ opcoes: o, achados: [{ ...achado, excluido: true }], acaso: () => 0 }).pesquisado);
 });
 
 test("ideias da equipe: alternam, param no combinado e cada arte sai por um caminho diferente", async () => {

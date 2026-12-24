@@ -49,16 +49,16 @@ async function perguntar({ texto, esquema, ferramentas = {} }: Pergunta, { image
 const PESQUISAS = "caneca_facil_robo_pesquisas?select=criada_em,achados&order=criada_em.desc&limit=12";
 
 /** Uma pesquisa por dia. Se falhar, as artes seguem com os temas da biblioteca. */
-async function pesquisarNovidades(horas = 23) {
+async function pesquisarNovidades(temas: string[], horas = 23) {
   try {
     const anteriores = await banco(PESQUISAS);
     if (anteriores[0] && Date.now() - +new Date(anteriores[0].criada_em) < horas * 36e5) return;
     const [{ id: ultima = 0 } = {}] = await banco("caneca_facil_robo_pesquisas?select=id&order=id.desc&limit=1");
     const jaAchados = anteriores.flatMap((p: { achados: Array<{ assunto: string }> }) => p.achados.map((a) => a.assunto)).slice(0, 80);
-    const pedido = pedidoDaPesquisa({ foco: focoDaVez(ultima), jaAchados });
+    const pedido = pedidoDaPesquisa({ foco: focoDaVez(ultima), temas, jaAchados });
     const [linha] = await banco("caneca_facil_robo_pesquisas", { foco: pedido.nome }); // antes da busca, para não haver duas ao mesmo tempo
     const { dados, uso, buscas, paginas } = await perguntar(pedido);
-    await banco(`caneca_facil_robo_pesquisas?id=eq.${linha.id}`, { achados: lerAchados(dados, paginas), uso: { ...uso, buscas } }, "PATCH");
+    await banco(`caneca_facil_robo_pesquisas?id=eq.${linha.id}`, { achados: lerAchados(dados, paginas, temas), uso: { ...uso, buscas } }, "PATCH");
   } catch (erro) { console.error("[caneca-robo] pesquisa", erro); }
 }
 
@@ -145,8 +145,8 @@ async function emSegundoPlano(trabalho: Promise<unknown>) {
 
 /** O botão do admin: no máximo uma pesquisa por hora. */
 async function pesquisar(_: Pedido, req: Request) {
-  await comChave(req);
-  await emSegundoPlano(pesquisarNovidades(1));
+  const { opcoes } = await comChave(req);
+  await emSegundoPlano(pesquisarNovidades(normalizarOpcoes(opcoes).temas, 1));
   return { ok: true };
 }
 
@@ -160,7 +160,7 @@ async function criar(pedido: Pedido, req: Request) {
   }
   const id = await banco("rpc/caneca_facil_robo_vez", { p_limite: opcoes.limite });
   if (!id) throw new Erro(429, "O limite de hoje acabou.");
-  await emSegundoPlano(Promise.all([criarArte(id, opcoes), opcoes.pesquisar && pesquisarNovidades()]));
+  await emSegundoPlano(Promise.all([criarArte(id, opcoes), opcoes.pesquisar && pesquisarNovidades(opcoes.temas)]));
   return { id };
 }
 

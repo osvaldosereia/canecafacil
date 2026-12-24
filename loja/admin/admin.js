@@ -4,7 +4,7 @@ import { abrirImpressao, ligarImpressao } from "./impressao.js";
 import { aviso, el, icone } from "./ui.js";
 import { normalizarConfig } from "../lib/acervo.js";
 import { baixarJpg } from "../lib/imagem.js";
-import { DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, MAX_POR_IDEIA, NOTAS, TEMAS, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
+import { DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, MAX_POR_IDEIA, MAX_TEMAS, NOTAS, TEMAS, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
 import { chamar, urlArquivo } from "../lib/nuvem.js";
 import { emReais } from "../carrinho.js";
 import { SITUACOES, proxima } from "../pedido.js";
@@ -173,6 +173,18 @@ const SITUACOES_ROBO = { criando: "Criando", gerada: "Fazendo fotos e vídeo", r
 
 async function telaRobo() { renderRobo(await pedir({ acao: "robo" })); }
 
+const abertas = new Map(); // partes abertas da tela do robô: continuam abertas depois de salvar
+const parte = (nome, aberta, titulo, ...filhos) => el("details", { class: "cartao", open: abertas.get(nome) ?? aberta, ontoggle: (e) => abertas.set(nome, e.target.open) }, el("summary", {}, titulo), ...filhos);
+
+/** Botão que só age no segundo toque. */
+function botaoComCerteza(rotulo, pergunta, agir) {
+  let certeza = false;
+  return el("button", { type: "button", onclick: (e) => {
+    if (!certeza) { certeza = true; e.currentTarget.textContent = pergunta; return; }
+    comBotao(e.currentTarget, agir);
+  } }, rotulo);
+}
+
 function ajustesDoRobo({ opcoes }) {
   const escolha = (nome, opcs) => el("select", { name: nome }, opcs.map(([v, t]) => el("option", { value: v, selected: v === opcoes[nome] }, t)));
   const numero = (nome, min, max) => el("input", { name: nome, type: "number", min, max, required: true, value: opcoes[nome], inputmode: "numeric" });
@@ -180,15 +192,29 @@ function ajustesDoRobo({ opcoes }) {
   const custo = el("p", { class: "mini" });
   const ler = () => {
     const d = new FormData(form);
-    return normalizarOpcoes({ ...Object.fromEntries(d), temas: d.getAll("temas"), pesquisar: d.has("pesquisar") });
+    const novo = novoTema.value.trim(); // esquecido no campo, entra junto
+    return normalizarOpcoes({ ...Object.fromEntries(d), lista: [...opcoes.lista, novo], temas: [...d.getAll("temas"), novo], pesquisar: d.has("pesquisar") });
   };
+  // incluir e excluir temas já grava tudo o que está no formulário
+  const gravar = (mudar, recado) => async () => { renderRobo(await pedir({ acao: "robo_mudar", opcoes: mudar(ler()) })); aviso(recado); };
+  const incluir = () => {
+    const nome = novoTema.value.trim();
+    if (nome.length < 2) { aviso("Escreva o nome do tema.", true); novoTema.focus(); return; }
+    if (opcoes.lista.length >= MAX_TEMAS) { aviso(`Cabem até ${MAX_TEMAS} temas. Exclua algum antes.`, true); return; }
+    comBotao(botaoIncluir, gravar((o) => o, `Tema "${nome}" na lista.`));
+  };
+  const novoTema = el("input", { maxlength: 60, placeholder: "Ex.: Pescaria, Católicas, Sertanejo", "aria-label": "Novo tema", onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); incluir(); } } });
+  const botaoIncluir = el("button", { type: "button", onclick: incluir }, "Incluir tema");
+  const faltam = TEMAS.filter((t) => !opcoes.lista.includes(t));
+  const tema = (t) => el("div", { class: "tema" }, el("label", { class: "marcar" }, el("input", { type: "checkbox", name: "temas", value: t, checked: opcoes.temas.includes(t) }), t),
+    opcoes.lista.length > 1 && botaoComCerteza("Excluir", "Excluir mesmo?", gravar((o) => ({ ...o, lista: o.lista.filter((x) => x !== t), temas: o.temas.filter((x) => x !== t) }), `Tema "${t}" excluído.`)));
   const contas = () => {
     const n = artesPorDia(ler());
     custo.textContent = `Até ${n} ${n === 1 ? "arte" : "artes"} por dia: cerca de US$ ${(n * 30 * DOLARES_POR_ARTE).toFixed(0)} por mês na OpenAI, já com as reprovadas.`;
   };
   const form = el("form", { oninput: contas, onsubmit: (e) => {
     e.preventDefault();
-    if (!new FormData(form).getAll("temas").length) { aviso("Marque pelo menos um tema.", true); return; }
+    if (!new FormData(form).getAll("temas").length && !novoTema.value.trim()) { aviso("Marque pelo menos um tema.", true); return; }
     comBotao(e.submitter, async () => { renderRobo(await pedir({ acao: "robo_mudar", opcoes: ler() })); aviso("Ajustes salvos. Valem a partir da próxima arte."); });
   } }, el("fieldset", { disabled: !pessoa.dono },
     el("div", { class: "grade-campos" },
@@ -196,13 +222,15 @@ function ajustesDoRobo({ opcoes }) {
       el("label", { class: "campo" }, "Máximo por dia", numero("limite", 1, MAX_DIA)),
       el("label", { class: "campo" }, "Personalizáveis, em cada 100", numero("personalizaveis", 0, 100)),
       el("label", { class: "campo" }, "Exigência do revisor", escolha("nota", Object.entries(NOTAS).map(([v, t]) => [Number(v), t])))),
-    el("fieldset", { class: "temas" }, el("legend", {}, "Temas"), TEMAS.map((t) => el("label", { class: "marcar" }, el("input", { type: "checkbox", name: "temas", value: t, checked: opcoes.temas.includes(t) }), t))),
+    el("fieldset", {}, el("legend", {}, "Temas"), el("p", { class: "mini" }, "Desmarque para dar uma pausa num tema, ou exclua de vez."), el("div", { class: "temas" }, opcoes.lista.map(tema)),
+      pessoa.dono && el("div", { class: "botoes novo-tema" }, novoTema, botaoIncluir,
+        faltam.length > 0 && el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, gravar((o) => ({ ...o, lista: [...o.lista, ...faltam], temas: [...o.temas, ...faltam] }), "Temas originais de volta.")) }, "Trazer de volta os originais"))),
     el("label", { class: "campo" }, "O que você quer ver nas artes", texto("pedido", 1000, "Ex.: frases engraçadas de trabalho, cores vivas, coisas do interior")),
     el("label", { class: "campo" }, "O que evitar", texto("evitar", 500, "Ex.: fundo escuro, letra cursiva")),
     el("label", { class: "marcar" }, el("input", { type: "checkbox", name: "pesquisar", checked: opcoes.pesquisar }), el("span", {}, "Pesquisar novidades na internet uma vez por dia", el("span", { class: "mini bloco" }, "Pinterest, YouTube, lojas e assuntos do momento. Soma uns US$ 2 por mês."))),
     custo, el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar ajustes"))));
   contas();
-  return el("details", { class: "cartao" }, el("summary", {}, "Ajustes do robô"), form);
+  return parte("ajustes", false, "Ajustes do robô", form);
 }
 
 const NA_IDEIA = { "na fila": "na fila", completa: "completa", pausada: "pausada", esgotada: "parou: muitas foram reprovadas. Mude o texto ou aumente a quantidade" };
@@ -211,16 +239,12 @@ function ideiasDoRobo(ideias) {
   const quantas = (valor) => el("label", { class: "campo quantas" }, "Artes de cada ideia", el("input", { name: "quantas", type: "number", min: 1, max: MAX_POR_IDEIA, value: valor, required: true, inputmode: "numeric" }));
   const mandar = (corpo, recado) => async () => { renderRobo(await pedir(corpo)); if (recado) aviso(recado); };
   const linha = (i) => {
-    let certeza = false;
     const caixa = el("div", { class: "gente" });
     const ver = () => caixa.replaceChildren(...[
       el("div", {}, el("strong", {}, i.texto), el("p", { class: "mini" }, `${i.feitas} de ${i.quantas} ${i.quantas === 1 ? "criada" : "criadas"}, ${NA_IDEIA[i.situacao]}`)),
       ...(pessoa.dono ? [el("button", { type: "button", onclick: editar }, "Editar"),
         ["na fila", "pausada"].includes(i.situacao) && el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, mandar({ acao: "robo_ideia", id: i.id, ativa: !i.ativa })) }, i.ativa ? "Pausar" : "Retomar"),
-        el("button", { type: "button", onclick: (e) => {
-          if (!certeza) { certeza = true; e.currentTarget.textContent = "Apagar mesmo?"; return; }
-          comBotao(e.currentTarget, mandar({ acao: "robo_ideia_apagar", id: i.id }, "Ideia apagada. As artes dela continuam."));
-        } }, "Apagar")] : [])].filter(Boolean));
+        botaoComCerteza("Apagar", "Apagar mesmo?", mandar({ acao: "robo_ideia_apagar", id: i.id }, "Ideia apagada. As artes dela continuam."))] : [])].filter(Boolean));
     const editar = () => {
       caixa.replaceChildren(el("form", { class: "nova-ideia", onsubmit: (e) => {
         e.preventDefault();
@@ -233,7 +257,7 @@ function ideiasDoRobo(ideias) {
     return caixa;
   };
   const esperando = ideias.filter((i) => i.situacao === "na fila").reduce((s, i) => s + i.quantas - i.feitas, 0);
-  return el("details", { class: "cartao", open: ideias.length > 0 }, el("summary", {}, `Minhas ideias${esperando ? ` (faltam ${esperando} ${esperando === 1 ? "arte" : "artes"})` : ""}`),
+  return parte("ideias", ideias.length > 0, `Minhas ideias${esperando ? ` (faltam ${esperando} ${esperando === 1 ? "arte" : "artes"})` : ""}`,
     el("p", { class: "mini" }, "O robô cria primeiro as desta lista, alternando entre elas. Quando acabam, ele volta aos temas sorteados."),
     pessoa.dono && el("form", { class: "nova-ideia", onsubmit: (e) => {
       e.preventDefault();
@@ -244,17 +268,38 @@ function ideiasDoRobo(ideias) {
 }
 
 function pesquisasDoRobo(pesquisas) {
-  const achado = (a) => el("div", { class: "gente" },
-    el("div", {}, el("strong", {}, a.assunto), el("p", { class: "mini" }, `${a.publico}. ${a.por_que}`),
-      /^https:/.test(a.fonte) && el("a", { class: "mini", href: a.fonte, target: "_blank", rel: "noopener noreferrer nofollow" }, new URL(a.fonte).hostname.replace(/^www\./, ""))),
-    pessoa.dono && el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, async () => {
-      renderRobo(await pedir({ acao: "robo_ideias", textos: `${a.assunto}. Para: ${a.publico}`.replace(/\s+/g, " "), quantas: 1 }));
-      aviso("Foi para o fim da sua lista de ideias.");
-    }) }, "Pôr na fila"));
-  return el("details", { class: "cartao" }, el("summary", {}, "O que ele achou na internet"),
-    el("p", { class: "mini" }, "O robô já mistura estes achados nas criações. Gostou muito de um? Ponha na fila para ele sair logo."),
+  const mandar = (corpo, recado) => async () => { renderRobo(await pedir(corpo)); aviso(recado); };
+  const frase = (t) => t && t.replace(/[.\s]*$/, ".");
+  const achado = (pesquisa, a) => {
+    const caixa = el("div", { class: "gente" });
+    const este = { acao: "robo_achado", pesquisa, assunto: a.assunto };
+    const ver = () => caixa.replaceChildren(...[
+      el("div", {}, el("strong", {}, a.assunto), el("p", { class: "mini" }, [a.publico, a.por_que].map(frase).filter(Boolean).join(" ")),
+        /^https:/.test(a.fonte) && el("a", { class: "mini", href: a.fonte, target: "_blank", rel: "noopener noreferrer nofollow" }, new URL(a.fonte).hostname.replace(/^www\./, ""))),
+      ...(pessoa.dono ? [
+        el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, mandar({ acao: "robo_ideias", textos: `${frase(a.assunto)} ${a.publico ? `Para: ${a.publico}` : ""}`.replace(/\s+/g, " "), quantas: 1 }, "Foi para o fim da sua lista de ideias.")) }, "Pôr na fila"),
+        el("button", { type: "button", onclick: editar }, "Editar"),
+        botaoComCerteza("Excluir", "Excluir mesmo?", mandar(este, "Achado excluído."))] : [])]);
+    const editar = () => {
+      const campo = (nome, rotulo, maxlength) => el("label", { class: "campo" }, rotulo, el("textarea", { name: nome, rows: 2, maxlength, required: nome === "assunto" }, a[nome]));
+      caixa.replaceChildren(el("form", { class: "nova-ideia", onsubmit: (e) => {
+        e.preventDefault();
+        comBotao(e.submitter, mandar({ ...este, novo: Object.fromEntries(new FormData(e.target)) }, "Achado salvo."));
+      } }, campo("assunto", "Assunto", 200), campo("publico", "Para quem", 160), campo("visual", "Visual sugerido", 200),
+      el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar"), el("button", { type: "button", onclick: ver }, "Cancelar"))));
+      caixa.querySelector("textarea").focus();
+    };
+    ver();
+    return caixa;
+  };
+  const pesquisa = (p) => el("section", { class: "pesquisa" },
+    el("div", { class: "cabeca" }, el("h3", {}, `${p.foco}, ${data(p.criada_em)}`),
+      pessoa.dono && p.achados.length > 0 && botaoComCerteza("Excluir pesquisa", "Excluir todos os achados?", mandar({ acao: "robo_achado", pesquisa: p.id }, "Pesquisa excluída."))),
+    ...(p.achados.length ? p.achados.map((a) => achado(p.id, a)) : [el("p", { class: "mini" }, "Nada ainda.")]));
+  return parte("pesquisas", false, "O que ele achou na internet",
+    el("p", { class: "mini" }, "O robô já mistura estes achados nas criações. Gostou muito de um? Ponha na fila para ele sair logo. Os excluídos ele não usa nem traz de novo."),
     pessoa.dono && el("div", { class: "botoes" }, el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, async () => { await pedir({ acao: "robo_pesquisar" }); aviso("Pesquisando. Leva um ou dois minutos: depois toque em Atualizar."); }) }, "Pesquisar agora")),
-    ...(pesquisas.length ? pesquisas.flatMap((p) => [el("h3", {}, `${p.foco}, ${data(p.criada_em)}`), ...(p.achados.length ? p.achados.map(achado) : [el("p", { class: "mini" }, "Nada ainda.")])]) : [el("p", { class: "mini" }, "Nenhuma pesquisa ainda.")]));
+    ...(pesquisas.length ? pesquisas.map(pesquisa) : [el("p", { class: "mini" }, "Nenhuma pesquisa ainda.")]));
 }
 
 function renderRobo({ ajustes, itens, ideias, pesquisas }) {

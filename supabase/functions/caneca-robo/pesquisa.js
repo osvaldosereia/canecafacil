@@ -16,13 +16,14 @@ const T = { type: "string" };
 
 export const focoDaVez = (quantas) => FOCOS[quantas % FOCOS.length];
 
-export function pedidoDaPesquisa({ foco: [nome, onde], jaAchados = [], hoje = new Date() }) {
-  const achado = { assunto: T, publico: T, grupo: { type: "string", enum: TEMAS }, por_que: T, visual: T, fonte: T };
+export function pedidoDaPesquisa({ foco: [nome, onde], temas = TEMAS, jaAchados = [], hoje = new Date() }) {
+  const achado = { assunto: T, publico: T, grupo: { type: "string", enum: temas }, por_que: T, visual: T, fonte: T };
   return {
     esquema: { type: "object", additionalProperties: false, required: ["achados"], properties: { achados: { type: "array", items: { type: "object", additionalProperties: false, required: Object.keys(achado), properties: achado } } } },
     texto: [
       `Você é o pesquisador de uma loja brasileira de canecas para presente. Hoje é ${hoje.toISOString().slice(0, 10)}. Pesquise na internet, em português e em inglês, com buscas diferentes entre si: ${onde}.`,
       `Traga ${MAX_ACHADOS} achados que virem canecas interessantes e vendáveis. Prefira o específico e o pouco explorado ao óbvio: não "professores", e sim "professora que leva prova para corrigir no domingo".`,
+      `"grupo": o tema da loja em que o achado cabe. Espalhe os achados entre estes temas: ${temas.join(", ")}.`,
       '"assunto": o tema em até 20 palavras, do jeito que se passa a um criador, sem frase pronta. "publico": quem compra e para quem. "por_que": o que você viu que mostra que interessa, em uma frase. "visual": o estilo, as cores ou as letras que combinam ou estão em alta. "fonte": um endereço só, o da página em que se apoiou.',
       "A loja só imprime arte em volta de uma caneca branca comum: nada de formato, material ou acessório diferente.",
       "Os achados são inspiração: nada de copiar a frase, o desenho ou a ideia exata de outra loja ou de outro artista. Fora: personagens, filmes, séries, músicas, times, marcas, famosos, política, sexo, palavrão e notícia triste.",
@@ -35,13 +36,13 @@ export function pedidoDaPesquisa({ foco: [nome, onde], jaAchados = [], hoje = ne
 }
 
 /** Confere o que veio. A fonte só fica se a busca passou mesmo por ela. */
-export function lerAchados({ achados }, paginas = []) {
+export function lerAchados({ achados }, paginas = [], temas = TEMAS) {
   const curto = (v, n) => String(v ?? "").trim().slice(0, n);
   const limpo = (u) => String(u).replace(/[?#].*$/, "").replace(/\/$/, "");
   const vistas = new Set(paginas.map(limpo));
   const primeira = (f) => /https:\/\/[^\s|,]+/.exec(f)?.[0] ?? "";
   return (achados ?? []).map((a) => ({
-    assunto: curto(a.assunto, 200), publico: curto(a.publico, 160), grupo: TEMAS.includes(a.grupo) ? a.grupo : "", por_que: curto(a.por_que, 300), visual: curto(a.visual, 200),
+    assunto: curto(a.assunto, 200), publico: curto(a.publico, 160), grupo: temas.includes(a.grupo) ? a.grupo : "", por_que: curto(a.por_que, 300), visual: curto(a.visual, 200),
     fonte: vistas.has(limpo(primeira(a.fonte))) ? curto(primeira(a.fonte), 400) : "",
   })).filter((a) => a.assunto && a.grupo).slice(0, MAX_ACHADOS);
 }
