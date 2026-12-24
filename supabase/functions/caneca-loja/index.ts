@@ -2,6 +2,7 @@
 // O pedido para a IA é montado aqui, com os campos que o admin assinalou: o site só manda as respostas e as imagens.
 // As regras de modelo e de pedido são as mesmas do site, importadas de lá.
 
+import { MAX_TOTAL } from "../../../site/lib/medidas.js"; // o mesmo teto que o site usa ao calcular o tamanho
 import { erroNasRespostas, montarPersonalizacao, normalizarCampos } from "../../../site/lib/modelo.js";
 import { resumir, ajustarQtd } from "../../../loja/carrinho.js";
 import { MAX_ARTES, conferirDados } from "../../../loja/pedido.js";
@@ -12,7 +13,6 @@ const MODELO_IA = "gpt-image-2.6-flare";
 const LIMITES = { aparelho: 3, conexao: 9, loja: 60 }; // personalizações por dia
 const LIMITES_PEDIDO = { aparelho: 5, conexao: 15, loja: 100 }; // pedidos por dia
 const MAX_BYTES_IMAGEM = 8 * 1024 * 1024;
-const MAX_PIXELS = 3_000_000;
 const campo = (tipo: string, rotulo: string, atual: string, [x, y, w, h]: number[], instrucao: string, obrigatorio = true) =>
   ({ id: tipo + rotulo.length, tipo, rotulo, atual, instrucao, obrigatorio, area: { x, y, w, h } });
 const FOTO = "Envie uma foto de rosto, de frente e bem iluminada, ou descreva.";
@@ -72,7 +72,7 @@ function lerImagens(lista: unknown, quantas: number): File[] {
 
 function lerTamanho(tamanho: unknown): string {
   const m = typeof tamanho === "string" && /^(\d{3,4})x(\d{3,4})$/.exec(tamanho);
-  if (!m || +m[1] % 16 || +m[2] % 16 || +m[1] * +m[2] > MAX_PIXELS) throw new Erro(400, "Tamanho inválido.");
+  if (!m || +m[1] % 16 || +m[2] % 16 || +m[1] * +m[2] > MAX_TOTAL) throw new Erro(400, "Tamanho inválido.");
   return m[0];
 }
 

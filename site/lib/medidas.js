@@ -14,7 +14,7 @@ export const PREDEFINICOES = [
 
 const DPI_ALVO = 300;
 const MAX_LADO = 3840;
-const MAX_TOTAL = 2560 * 1440; // acima disso o gerador fica instável
+export const MAX_TOTAL = 2560 * 1440; // acima disso o gerador fica instável
 const MIN_TOTAL = 655_360;
 const MAX_PROPORCAO = 3;
 

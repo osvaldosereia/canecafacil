@@ -1,4 +1,5 @@
 // A função caneca-loja rodando no Node, com o Supabase e a OpenAI simulados.
+import { pixelsDaArte } from "../site/lib/medidas.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { relacionadas } from "../site/lib/relacionadas.js";
@@ -84,6 +85,13 @@ test("falha da IA devolve a tentativa", async () => {
   assert.equal(r.status, 502);
   assert.match(r.dados.erro, /Mude o texto ou a foto/);
   assert.deepEqual(contagens().map((c) => c.p_passo), [1, -1]);
+});
+
+test("todo tamanho que o site calcula é aceito, também o da arte de 23 cm", async () => {
+  for (const [largura, altura] of [[230, 95], [210, 95], [247, 100], [200, 90], [100, 95]]) {
+    const { tamanho } = pixelsDaArte(largura, altura);
+    assert.equal((await pedir(pedido({ tamanho }))).status, 200, `${largura} x ${altura}: ${tamanho}`);
+  }
 });
 
 test("pedido inválido, limite e origem de fora não chegam à IA", async () => {
