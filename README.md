@@ -89,14 +89,14 @@ Fica em `loja/` e usa as bibliotecas de `site/lib` e `site/vendor`. `npm run loj
 
 ## Robô de artes
 
-Cria canecas sozinho e deixa cada uma com fotos, vídeo, categoria, título, tags e os campos que o cliente troca. Liga, desliga e se ajusta em `/admin` → Robô, onde a equipe também inclui e exclui temas e cuida dos achados da pesquisa.
+Cria canecas sozinho e deixa cada uma com fotos, vídeo, categoria, título, tags e os campos que o cliente troca. Liga, desliga e se ajusta em `/admin` → Robô, onde a equipe escreve os temas, com as orientações e quantas artes quer de cada um.
 
 1. **Relógio:** o cron `caneca-facil-robo-v1` do Supabase chama a função `caneca-robo` de hora em hora, só com o robô ligado. O intervalo e o limite por dia vêm dos ajustes (`site/lib/robo.js`).
-2. **Pesquisador:** uma vez por dia procura assuntos e visuais na internet com a busca da OpenAI, um foco por dia (Pinterest, YouTube, lojas, vida no Brasil, visual). Lê o texto das páginas; não vê vídeos nem imagens (`pesquisa.js`).
-3. **Assunto:** as ideias da equipe vêm primeiro, alternando; sem elas, o programa sorteia entre os achados da pesquisa e os temas da biblioteca, com as datas que estão chegando. O programa também decide o que o cliente troca.
-4. **Criador:** a IA de texto faz 5 propostas completas (público, ideia, frase, estilo, composição, cores e letras). Estilos e composições usados há pouco nem aparecem na lista dela.
+2. **Tema:** só saem artes dos temas da equipe, alternando entre eles. Sem tema na fila, o robô espera.
+3. **Estrategista:** quando um tema entra ou muda, a IA separa as regras do dono, diz o que entendeu e traça uma estratégia diferente para cada arte: público, caminho, frase, estilo, composição e o que o cliente troca. Aparecem no admin e ficam em `caneca_facil_robo_ideias`.
+4. **Criador:** a IA de texto faz 5 propostas completas dentro da estratégia da vez.
 5. **Diretor de arte:** outra chamada, que vê as últimas canecas da loja e o que vendeu ou foi jogado fora, dá notas, escolhe e fecha o pedido.
-6. **Desenho e revisor:** a arte sai na qualidade low; o revisor lê o texto, procura defeito, marca conhecida, arte comum ou parecida demais, e marca o lugar dos campos. Reprovada não é refeita, para não gastar.
+6. **Desenho e revisor:** a arte sai na qualidade low; o revisor lê o texto, procura defeito, orientação desobedecida, marca conhecida, arte comum ou parecida demais, e marca o lugar dos campos. Reprovada não é refeita, para não gastar.
 7. **Fotos e vídeo:** `.github/workflows/robo.yml` abre o 3D do site num Chrome sem tela (`robo/acabar.mjs`), uns 10 minutos por arte, e guarda tudo pela função. Prova quem é com o crachá OIDC do GitHub, sem senha guardada.
 
 As regras e os textos das perguntas ficam em `supabase/functions/caneca-robo/ideias.js`. Cada passo fica anotado em `caneca_facil_robo`, com as propostas, as notas e o consumo.

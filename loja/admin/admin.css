@@ -23,8 +23,8 @@
 .gente:first-of-type { border: 0; }
 .bloco { display: block; }
 .robo .botoes { margin: 0; } a.botao-arquivo { color: inherit; text-decoration: none; }
-.temas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .25rem 2rem; } .tema { display: flex; gap: .5rem; align-items: center; } .tema .marcar { flex: 1; margin: 0; min-width: 0; overflow-wrap: anywhere; }
-fieldset fieldset { margin: 1.1rem 0; } .novo-tema input { flex: 1 1 200px; } .pesquisa { margin-top: 1.25rem; } .pesquisa .cabeca { margin: 0; } fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } .orientacoes { white-space: pre-line; margin: .3rem 0; } .plano { width: 100%; margin: 0; } .plano:empty { display: none; } .plano p { margin: .3rem 0; } .plano ol { padding-left: 1.4rem; margin: .75rem 0 0; } .plano li { margin-bottom: .9rem; } .feita { margin-left: .5rem; font-size: .8rem; background: var(--linha); border-radius: 99px; padding: .1rem .55rem; }
 details.cartao { margin-top: .75rem; } details.cartao > summary { cursor: pointer; font-weight: 600; min-height: var(--toque); align-content: center; }
 .quantas { max-width: 190px; } .nova-ideia { width: 100%; margin: .75rem 0 1rem; } .gente strong { overflow-wrap: anywhere; font-weight: 600; }
 .robo { display: grid; grid-template-columns: 96px 1fr auto; gap: 1rem; align-items: center; margin-top: .75rem; }

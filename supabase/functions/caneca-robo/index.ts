@@ -1,16 +1,15 @@
 // Robô de artes: de hora em hora cria uma caneca sozinho. Fica à parte das outras funções: se parar, o site segue normal.
-// 0. pesquisar: uma vez por dia, procura assuntos novos na internet (pesquisa.js).
-// 1. criar: o relógio do banco chama; sorteia o tema; a IA propõe, escolhe a melhor proposta, desenha e revisa (ideias.js).
+// 0. planejar: a IA analisa cada tema da equipe e traça uma estratégia para cada arte pedida.
+// 1. criar: o relógio do banco chama; pega a próxima estratégia; a IA propõe, escolhe a melhor proposta, desenha e revisa (ideias.js).
 // 2. pendentes e concluir: o robô do GitHub (robo/acabar.mjs) faz as fotos e o vídeo da caneca e guarda tudo.
 
 import { PADRAO, pixelsDaArte } from "../../../site/lib/medidas.js";
 import { montarPromptArte } from "../../../site/lib/prompt.js";
 import { normalizarConfig } from "../../../site/lib/acervo.js";
-import { normalizarOpcoes, proximaIdeia } from "../../../site/lib/robo.js";
+import { andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, chaveOpenAI, env, guardarPublico } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
-import { focoDaVez, lerAchados, pedidoDaPesquisa } from "./pesquisa.js";
-import { camposComLugar, categoriasDoRobo, instrucoesDaArte, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDaRevisao, pedidoDasPropostas, sortear, visualDaIdeia } from "./ideias.js";
+import { camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDaRevisao, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia } from "./ideias.js";
 
 const IMAGEM = { model: "gpt-image-2.6-flare", quality: "low" };
 const CABECA = "gpt-6-luna";
@@ -18,7 +17,7 @@ const TENTATIVAS = 4; // de fazer as fotos e o vídeo
 const MAX_BYTES = 8 * 1024 * 1024;
 
 type Pedido = Record<string, unknown>;
-type Pergunta = { texto: string; esquema: unknown; ferramentas?: Pedido };
+type Pergunta = { texto: string; esquema: unknown };
 const emBytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
 async function openai(caminho: string, corpo: unknown) {
@@ -33,58 +32,74 @@ async function openai(caminho: string, corpo: unknown) {
 }
 
 /** Pergunta à IA de texto e recebe um objeto no formato pedido. */
-async function perguntar({ texto, esquema, ferramentas = {} }: Pergunta, { imagem, outras = [], esforco = "medium" }: { imagem?: string; outras?: string[]; esforco?: string } = {}) {
+async function perguntar({ texto, esquema }: Pergunta, { imagem, outras = [], esforco = "medium" }: { imagem?: string; outras?: string[]; esforco?: string } = {}) {
   const r = await openai("responses", {
-    model: CABECA, store: false, reasoning: { effort: esforco }, ...ferramentas,
+    model: CABECA, store: false, reasoning: { effort: esforco },
     input: [{ role: "user", content: [{ type: "input_text", text: texto }, ...(imagem ? [{ type: "input_image", image_url: "data:image/webp;base64," + imagem, detail: "high" }] : []),
       ...outras.map((image_url) => ({ type: "input_image", image_url, detail: "low" }))] }],
     text: { format: { type: "json_schema", name: "resposta", strict: true, schema: esquema } },
   });
   const saida = (r.output ?? []).flatMap((o: { content?: Array<{ type: string; text?: string }> }) => o.content ?? []).find((c: { type: string }) => c.type === "output_text")?.text;
   if (!saida) throw new Error("A IA não respondeu");
-  const buscas = (r.output ?? []).filter((o: { type: string }) => o.type === "web_search_call");
-  return { dados: JSON.parse(saida), uso: r.usage, buscas: buscas.length, paginas: buscas.flatMap((o: { action?: { url?: string; sources?: Array<{ url?: string }> } }) => [o.action?.url, ...(o.action?.sources ?? []).map((s) => s.url)]).filter(Boolean) as string[] };
+  return { dados: JSON.parse(saida), uso: r.usage };
 }
 
-const PESQUISAS = "caneca_facil_robo_pesquisas?select=criada_em,achados&order=criada_em.desc&limit=12";
+const TEMAS = "caneca_facil_robo_ideias?select=*&order=criada_em";
+const ARTES_DOS_TEMAS = "caneca_facil_robo?select=id,pedida,situacao,sorteio,ideia,estrategia:sorteio->estrategia->>id&pedida=not.is.null&order=criado_em.desc&limit=1000";
+const RECENTES = "caneca_facil_robo?select=id,situacao,sorteio,titulo:ideia->>titulo,desenho:ideia->>desenho&order=criado_em.desc&limit=80";
 
-/** Uma pesquisa por dia. Se falhar, as artes seguem com os temas da biblioteca. */
-async function pesquisarNovidades(temas: string[], horas = 23) {
-  try {
-    const anteriores = await banco(PESQUISAS);
-    if (anteriores[0] && Date.now() - +new Date(anteriores[0].criada_em) < horas * 36e5) return;
-    const [{ id: ultima = 0 } = {}] = await banco("caneca_facil_robo_pesquisas?select=id&order=id.desc&limit=1");
-    const jaAchados = anteriores.flatMap((p: { achados: Array<{ assunto: string }> }) => p.achados.map((a) => a.assunto)).slice(0, 80);
-    const pedido = pedidoDaPesquisa({ foco: focoDaVez(ultima), temas, jaAchados });
-    const [linha] = await banco("caneca_facil_robo_pesquisas", { foco: pedido.nome }); // antes da busca, para não haver duas ao mesmo tempo
-    const { dados, uso, buscas, paginas } = await perguntar(pedido);
-    await banco(`caneca_facil_robo_pesquisas?id=eq.${linha.id}`, { achados: lerAchados(dados, paginas, temas), uso: { ...uso, buscas } }, "PATCH");
-  } catch (erro) { console.error("[caneca-robo] pesquisa", erro); }
+/** Pensa as estratégias que faltam a um tema e guarda. Devolve o tema como ficou. */
+async function planejarTema(id: string, opcoes: ReturnType<typeof normalizarOpcoes>, artes: Pedido[], recentes: Pedido[]) {
+  const ler = async () => andamento(await banco(`${TEMAS}&id=eq.${id}`), artes)[0];
+  const tema = await ler();
+  if (!tema?.planejar) return tema;
+  const { dados } = await perguntar(pedidoDasEstrategias({ tema: tema.texto, orientacoes: tema.orientacoes, quantas: tema.planejar, opcoes, ja: tema.estrategias, recentes: recentes.map((r) => r.sorteio).filter(Boolean) }), { esforco: "high" });
+  const { analise, estrategias } = lerEstrategias(dados, tema.planejar);
+  // enquanto a IA pensava, alguém pode ter mudado o tema ou planejado antes
+  const agora = await ler();
+  if (!agora || agora.texto !== tema.texto || agora.orientacoes !== tema.orientacoes || agora.estrategias.length !== tema.estrategias.length) return agora;
+  const guardar = [...tema.estrategias.map(({ feita: _f, tentadas: _t, ...e }: Pedido) => e), ...estrategias];
+  return andamento(await banco(`caneca_facil_robo_ideias?id=eq.${id}`, { analise, estrategias: guardar }, "PATCH"), artes)[0];
+}
+
+/** O admin chama quando um tema entra ou muda, para as estratégias aparecerem logo. O que falhar aqui, o `criar` planeja na hora. */
+async function planejar(_: Pedido, req: Request) {
+  const opcoes = normalizarOpcoes((await comChave(req)).opcoes);
+  await emSegundoPlano((async () => {
+    const [temas, artes, recentes] = await Promise.all([TEMAS, ARTES_DOS_TEMAS, RECENTES].map((c) => banco(c)));
+    const faltam = andamento(temas, artes).filter((t) => t.planejar && ["na fila", "pausada"].includes(t.situacao)).slice(0, 8);
+    await Promise.all(faltam.map((t) => planejarTema(t.id, opcoes, artes, recentes).catch((erro) => console.error("[caneca-robo] planejar", t.id, erro))));
+  })());
+  return { ok: true };
 }
 
 async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>) {
   const uso: unknown[] = [];
   const anotar = (mudancas: Pedido) => banco(`caneca_facil_robo?id=eq.${id}`, { ...mudancas, uso }, "PATCH");
   try {
-    const [recentes, [ajustes], artes, ideias, pedidas, [robo], pedidos, pesquisas] = await Promise.all([
-      banco(`caneca_facil_robo?select=id,situacao,sorteio,titulo:ideia->>titulo,desenho:ideia->>desenho&id=neq.${id}&order=criado_em.desc&limit=80`),
+    const [todas, [ajustes], artes, ideias, pedidas, [robo], pedidos] = await Promise.all([
+      banco(RECENTES),
       banco("caneca_facil_ajustes?select=dados&id=eq.1"),
       banco("caneca_facil_artes?select=id,titulo,modelo,excluida_em&order=criado_em.desc&limit=200"),
-      banco("caneca_facil_robo_ideias?select=*&order=criada_em"),
-      banco("caneca_facil_robo?select=id,pedida,situacao,sorteio,ideia&pedida=not.is.null&order=criado_em.desc&limit=1000"),
+      banco(TEMAS),
+      banco(ARTES_DOS_TEMAS),
       banco("caneca_facil_robo_ajustes?select=publicar&id=eq.1"),
       banco("caneca_facil_pedidos?select=itens&teste=is.false&order=criado_em.desc&limit=100"),
-      opcoes.pesquisar ? banco(PESQUISAS) : [],
     ]);
+    const recentes = todas.filter((r: Pedido) => r.id !== id);
     const config = normalizarConfig(ajustes?.dados);
     const categorias = categoriasDoRobo(config.categorias);
     if (!categorias.length) categorias.push("Frases");
-    const pedida = proximaIdeia(ideias, pedidas);
-    // as reprovadas também contam como já tentadas, para não insistir no mesmo caminho
-    const irmas = pedida ? pedidas.filter((p: Pedido) => p.pedida === pedida.id) : [];
-    const sorteio = sortear({ opcoes, pedida, achados: pesquisas.flatMap((p: Pedido) => p.achados), irmas: irmas.map((i: Pedido) => i.sorteio), recentes: recentes.map((r: Pedido) => r.sorteio) });
+    let pedida = proximaIdeia(ideias, pedidas);
+    if (!pedida) throw new Error("A lista de temas está vazia.");
+    if (!proximaEstrategia(pedida)) pedida = await planejarTema(pedida.id, opcoes, pedidas, recentes);
+    const estrategia = pedida && proximaEstrategia(pedida);
+    if (!estrategia) throw new Error("O tema mudou enquanto o robô pensava.");
+    // as reprovadas também contam como já tentadas, para não insistir na mesma cena
+    const irmas = pedidas.filter((p: Pedido) => p.pedida === pedida.id);
+    const sorteio = encomendar({ pedida, estrategia, recentes: recentes.map((r: Pedido) => r.sorteio) });
     const titulos = [...new Set([...recentes.filter((r: Pedido) => r.titulo).map((r: Pedido) => `${r.titulo}: ${String(r.desenho).slice(0, 90)}`), ...artes.filter((a: Pedido) => !a.excluida_em).slice(0, 80).map((a: Pedido) => a.titulo)])] as string[];
-    await anotar({ sorteio, pedida: pedida?.id ?? null });
+    await anotar({ sorteio, pedida: pedida.id });
 
     // o gosto da loja: o que vendeu e o que o dono mostrou ou jogou fora. Com o robô publicando sozinho, estar no site não quer dizer nada.
     const doRobo = new Set(recentes.map((r: Pedido) => r.id));
@@ -121,7 +136,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     if (!imagem) throw new Error("A OpenAI não devolveu a imagem");
     await guardarPublico(`${id}/arte.webp`, emBytes(imagem));
 
-    const revisao = await perguntar(pedidoDaRevisao(ideia, vitrine.length), { imagem, outras: vitrine });
+    const revisao = await perguntar(pedidoDaRevisao(ideia, vitrine.length, sorteio), { imagem, outras: vitrine });
     uso.push({ etapa: "revisão", nota: revisao.dados.nota, interesse: revisao.dados.interesse, problemas: revisao.dados.problemas, ...revisao.uso });
     const motivo = motivoDaRecusa(ideia, revisao.dados, opcoes.nota);
     await anotar({ motivo, situacao: motivo ? "reprovada" : "gerada", ideia: { ...ideia, medidas, campos: camposComLugar(ideia.campos, revisao.dados.areas) } });
@@ -143,13 +158,6 @@ async function emSegundoPlano(trabalho: Promise<unknown>) {
   if (fundo) fundo.waitUntil(trabalho); else await trabalho;
 }
 
-/** O botão do admin: no máximo uma pesquisa por hora. */
-async function pesquisar(_: Pedido, req: Request) {
-  const { opcoes } = await comChave(req);
-  await emSegundoPlano(pesquisarNovidades(normalizarOpcoes(opcoes).temas, 1));
-  return { ok: true };
-}
-
 /** O relógio chama toda hora; `agora` é o botão do admin, que não espera o intervalo. */
 async function criar(pedido: Pedido, req: Request) {
   const ajustes = await comChave(req);
@@ -158,9 +166,14 @@ async function criar(pedido: Pedido, req: Request) {
     const desde = new Date(Date.now() - (opcoes.intervalo * 60 - 15) * 60e3).toISOString();
     if ((await banco(`caneca_facil_robo?select=id&criado_em=gt.${desde}&limit=1`)).length) return { id: null };
   }
+  const [ideias, artes] = await Promise.all([banco(TEMAS), banco(ARTES_DOS_TEMAS)]);
+  if (!proximaIdeia(ideias, artes)) {
+    if (pedido.agora === true) throw new Erro(409, "Não há tema na fila. Inclua um tema ou aumente a quantidade de artes.");
+    return { id: null }; // sem tema, o robô espera
+  }
   const id = await banco("rpc/caneca_facil_robo_vez", { p_limite: opcoes.limite });
   if (!id) throw new Erro(429, "O limite de hoje acabou.");
-  await emSegundoPlano(Promise.all([criarArte(id, opcoes), opcoes.pesquisar && pesquisarNovidades(opcoes.temas)]));
+  await emSegundoPlano(criarArte(id, opcoes));
   return { id };
 }
 
@@ -209,4 +222,4 @@ async function concluir(pedido: Pedido) {
   return { titulo: ideia.titulo };
 }
 
-atender({ criar, pesquisar, pendentes: comCracha(pendentes), concluir: comCracha(concluir) });
+atender({ criar, planejar, pendentes: comCracha(pendentes), concluir: comCracha(concluir) });

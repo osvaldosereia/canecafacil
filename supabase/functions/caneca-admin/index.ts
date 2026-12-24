@@ -1,7 +1,7 @@
 // Admin do Caneca Fácil: login da equipe e pedidos. A equipe é só deste sistema (não usa o auth do Supabase).
 
 import { SITUACOES } from "../../../loja/pedido.js";
-import { MAX_IDEIAS, MAX_POR_IDEIA, andamento, normalizarOpcoes } from "../../../site/lib/robo.js";
+import { MAX_IDEIAS, MAX_ORIENTACOES, MAX_POR_IDEIA, andamento, normalizarOpcoes } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, conexao, contar, env, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente, emailLigado } from "../_comum/email.ts";
 
@@ -154,21 +154,16 @@ async function mudar(pedido: Pedido, pessoa: Pessoa) {
 }
 
 // ---------- robô que cria artes ----------
-type Achado = { assunto: string; publico: string; visual: string; excluido?: boolean };
-
 async function robo() {
-  const [[ajustes], linhas, ideias, pedidas, pesquisas] = await Promise.all([
+  const [[ajustes], linhas, ideias, pedidas] = await Promise.all([
     banco("caneca_facil_robo_ajustes?select=ligado,publicar,opcoes"),
     banco("caneca_facil_robo?select=id,criado_em,situacao,motivo,titulo:ideia->>titulo,porque:ideia->>porque,estilo:sorteio->>estilo,campos:ideia->campos&order=criado_em.desc&limit=48"),
     banco("caneca_facil_robo_ideias?select=*&order=criada_em"),
-    banco("caneca_facil_robo?select=pedida,situacao&pedida=not.is.null&order=criado_em.desc&limit=1000"),
-    banco("caneca_facil_robo_pesquisas?select=id,criada_em,foco,achados&order=criada_em.desc&limit=5"),
+    banco("caneca_facil_robo?select=pedida,situacao,estrategia:sorteio->estrategia->>id&pedida=not.is.null&order=criado_em.desc&limit=1000"),
   ]);
   const prontas = linhas.filter((l: { situacao: string }) => l.situacao === "pronta").map((l: { id: string }) => l.id);
   const artes = prontas.length ? await banco(`caneca_facil_artes?select=id,titulo,categoria,tags,modelo,excluida_em&id=in.(${prontas.join(",")})`) : [];
   return { ajustes: { ...ajustes, opcoes: normalizarOpcoes(ajustes?.opcoes) }, ideias: andamento(ideias, pedidas),
-    // os excluídos ficam guardados só para o pesquisador não trazer de novo
-    pesquisas: pesquisas.map((p: { achados: Achado[] }) => ({ ...p, achados: p.achados.filter((a) => !a.excluido), excluidos: p.achados.filter((a) => a.excluido).length })).filter((p: { achados: Achado[]; excluidos: number }) => p.achados.length || !p.excluidos),
     itens: linhas.map((l: { id: string }) => ({ ...l, arte: artes.find((a: { id: string }) => a.id === l.id) ?? null })) };
 }
 
@@ -186,48 +181,40 @@ const idDaIdeia = (v: unknown) => {
   return v;
 };
 
-/** Uma ideia por linha, todas com a mesma quantidade de artes. */
-async function novasIdeias(pedido: Pedido) {
-  const textos = [...new Set(String(pedido.textos ?? "").split("\n").map((t) => texto(t, 500)).filter((t) => t.length >= 3))].slice(0, 50);
-  if (!textos.length) throw new Erro(400, "Escreva pelo menos uma ideia.");
-  if ((await banco("caneca_facil_robo_ideias?select=id")).length + textos.length > MAX_IDEIAS) throw new Erro(400, `A lista aceita até ${MAX_IDEIAS} ideias. Apague as que já terminaram.`);
-  await banco("caneca_facil_robo_ideias", textos.map((t) => ({ texto: t, quantas: quantasArtes(pedido.quantas) })));
-  return robo();
+/** Um tema com as suas orientações; o robô analisa e planeja em segundo plano. */
+async function novaIdeia(pedido: Pedido) {
+  const novo = { texto: texto(pedido.texto, 500), orientacoes: texto(pedido.orientacoes, MAX_ORIENTACOES), quantas: quantasArtes(pedido.quantas), ativa: true };
+  if (novo.texto.length < 3) throw new Erro(400, "Escreva o tema.");
+  if ((await banco("caneca_facil_robo_ideias?select=id")).length >= MAX_IDEIAS) throw new Erro(400, `A lista aceita até ${MAX_IDEIAS} temas. Apague os que já terminaram.`);
+  await banco("caneca_facil_robo_ideias", novo);
+  return planejar();
 }
 
+/** Muda um tema. Com texto ou orientações novas, ou com `refazer`, as estratégias que ainda não viraram arte são pensadas de novo. */
 async function mudarIdeia(pedido: Pedido) {
+  const id = idDaIdeia(pedido.id);
+  const [[antes], artes] = await Promise.all([banco(`caneca_facil_robo_ideias?select=*&id=eq.${id}`), banco(`caneca_facil_robo?select=pedida,situacao,estrategia:sorteio->estrategia->>id&pedida=eq.${id}`)]);
+  if (!antes) throw new Erro(404, "Este tema foi apagado.");
   const mudancas: Record<string, unknown> = {};
   if (typeof pedido.ativa === "boolean") mudancas.ativa = pedido.ativa;
   if (pedido.quantas !== undefined) mudancas.quantas = quantasArtes(pedido.quantas);
+  if (pedido.orientacoes !== undefined) mudancas.orientacoes = texto(pedido.orientacoes, MAX_ORIENTACOES);
   if (pedido.texto !== undefined) {
     mudancas.texto = texto(pedido.texto, 500);
-    if (String(mudancas.texto).length < 3) throw new Erro(400, "Escreva a ideia.");
+    if (String(mudancas.texto).length < 3) throw new Erro(400, "Escreva o tema.");
   }
-  const linhas = await banco(`caneca_facil_robo_ideias?id=eq.${idDaIdeia(pedido.id)}`, mudancas, "PATCH");
-  if (!linhas.length) throw new Erro(404, "Esta ideia foi apagada.");
-  return robo();
+  if (pedido.refazer === true || ["texto", "orientacoes"].some((c) => mudancas[c] !== undefined && mudancas[c] !== antes[c])) {
+    const feitas = andamento([antes], artes)[0].estrategias.filter((e: Pedido) => e.feita).map((e: Pedido) => e.id);
+    mudancas.estrategias = (antes.estrategias ?? []).filter((e: Pedido) => feitas.includes(e.id));
+    mudancas.analise = "";
+  }
+  if (Object.keys(mudancas).length) await banco(`caneca_facil_robo_ideias?id=eq.${id}`, mudancas, "PATCH");
+  return planejar();
 }
 
-/** Apaga só a ideia: as artes que ela já rendeu continuam. */
+/** Apaga só o tema: as artes que ele já rendeu continuam. */
 async function apagarIdeia(pedido: Pedido) {
   await banco(`caneca_facil_robo_ideias?id=eq.${idDaIdeia(pedido.id)}`, undefined, "DELETE");
-  return robo();
-}
-
-/** Muda ou exclui um achado da pesquisa; sem `assunto`, exclui a pesquisa toda. */
-async function mudarAchado(pedido: Pedido) {
-  const id = Number(pedido.pesquisa);
-  const [linha] = Number.isSafeInteger(id) ? await banco(`caneca_facil_robo_pesquisas?select=achados&id=eq.${id}`) : [];
-  if (!linha) throw new Erro(404, "Esta pesquisa não existe mais.");
-  const alvo = (a: Achado) => !a.excluido && (pedido.assunto === undefined || a.assunto === pedido.assunto);
-  if (pedido.assunto !== undefined && !linha.achados.some(alvo)) throw new Erro(404, "Este achado não existe mais.");
-  let mudanca: Partial<Achado> = { excluido: true };
-  if (pedido.assunto !== undefined && pedido.novo && typeof pedido.novo === "object") {
-    const novo = pedido.novo as Pedido;
-    mudanca = { assunto: texto(novo.assunto, 200), publico: texto(novo.publico, 160), visual: texto(novo.visual, 200) };
-    if ((mudanca.assunto ?? "").length < 3) throw new Erro(400, "Escreva o assunto.");
-  }
-  await banco(`caneca_facil_robo_pesquisas?id=eq.${id}`, { achados: linha.achados.map((a: Achado) => (alvo(a) ? { ...a, ...mudanca } : a)) }, "PATCH");
   return robo();
 }
 
@@ -240,6 +227,8 @@ const chamarRobo = (corpo: Pedido) => async () => {
   if (!r.ok) throw new Erro(r.status === 429 ? 429 : 502, (await r.json().catch(() => null))?.erro || "O robô não respondeu. Tente de novo.");
   return robo();
 };
+/** Se o robô não responder agora, ele planeja sozinho na hora de criar. */
+const planejar = () => chamarRobo({ acao: "planejar" })().catch(robo);
 
 /** Mostra ou esconde do site uma caneca feita pelo robô. */
 async function mostrarDoRobo(pedido: Pedido) {
@@ -260,10 +249,8 @@ atender({
   robo: comLogin(robo),
   robo_mudar: soDono(mudarRobo),
   robo_agora: soDono(chamarRobo({ acao: "criar", agora: true })),
-  robo_pesquisar: soDono(chamarRobo({ acao: "pesquisar" })),
-  robo_ideias: soDono(novasIdeias),
+  robo_ideia_nova: soDono(novaIdeia),
   robo_ideia: soDono(mudarIdeia),
-  robo_achado: soDono(mudarAchado),
   robo_ideia_apagar: soDono(apagarIdeia),
   robo_mostrar: comLogin(mostrarDoRobo),
   equipe: soDono(equipe),

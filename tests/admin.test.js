@@ -9,13 +9,14 @@ const PEDIDO = "b".repeat(48);
 const amanha = new Date(Date.now() + 864e5).toISOString();
 const tabelas = {
   caneca_facil_equipe: [{ id: "00000000-0000-4000-8000-000000000001", nome: "Ana", email: "ana@exemplo.com", dono: true, senha: null, convite: resumo(CONVITE), convite_vence: amanha }],
-  caneca_facil_robo_ajustes: [{ id: 1, ligado: false, publicar: false, chave: "segredo", opcoes: {} }], caneca_facil_robo: [], caneca_facil_robo_ideias: [], caneca_facil_robo_pesquisas: [],
-  caneca_facil_sessoes: [], caneca_facil_ajustes: [],
+  caneca_facil_robo_ajustes: [{ id: 1, ligado: false, publicar: false, chave: "segredo", opcoes: {} }], caneca_facil_robo: [], caneca_facil_robo_ideias: [],
+  caneca_facil_sessoes: [], caneca_facil_ajustes: [], caneca_facil_artes: [],
   caneca_facil_pedidos: [{ id: PEDIDO, numero: 1001, situacao: "novo", historico: [], itens: [{ arte: "x/1-arte.webp", foto: null }], rastreio: "", observacao: "", total: 2990, frete: null, teste: false, emails: [], cliente: { nome: "Zé Silva", email: "ze@exemplo.com" }, endereco: { cidade: "Natal", uf: "RN" } }],
 };
 const contagem = {};
 const filtros = (url) => [...url.searchParams].filter(([k]) => !["select", "order", "limit"].includes(k)).map(([k, v]) => {
   if (v === "not.is.null") return (l) => l[k] != null;
+  if (v.startsWith("in.(")) return (l) => v.slice(4, -1).split(",").includes(l[k]);
   const [, op, valor] = /^(eq|gt|lt)\.(.*)$/.exec(v);
   return (l) => (op === "eq" ? String(l[k]) === valor : op === "gt" ? l[k] > valor : l[k] < valor);
 });
@@ -56,7 +57,7 @@ const pedir = async (corpo, origem = "https://www.canecafacil.com.br") => {
 let sessao;
 
 test("sem login nada aparece", async () => {
-  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "robo", "robo_mudar", "robo_agora", "robo_pesquisar", "robo_mostrar", "robo_ideias", "robo_ideia", "robo_ideia_apagar", "robo_achado"]) {
+  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "robo", "robo_mudar", "robo_agora", "robo_mostrar", "robo_ideia_nova", "robo_ideia", "robo_ideia_apagar"]) {
     for (const s of [undefined, "f".repeat(48), "x&vence=gt.0"]) assert.equal((await pedir({ acao, sessao: s, id: PEDIDO })).status, 401, acao);
   }
   assert.equal((await pedir({ acao: "pedidos" }, "https://outro.example")).status, 403);
@@ -112,38 +113,36 @@ test("robô: o dono liga, desliga e muda os ajustes, que são conferidos", async
   assert.equal((await mudar({ ligado: true })).dados.ajustes.ligado, true);
   assert.equal((await mudar({ ligado: false })).dados.ajustes.ligado, false);
   assert.equal((await mudar({})).status, 400);
-  const { opcoes } = (await mudar({ opcoes: { intervalo: "2", limite: 500, temas: ["Pets"], chave: "x" } })).dados.ajustes;
-  assert.deepEqual([opcoes.intervalo, opcoes.limite, opcoes.temas, opcoes.chave], [2, 24, ["Pets"], undefined]);
+  const { opcoes } = (await mudar({ opcoes: { intervalo: "2", limite: 500, chave: "x" } })).dados.ajustes;
+  assert.deepEqual([opcoes.intervalo, opcoes.limite, opcoes.chave], [2, 24, undefined]);
   assert.equal((await pedir({ acao: "robo_agora", sessao })).status, 200);
   assert.ok(chamouRobo);
   assert.equal((await pedir({ acao: "robo_mostrar", sessao, id: "x&id=gt.0" })).status, 400);
   chamouRobo = false;
 });
 
-test("robô: lista de ideias, uma por linha, com quantidade conferida", async () => {
-  const r = (await pedir({ acao: "robo_ideias", sessao, textos: " Gato mandão \n\nGato mandão\nPescador", quantas: "99" })).dados.ideias;
-  assert.deepEqual(r.map((i) => [i.texto, i.quantas, i.situacao]), [["Gato mandão", 20, "na fila"], ["Pescador", 20, "na fila"]]);
-  assert.equal((await pedir({ acao: "robo_ideias", sessao, textos: " \n" })).status, 400);
-  const m = (await pedir({ acao: "robo_ideia", sessao, id: r[0].id, quantas: 2, ativa: false })).dados.ideias[0];
-  assert.deepEqual([m.quantas, m.situacao, m.texto], [2, "pausada", "Gato mandão"]);
+test("robô: temas com orientações; mudar o texto refaz só as estratégias que não viraram arte", async () => {
+  const nova = (m) => pedir({ acao: "robo_ideia_nova", sessao, ...m });
+  assert.equal((await nova({ texto: " " })).status, 400);
+  chamouRobo = false;
+  const [t] = (await nova({ texto: " Gato mandão ", orientacoes: "Em aquarela.\nFrase curta.", quantas: "99" })).dados.ideias;
+  assert.deepEqual([t.texto, t.orientacoes, t.quantas, t.situacao, chamouRobo], ["Gato mandão", "Em aquarela.\nFrase curta.", 20, "na fila", true]);
+  const guardada = tabelas.caneca_facil_robo_ideias[0];
+  const mudar = async (m) => (await pedir({ acao: "robo_ideia", sessao, id: t.id, ...m }));
+  const encher = () => { guardada.estrategias = tabelas.caneca_facil_robo_ideias[0].estrategias = [{ id: "e1", nome: "Um" }, { id: "e2", nome: "Dois" }]; };
+  const nomes = () => tabelas.caneca_facil_robo_ideias[0].estrategias.map((e) => e.nome);
+  tabelas.caneca_facil_robo.push({ id: "x", pedida: t.id, situacao: "pronta", estrategia: "e1" });
+  encher();
+  assert.deepEqual([(await mudar({ quantas: 2, ativa: false, texto: "Gato mandão" })).dados.ideias[0].situacao, nomes()], ["pausada", ["Um", "Dois"]]);
+  await mudar({ orientacoes: "Em nanquim." });
+  assert.deepEqual(nomes(), ["Um"]);
+  encher();
+  await mudar({ refazer: true });
+  assert.deepEqual(nomes(), ["Um"]);
+  assert.equal((await mudar({ texto: "" })).status, 400);
   assert.equal((await pedir({ acao: "robo_ideia_apagar", sessao, id: "x" })).status, 400);
-  assert.equal((await pedir({ acao: "robo_ideia_apagar", sessao, id: r[0].id })).dados.ideias.length, 1);
-});
-
-test("robô: edita e exclui achados da pesquisa, sem perder o que já foi achado", async () => {
-  const achado = (assunto) => ({ assunto, publico: "p", visual: "v", fonte: "https://a.com" });
-  tabelas.caneca_facil_robo_pesquisas = [{ id: 1, achados: [achado("Um"), achado("Dois"), achado("Três")] }];
-  const mudar = async (m) => pedir({ acao: "robo_achado", sessao, pesquisa: 1, ...m });
-  const vistos = (r) => r.dados.pesquisas.map((p) => p.achados.map((a) => a.assunto));
-  assert.deepEqual(vistos(await mudar({ assunto: "Um", novo: { assunto: " Um novo ", publico: "x", visual: "", fonte: "https://b.com" } })), [["Um novo", "Dois", "Três"]]);
-  assert.equal(tabelas.caneca_facil_robo_pesquisas[0].achados[0].fonte, "https://a.com");
-  assert.equal((await mudar({ assunto: "Dois", novo: { assunto: "" } })).status, 400);
-  assert.deepEqual(vistos(await mudar({ assunto: "Dois" })), [["Um novo", "Três"]]);
-  assert.equal((await mudar({ assunto: "Dois" })).status, 404);
-  assert.deepEqual(vistos(await mudar({})), []);
-  assert.equal(tabelas.caneca_facil_robo_pesquisas[0].achados.length, 3);
-  assert.equal((await mudar({ pesquisa: "1&id=gt.0" })).status, 404);
-  tabelas.caneca_facil_robo_pesquisas = [];
+  assert.equal((await pedir({ acao: "robo_ideia_apagar", sessao, id: t.id })).dados.ideias.length, 0);
+  tabelas.caneca_facil_robo = []; chamouRobo = false;
 });
 
 test("equipe: só o dono convida; quem é removido perde o acesso na hora", async () => {

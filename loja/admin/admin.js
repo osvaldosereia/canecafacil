@@ -4,7 +4,7 @@ import { abrirImpressao, ligarImpressao } from "./impressao.js";
 import { aviso, el, icone } from "./ui.js";
 import { normalizarConfig } from "../lib/acervo.js";
 import { baixarJpg } from "../lib/imagem.js";
-import { DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, MAX_POR_IDEIA, MAX_TEMAS, NOTAS, TEMAS, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
+import { DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, MAX_POR_IDEIA, MAX_ORIENTACOES, NOTAS, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
 import { chamar, urlArquivo } from "../lib/nuvem.js";
 import { emReais } from "../carrinho.js";
 import { SITUACOES, proxima } from "../pedido.js";
@@ -192,29 +192,14 @@ function ajustesDoRobo({ opcoes }) {
   const custo = el("p", { class: "mini" });
   const ler = () => {
     const d = new FormData(form);
-    const novo = novoTema.value.trim(); // esquecido no campo, entra junto
-    return normalizarOpcoes({ ...Object.fromEntries(d), lista: [...opcoes.lista, novo], temas: [...d.getAll("temas"), novo], pesquisar: d.has("pesquisar") });
+    return normalizarOpcoes(Object.fromEntries(d));
   };
-  // incluir e excluir temas já grava tudo o que está no formulário
-  const gravar = (mudar, recado) => async () => { renderRobo(await pedir({ acao: "robo_mudar", opcoes: mudar(ler()) })); aviso(recado); };
-  const incluir = () => {
-    const nome = novoTema.value.trim();
-    if (nome.length < 2) { aviso("Escreva o nome do tema.", true); novoTema.focus(); return; }
-    if (opcoes.lista.length >= MAX_TEMAS) { aviso(`Cabem até ${MAX_TEMAS} temas. Exclua algum antes.`, true); return; }
-    comBotao(botaoIncluir, gravar((o) => o, `Tema "${nome}" na lista.`));
-  };
-  const novoTema = el("input", { maxlength: 60, placeholder: "Ex.: Pescaria, Católicas, Sertanejo", "aria-label": "Novo tema", onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); incluir(); } } });
-  const botaoIncluir = el("button", { type: "button", onclick: incluir }, "Incluir tema");
-  const faltam = TEMAS.filter((t) => !opcoes.lista.includes(t));
-  const tema = (t) => el("div", { class: "tema" }, el("label", { class: "marcar" }, el("input", { type: "checkbox", name: "temas", value: t, checked: opcoes.temas.includes(t) }), t),
-    opcoes.lista.length > 1 && botaoComCerteza("Excluir", "Excluir mesmo?", gravar((o) => ({ ...o, lista: o.lista.filter((x) => x !== t), temas: o.temas.filter((x) => x !== t) }), `Tema "${t}" excluído.`)));
   const contas = () => {
     const n = artesPorDia(ler());
     custo.textContent = `Até ${n} ${n === 1 ? "arte" : "artes"} por dia: cerca de US$ ${(n * 30 * DOLARES_POR_ARTE).toFixed(0)} por mês na OpenAI, já com as reprovadas.`;
   };
   const form = el("form", { oninput: contas, onsubmit: (e) => {
     e.preventDefault();
-    if (!new FormData(form).getAll("temas").length && !novoTema.value.trim()) { aviso("Marque pelo menos um tema.", true); return; }
     comBotao(e.submitter, async () => { renderRobo(await pedir({ acao: "robo_mudar", opcoes: ler() })); aviso("Ajustes salvos. Valem a partir da próxima arte."); });
   } }, el("fieldset", { disabled: !pessoa.dono },
     el("div", { class: "grade-campos" },
@@ -222,34 +207,51 @@ function ajustesDoRobo({ opcoes }) {
       el("label", { class: "campo" }, "Máximo por dia", numero("limite", 1, MAX_DIA)),
       el("label", { class: "campo" }, "Personalizáveis, em cada 100", numero("personalizaveis", 0, 100)),
       el("label", { class: "campo" }, "Exigência do revisor", escolha("nota", Object.entries(NOTAS).map(([v, t]) => [Number(v), t])))),
-    el("fieldset", {}, el("legend", {}, "Temas"), el("p", { class: "mini" }, "Desmarque para dar uma pausa num tema, ou exclua de vez."), el("div", { class: "temas" }, opcoes.lista.map(tema)),
-      pessoa.dono && el("div", { class: "botoes novo-tema" }, novoTema, botaoIncluir,
-        faltam.length > 0 && el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, gravar((o) => ({ ...o, lista: [...o.lista, ...faltam], temas: [...o.temas, ...faltam] }), "Temas originais de volta.")) }, "Trazer de volta os originais"))),
-    el("label", { class: "campo" }, "O que você quer ver nas artes", texto("pedido", 1000, "Ex.: frases engraçadas de trabalho, cores vivas, coisas do interior")),
-    el("label", { class: "campo" }, "O que evitar", texto("evitar", 500, "Ex.: fundo escuro, letra cursiva")),
-    el("label", { class: "marcar" }, el("input", { type: "checkbox", name: "pesquisar", checked: opcoes.pesquisar }), el("span", {}, "Pesquisar novidades na internet uma vez por dia", el("span", { class: "mini bloco" }, "Pinterest, YouTube, lojas e assuntos do momento. Soma uns US$ 2 por mês."))),
+    el("label", { class: "campo" }, "O que você quer ver em todas as artes", texto("pedido", 1000, "Ex.: frases engraçadas de trabalho, cores vivas, coisas do interior")),
+    el("label", { class: "campo" }, "O que evitar em todas", texto("evitar", 500, "Ex.: fundo escuro, letra cursiva")),
     custo, el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar ajustes"))));
   contas();
   return parte("ajustes", false, "Ajustes do robô", form);
 }
 
-const NA_IDEIA = { "na fila": "na fila", completa: "completa", pausada: "pausada", esgotada: "parou: muitas foram reprovadas. Mude o texto ou aumente a quantidade" };
+const NO_TEMA = { "na fila": "na fila", completa: "completo", pausada: "pausado", esgotada: "parou: muitas foram reprovadas. Mude as orientações ou aumente a quantidade" };
+const TROCA = { nome: "cliente troca o nome", "foto e nome": "cliente manda foto e nome", frase: "cliente troca a frase", "nome e data": "cliente troca nome e data" };
 
-function ideiasDoRobo(ideias) {
-  const quantas = (valor) => el("label", { class: "campo quantas" }, "Artes de cada ideia", el("input", { name: "quantas", type: "number", min: 1, max: MAX_POR_IDEIA, value: valor, required: true, inputmode: "numeric" }));
+/** O que o robô entendeu do tema e a estratégia de cada arte. */
+function planoDoTema(i) {
+  const { estrategias = [], analise } = i;
+  if (!estrategias.length) return el("p", { class: "mini plano" }, ["na fila", "pausada"].includes(i.situacao) && i.planejar ? "Analisando o tema e montando as estratégias. Leva um ou dois minutos." : "");
+  return el("details", { class: "plano", open: abertas.get(i.id), ontoggle: (e) => abertas.set(i.id, e.target.open) },
+    el("summary", {}, `Ver ${estrategias.length === 1 ? "a estratégia" : `as ${estrategias.length} estratégias`}`),
+    analise && el("p", {}, el("strong", {}, "O que o robô entendeu: "), analise),
+    el("ol", {}, estrategias.map((e) => el("li", {}, el("strong", {}, e.nome), e.feita && el("span", { class: "feita" }, "criada"), el("p", {}, e.caminho),
+      el("p", { class: "mini" }, [e.para_quem && `Para: ${e.para_quem}`, e.estilo, e.jeito, TROCA[e.troca] ?? "arte pronta"].filter(Boolean).join(" · "))))));
+}
+
+function temasDoRobo(ideias) {
+  const campos = (i = {}) => [
+    el("label", { class: "campo" }, "Tema", el("textarea", { name: "texto", rows: 2, maxlength: 500, required: true, placeholder: "Ex.: Pescaria" }, i.texto ?? "")),
+    el("label", { class: "campo" }, "Orientações para as artes", el("textarea", { name: "orientacoes", rows: 5, maxlength: MAX_ORIENTACOES, placeholder: "Diga o que não pode faltar, o estilo, as cores, o tipo de frase, onde fica cada coisa e o que o cliente pode trocar.\nEx.: humor de pescador que conta vantagem. Desenho de um lado e frase do outro. Cores de fim de tarde. O cliente troca o nome." }, i.orientacoes ?? "")),
+    el("label", { class: "campo quantas" }, "Quantas artes", el("input", { name: "quantas", type: "number", min: 1, max: MAX_POR_IDEIA, value: i.quantas ?? 3, required: true, inputmode: "numeric" }))];
   const mandar = (corpo, recado) => async () => { renderRobo(await pedir(corpo)); if (recado) aviso(recado); };
+  const planos = new Map(); // o pedaço das estratégias de cada tema, como está na tela
+  const pensando = new Set();
   const linha = (i) => {
     const caixa = el("div", { class: "gente" });
+    planos.set(i.id, planoDoTema(i));
+    if (i.planejar && ["na fila", "pausada"].includes(i.situacao)) pensando.add(i.id);
     const ver = () => caixa.replaceChildren(...[
-      el("div", {}, el("strong", {}, i.texto), el("p", { class: "mini" }, `${i.feitas} de ${i.quantas} ${i.quantas === 1 ? "criada" : "criadas"}, ${NA_IDEIA[i.situacao]}`)),
+      el("div", {}, el("strong", {}, i.texto), i.orientacoes && el("p", { class: "orientacoes" }, i.orientacoes),
+        el("p", { class: "mini" }, `${i.feitas} de ${i.quantas} ${i.quantas === 1 ? "criada" : "criadas"}, ${NO_TEMA[i.situacao]}`)),
       ...(pessoa.dono ? [el("button", { type: "button", onclick: editar }, "Editar"),
         ["na fila", "pausada"].includes(i.situacao) && el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, mandar({ acao: "robo_ideia", id: i.id, ativa: !i.ativa })) }, i.ativa ? "Pausar" : "Retomar"),
-        botaoComCerteza("Apagar", "Apagar mesmo?", mandar({ acao: "robo_ideia_apagar", id: i.id }, "Ideia apagada. As artes dela continuam."))] : [])].filter(Boolean));
+        i.estrategias?.some((e) => !e.feita) && ["na fila", "pausada"].includes(i.situacao) && botaoComCerteza("Refazer estratégias", "Refazer mesmo?", mandar({ acao: "robo_ideia", id: i.id, refazer: true }, "O robô vai pensar outros caminhos.")),
+        botaoComCerteza("Apagar", "Apagar mesmo?", mandar({ acao: "robo_ideia_apagar", id: i.id }, "Tema apagado. As artes dele continuam."))] : []), planos.get(i.id)].filter(Boolean));
     const editar = () => {
       caixa.replaceChildren(el("form", { class: "nova-ideia", onsubmit: (e) => {
         e.preventDefault();
-        comBotao(e.submitter, mandar({ acao: "robo_ideia", id: i.id, ...Object.fromEntries(new FormData(e.target)) }, "Ideia salva."));
-      } }, el("label", { class: "campo" }, "Ideia", el("textarea", { name: "texto", rows: 2, maxlength: 500, required: true }, i.texto)), quantas(i.quantas),
+        comBotao(e.submitter, mandar({ acao: "robo_ideia", id: i.id, ...Object.fromEntries(new FormData(e.target)) }, "Tema salvo."));
+      } }, ...campos(i), el("p", { class: "mini" }, "Se o tema ou as orientações mudarem, o robô refaz as estratégias que ainda não viraram arte."),
       el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar"), el("button", { type: "button", onclick: ver }, "Cancelar"))));
       caixa.querySelector("textarea").focus();
     };
@@ -257,52 +259,33 @@ function ideiasDoRobo(ideias) {
     return caixa;
   };
   const esperando = ideias.filter((i) => i.situacao === "na fila").reduce((s, i) => s + i.quantas - i.feitas, 0);
-  return parte("ideias", ideias.length > 0, `Minhas ideias${esperando ? ` (faltam ${esperando} ${esperando === 1 ? "arte" : "artes"})` : ""}`,
-    el("p", { class: "mini" }, "O robô cria primeiro as desta lista, alternando entre elas. Quando acabam, ele volta aos temas sorteados."),
+  const cartao = parte("ideias", true, `Temas${esperando ? ` (faltam ${esperando} ${esperando === 1 ? "arte" : "artes"})` : ""}`,
+    el("p", { class: "mini" }, "O robô analisa cada tema, monta uma estratégia diferente para cada arte e cria seguindo as suas orientações, alternando entre os temas. Sem tema na fila, ele espera."),
     pessoa.dono && el("form", { class: "nova-ideia", onsubmit: (e) => {
       e.preventDefault();
-      comBotao(e.submitter, mandar({ acao: "robo_ideias", ...Object.fromEntries(new FormData(e.target)) }, "Ideias na fila."));
-    } }, el("label", { class: "campo" }, "Novas ideias, uma por linha", el("textarea", { name: "textos", rows: 3, maxlength: 8000, required: true, placeholder: "Enfermeira que vive de café\nGato que manda na casa, em aquarela\nPescador contando vantagem" })), quantas(3),
-    el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Pôr na fila"))),
+      comBotao(e.submitter, mandar({ acao: "robo_ideia_nova", ...Object.fromEntries(new FormData(e.target)) }, "Tema na fila. As estratégias aparecem em um ou dois minutos."));
+    } }, ...campos(), el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Incluir tema"))),
     ...ideias.map(linha));
-}
-
-function pesquisasDoRobo(pesquisas) {
-  const mandar = (corpo, recado) => async () => { renderRobo(await pedir(corpo)); aviso(recado); };
-  const frase = (t) => t && t.replace(/[.\s]*$/, ".");
-  const achado = (pesquisa, a) => {
-    const caixa = el("div", { class: "gente" });
-    const este = { acao: "robo_achado", pesquisa, assunto: a.assunto };
-    const ver = () => caixa.replaceChildren(...[
-      el("div", {}, el("strong", {}, a.assunto), el("p", { class: "mini" }, [a.publico, a.por_que].map(frase).filter(Boolean).join(" ")),
-        /^https:/.test(a.fonte) && el("a", { class: "mini", href: a.fonte, target: "_blank", rel: "noopener noreferrer nofollow" }, new URL(a.fonte).hostname.replace(/^www\./, ""))),
-      ...(pessoa.dono ? [
-        el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, mandar({ acao: "robo_ideias", textos: `${frase(a.assunto)} ${a.publico ? `Para: ${a.publico}` : ""}`.replace(/\s+/g, " "), quantas: 1 }, "Foi para o fim da sua lista de ideias.")) }, "Pôr na fila"),
-        el("button", { type: "button", onclick: editar }, "Editar"),
-        botaoComCerteza("Excluir", "Excluir mesmo?", mandar(este, "Achado excluído."))] : [])]);
-    const editar = () => {
-      const campo = (nome, rotulo, maxlength) => el("label", { class: "campo" }, rotulo, el("textarea", { name: nome, rows: 2, maxlength, required: nome === "assunto" }, a[nome]));
-      caixa.replaceChildren(el("form", { class: "nova-ideia", onsubmit: (e) => {
-        e.preventDefault();
-        comBotao(e.submitter, mandar({ ...este, novo: Object.fromEntries(new FormData(e.target)) }, "Achado salvo."));
-      } }, campo("assunto", "Assunto", 200), campo("publico", "Para quem", 160), campo("visual", "Visual sugerido", 200),
-      el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar"), el("button", { type: "button", onclick: ver }, "Cancelar"))));
-      caixa.querySelector("textarea").focus();
-    };
-    ver();
-    return caixa;
+  // enquanto a IA pensa, troca só o pedaço das estratégias: o que a pessoa está escrevendo fica como está
+  const esperar = async (vezes) => {
+    await new Promise((ok) => setTimeout(ok, 8000));
+    if (!cartao.isConnected || !pensando.size) return;
+    const novas = (await pedir({ acao: "robo" }).catch(() => null))?.ideias ?? [];
+    for (const n of novas) {
+      if (n.planejar || !pensando.has(n.id)) continue;
+      const novo = planoDoTema(n);
+      planos.get(n.id).replaceWith(novo);
+      Object.assign(ideias.find((i) => i.id === n.id), n);
+      planos.set(n.id, novo);
+      pensando.delete(n.id);
+    }
+    if (vezes > 1) esperar(vezes - 1);
   };
-  const pesquisa = (p) => el("section", { class: "pesquisa" },
-    el("div", { class: "cabeca" }, el("h3", {}, `${p.foco}, ${data(p.criada_em)}`),
-      pessoa.dono && p.achados.length > 0 && botaoComCerteza("Excluir pesquisa", "Excluir todos os achados?", mandar({ acao: "robo_achado", pesquisa: p.id }, "Pesquisa excluída."))),
-    ...(p.achados.length ? p.achados.map((a) => achado(p.id, a)) : [el("p", { class: "mini" }, "Nada ainda.")]));
-  return parte("pesquisas", false, "O que ele achou na internet",
-    el("p", { class: "mini" }, "O robô já mistura estes achados nas criações. Gostou muito de um? Ponha na fila para ele sair logo. Os excluídos ele não usa nem traz de novo."),
-    pessoa.dono && el("div", { class: "botoes" }, el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, async () => { await pedir({ acao: "robo_pesquisar" }); aviso("Pesquisando. Leva um ou dois minutos: depois toque em Atualizar."); }) }, "Pesquisar agora")),
-    ...(pesquisas.length ? pesquisas.map(pesquisa) : [el("p", { class: "mini" }, "Nenhuma pesquisa ainda.")]));
+  if (pensando.size) esperar(25);
+  return cartao;
 }
 
-function renderRobo({ ajustes, itens, ideias, pesquisas }) {
+function renderRobo({ ajustes, itens, ideias }) {
   abas("robo");
   const chave = (nome, rotulo, ajuda) => el("label", { class: "marcar" }, el("input", { type: "checkbox", role: "switch", checked: ajustes[nome], disabled: !pessoa.dono, onchange: async (e) => {
     const { target } = e;
@@ -328,10 +311,9 @@ function renderRobo({ ajustes, itens, ideias, pesquisas }) {
     el("div", { class: "cabeca" }, el("h1", {}, "Robô de artes"), el("div", { class: "botoes" },
       pessoa.dono && el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, async () => { renderRobo(await pedir({ acao: "robo_agora" })); aviso("O robô começou uma arte. Fotos e vídeo podem levar até uma hora."); }) }, "Criar uma agora"),
       el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, telaRobo) }, "Atualizar"))),
-    el("div", { class: "cartao" }, chave("ligado", "Robô ligado", "Cria artes sozinho, no intervalo dos ajustes. Cada uma gasta créditos da OpenAI."),
+    el("div", { class: "cartao" }, chave("ligado", "Robô ligado", "Cria as artes dos temas da lista, no intervalo dos ajustes. Cada uma gasta créditos da OpenAI."),
       chave("publicar", "Pôr no site sem eu conferir", "Desligado, as novas ficam prontas, mas escondidas do site, até você mostrar.")),
-    ideiasDoRobo(ideias),
-    pesquisasDoRobo(pesquisas),
+    temasDoRobo(ideias),
     ajustesDoRobo(ajustes),
     ...(itens.length ? itens.map(cartao) : [el("p", { class: "mini" }, "As artes do robô aparecem aqui.")]));
 }
