@@ -151,6 +151,9 @@ test("imagem de inspiração: o robô lê, planeja perto dela e a manda em todas
   assert.ok(url.endsWith("/images/edits") && body.get("quality") === "low" && body.getAll("image[]").length === 1);
   assert.match(body.get("prompt"), /must clearly recall it/);
   assert.match(linha.motivo, /longe da imagem/);
+  assert.match(body.get("prompt"), /LETTERS: every letter is one complete, solid shape/);
+  assert.match(motivoDaRecusa({ textos: [] }, boa({ letras_falhadas: true, problemas: ["Riscos em Sofia"] })), /Letras com falhas: Riscos em Sofia/);
+  assert.match(motivoDaRecusa({ textos: [] }, boa({ partes_falhadas: true })), /Partes da arte/);
   assert.match(motivoDaRecusa({ textos: [] }, boa({ inspiracao: "copia" })), /igual demais/);
   assert.equal(motivoDaRecusa({ textos: [] }, boa({ inspiracao: "perto" })), "");
   assert.match(pedidoDasVariacoes({ quantas: 6 }).texto, /exatamente 6\. Todas mantêm o assunto/);

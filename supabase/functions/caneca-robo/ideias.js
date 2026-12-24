@@ -140,6 +140,8 @@ function encomenda({ sorteio, opcoes, irmas }) {
   ];
 }
 
+const LETRA_INTEIRA = "A personalidade vem do formato da letra, nunca do acabamento: preenchimento liso, inteiro e de uma cor só, mesmo quando o desenho é gravura, cordel, vitral, azulejo, aquarela ou papel. Não descreva letra gravada, entalhada, desgastada, carimbada, com cortes, filetes internos, brilho, volume ou textura.";
+
 /** Criador: `PROPOSTAS` canecas completas dentro da estratégia da vez. Pedir várias de uma vez varia muito mais que pedir uma. */
 export const PROPOSTAS = 5;
 export function pedidoDasPropostas({ sorteio, titulos, recentes = [], opcoes = OPCOES_PADRAO, irmas = [] }) {
@@ -149,7 +151,7 @@ export function pedidoDasPropostas({ sorteio, titulos, recentes = [], opcoes = O
       `Você é o criador de uma loja brasileira de canecas para presente, conhecida por ideias que ninguém mais tem. Crie ${PROPOSTAS} propostas de caneca para a encomenda abaixo.`,
       ...encomenda({ sorteio, opcoes, irmas }), O_QUE_VENDE,
       sorteio.imagem ? `AS ${PROPOSTAS} FICAM PERTO DA IMAGEM E SEGUEM A MESMA ESTRATÉGIA: varie a pose, a cena, a frase e os detalhes. O assunto, a técnica e as cores são os da imagem.` : `AS ${PROPOSTAS} SEGUEM A MESMA ESTRATÉGIA, MAS SÃO CANECAS DIFERENTES: varie a cena, o achado, o jeito de falar e a paleta. As duas primeiras ideias que vêm à cabeça são as que todo mundo tem: descarte-as.`,
-      `VISUAL: o estilo e a composição já estão na estratégia; tire o melhor deles. Em "cores", 3 a 5 cores com nome e a função de cada uma (fundo, principal, destaque), ${sorteio.imagem ? "partindo das cores da imagem" : "fugindo do bege com laranja e do azul-escuro com dourado"}. Em "letras", o desenho da letra no espírito do estilo e da ideia (de cordel, de placa antiga, manuscrita nervosa, gorda dos anos 70, de gibi...)${sorteio.imagem ? ", parecida com a da imagem" : ""}, e o tamanho dela na arte, ou "sem texto". Letra sem serifa comum é o último recurso. O preenchimento é sempre liso e de uma cor só: nada de textura, desgaste, brilho ou recorte por dentro da letra.`,
+      `VISUAL: o estilo e a composição já estão na estratégia; tire o melhor deles. Em "cores", 3 a 5 cores com nome e a função de cada uma (fundo, principal, destaque), ${sorteio.imagem ? "partindo das cores da imagem" : "fugindo do bege com laranja e do azul-escuro com dourado"}. Em "letras", o desenho da letra no espírito do estilo e da ideia (de cordel, de placa antiga, manuscrita nervosa, gorda dos anos 70, de gibi...)${sorteio.imagem ? ", parecida com a da imagem" : ""}, e o tamanho dela na arte, ou "sem texto". Letra sem serifa comum é o último recurso. ${LETRA_INTEIRA}`,
       '"para_quem": quem ganha a caneca e de quem, em uma linha. "ideia": a cena e o achado, em até 40 palavras. "frase": no máximo 8 palavras, português do Brasil natural, do jeito que se fala, ou vazio se for melhor sem texto.',
       !sorteio.imagem && recentes.length > 0 && `ÚLTIMAS CANECAS FEITAS (título | estilo | jeito | cores). Não repita as combinações nem as cores dominantes delas:\n${recentes.slice(0, 12).map((x) => `- ${deUmaLinha(x.sorteio, x)}`).join("\n")}`,
       titulos.length > 0 && "JÁ EXISTEM NA LOJA (faça algo diferente destas):\n" + titulos.map((t) => `- ${t}`).join("\n"),
@@ -176,7 +178,7 @@ export function pedidoDaIdeia({ sorteio, categorias, propostas, naVitrine = 0, g
       gosto.nao?.length > 0 && `O QUE O DONO JOGOU FORA: ${gosto.nao.join("; ")}. Fique longe.`,
       `PROPOSTAS\n${propostas.map((p, i) => `${i + 1}. Para quem: ${p.para_quem}\n   Ideia: ${p.ideia}\n   Frase: ${p.frase || "sem texto"}\n   Visual: cores: ${p.cores}; letras: ${p.letras}`).join("\n")}`,
       `EM "notas", avalie todas, de 0 a 10, com rigor e usando a escala inteira:\n${Object.entries(notas).map(([n, o]) => `- ${n}: ${o}`).join("\n")}\nEm "critica", o ponto mais fraco. Depois, "escolhida": a melhor no conjunto; na dúvida, ${sorteio.imagem ? "a mais próxima da imagem de inspiração" : "a mais surpreendente das que se entendem na hora"}. "porque": em uma frase simples, por que ela vende.`,
-      'O PEDIDO FINAL parte da escolhida já com a crítica resolvida. "cores" e "letras": troque se houver opção melhor para a ideia. A letra nasce do mesmo estilo do desenho e tem personalidade: legível não quer dizer sem graça.',
+      'O PEDIDO FINAL parte da escolhida já com a crítica resolvida. "cores" e "letras": troque se houver opção melhor para a ideia. A letra nasce do mesmo estilo do desenho e tem personalidade: legível não quer dizer sem graça. ' + LETRA_INTEIRA,
       '"desenho": a arte em até 120 palavras, para o ilustrador: cena, personagens e o que fazem, elemento dominante, onde fica cada coisa na faixa horizontal (metade esquerda e metade direita aparecem de lados diferentes da caneca) e o que a torna especial. Pouca coisa e grande. A faixa fica bem ocupada de ponta a ponta: nada de tudo no centro com as laterais vazias, porque cada lado da caneca mostra só uma metade. Rostos, personagens inteiros e letras ficam longe das bordas, principalmente das pontas esquerda e direita, que se encontram atrás da alça.',
       '"textos": cada texto da arte, exatamente como deve sair: português do Brasil correto, com acentos, no máximo 2 textos e 8 palavras em cada. Vazio se a arte for melhor sem texto e nada for personalizável por texto.',
       campos.length
@@ -216,6 +218,13 @@ export function visualDaIdeia(r, sorteio) {
   ].filter(Boolean) };
 }
 
+/** Fecha o prompt da arte. O gerador, na qualidade low, tende a riscar e manchar letras e formas quando o estilo tem textura. */
+export const ACABAMENTO = [
+  "FLAWLESS FINISH (most important, overrides the style): the file goes straight to the printer, so nothing may look scratched, chipped, worn, stained or unfinished.",
+  "LETTERS: every letter is one complete, solid shape filled edge to edge with a single flat opaque color, like clean vector type. Inside the strokes there is nothing at all: no inline or highlight lines, scratches, cracks, gaps, notches, stains, brush marks, grain, gradient, gloss or bits of background showing through. Smooth, closed, continuous outlines. All letters of a word share the same color and finish. The texture of the art style belongs only to the illustration, never to the letters. Keep empty space around the words: no ray, line, leaf or ornament crosses or touches a letter.",
+  "ARTWORK: every figure, object, frame, line and ornament is fully drawn and closed: no missing pieces, broken or interrupted lines, half-erased areas, smudges, stray specks or patchy color. Repeated ornaments are equally complete. Flat areas and backgrounds are even. Prefer fewer, larger and simpler elements, perfectly finished, over many small ones.",
+].join("\n");
+
 /** O que vai junto dos comandos no prompt da arte. */
 export const instrucoesDaArte = ({ desenho, textos }) => [desenho,
   textos.length ? `Textos da arte, exatamente assim, uma vez cada, e nenhum outro: ${textos.map((t) => `"${t}"`).join(" e ")}` : "Sem nenhum texto",
@@ -227,11 +236,11 @@ export function pedidoDaRevisao(ideia, naVitrine = 0, sorteio = {}) {
   const caixa = objeto({ campo: { type: "integer" }, x1: { type: "integer" }, y1: { type: "integer" }, x2: { type: "integer" }, y2: { type: "integer" } });
   const sim = { type: "boolean" };
   return {
-    esquema: objeto({ texto_lido: lista(T), problemas: lista(T), cortado: sim, marca_ou_famoso: sim, defeito_no_desenho: sim, e_so_a_arte: sim, nota: { type: "integer" }, interesse: { type: "integer" }, areas: lista(caixa), parecida: sim, desobedeceu: T, ...(sorteio.imagem ? { inspiracao: { type: "string", enum: ["perto", "longe", "copia"] } } : {}) }),
+    esquema: objeto({ texto_lido: lista(T), problemas: lista(T), cortado: sim, marca_ou_famoso: sim, defeito_no_desenho: sim, letras_falhadas: sim, partes_falhadas: sim, e_so_a_arte: sim, nota: { type: "integer" }, interesse: { type: "integer" }, areas: lista(caixa), parecida: sim, desobedeceu: T, ...(sorteio.imagem ? { inspiracao: { type: "string", enum: ["perto", "longe", "copia"] } } : {}) }),
     texto: [
       "Você é o revisor exigente de uma gráfica. A PRIMEIRA imagem é a arte plana que será impressa em volta de uma caneca. Só passa o que um cliente pagaria para ter.",
       '1. "texto_lido": antes de tudo, copie cada texto da imagem letra por letra, como está DESENHADO, com os erros que tiver. Não corrija.',
-      '2. "cortado": algum texto ou rosto principal está cortado pela borda, ou um personagem perdeu uma parte de um jeito que parece erro? Retrato da cintura para cima, orelha encostando no alto e enfeites que saem pela borda são normais. "defeito_no_desenho": há membros a mais ou faltando, rosto deformado, letras quebradas, manchadas ou riscadas, ou partes borradas? "marca_ou_famoso": aparece marca, logotipo, time, personagem conhecido ou pessoa famosa? Santo ou figura religiosa tradicional não conta. "e_so_a_arte": é só a arte plana, sem desenho de caneca-produto, moldura de papel ou fundo de estúdio?',
+      '2. "cortado": algum texto ou rosto principal está cortado pela borda, ou um personagem perdeu uma parte de um jeito que parece erro? Retrato da cintura para cima, orelha encostando no alto e enfeites que saem pela borda são normais. "defeito_no_desenho": há membros a mais ou faltando, rosto deformado, ou partes borradas? "letras_falhadas": olhe de perto, letra por letra, começando pelas maiores. Há risco, filete claro, rachadura, mancha, pedaço comido, falha na cor ou textura por dentro de alguma letra, como tinta que não pegou? Vale mesmo que pareça combinar com o estilo e mesmo que dê para ler. Contorno ou sombra por fora da letra não conta. "partes_falhadas": alguma moldura, linha, enfeite, figura ou fundo está interrompido, meio apagado, manchado ou inacabado, parecendo erro de impressão? O traço próprio do estilo (hachura de gravura, pincelada de aquarela), quando é regular, não conta. "marca_ou_famoso": aparece marca, logotipo, time, personagem conhecido ou pessoa famosa? Santo ou figura religiosa tradicional não conta. "e_so_a_arte": é só a arte plana, sem desenho de caneca-produto, moldura de papel ou fundo de estúdio?',
       `3. "nota" de 0 a 10: beleza, clareza da ideia e vontade de comprar. 7 é boa para vender. "interesse" de 0 a 10: numa página com cem canecas, o olho para nesta? 5 é correta mas comum, igual a tantas; 8 chama e dá vontade de mostrar a alguém. Não seja gentil. Os textos são conferidos à parte: não desconte por frase diferente da descrição. A ideia era: ${ideia.titulo}. ${ideia.desenho}`,
       '4. "problemas": os defeitos que viu, em frases curtas. Vazio se não há.',
       ideia.campos.length
@@ -259,6 +268,8 @@ export function motivoDaRecusa(ideia, r, notaMinima = OPCOES_PADRAO.nota) {
   if (r.inspiracao === "copia") return "Ficou igual demais à imagem de inspiração";
   if (r.parecida) return "Parecida demais com outra caneca da loja";
   if (r.cortado) return "Tem parte importante cortada";
+  if (r.letras_falhadas) return "Letras com falhas" + (r.problemas?.[0] ? `: ${r.problemas[0]}` : "");
+  if (r.partes_falhadas) return "Partes da arte com falhas" + (r.problemas?.[0] ? `: ${r.problemas[0]}` : "");
   if (r.defeito_no_desenho) return "Defeito no desenho" + (r.problemas?.[0] ? `: ${r.problemas[0]}` : "");
   // personagem sem lugar marcado ainda dá para trocar: a arte inteira vai junto da foto
   const falta = (ideia.campos ?? []).find((c, i) => TIPOS[c.tipo]?.letras && !(r.areas ?? []).some((a) => a.campo === i + 1 && caixaBoa(a)));
