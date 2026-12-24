@@ -376,6 +376,7 @@ function pedidoAtual() {
 }
 
 function renderPrevia() {
+  $("#info-medidas").classList.remove("erro");
   try {
     const { prompt, area, pixels } = pedidoAtual();
     $("#previa-prompt").textContent = prompt;
@@ -384,6 +385,7 @@ function renderPrevia() {
       (pixels.ajustada ? " · proporção limitada a 3:1 pelo gerador" : "");
   } catch (erro) {
     $("#info-medidas").textContent = erro.message;
+    $("#info-medidas").classList.add("erro");
   }
 }
 

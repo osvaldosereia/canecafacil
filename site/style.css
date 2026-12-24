@@ -139,7 +139,7 @@ main { max-width: 1320px; margin: 0 auto; padding: 1.25rem var(--lateral) 3rem; 
 .grupos button:hover { border-color: var(--borda); }
 .grupos button.ativo { background: var(--texto); color: #fff; }
 .conta { background: var(--cor); color: #fff; border-radius: 99px; min-width: 1.3rem; padding: 0 .35rem; font-size: .78rem; font-weight: 600; line-height: 1.3rem; }
-.comandos { display: grid; gap: .6rem; max-height: 300px; overflow: auto; overscroll-behavior: contain; padding: 3px; margin: 0 -3px; }
+.comandos { display: grid; gap: .6rem; max-height: 300px; overflow: auto; padding: 3px; margin: 0 -3px; }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
 .chips button { min-height: 34px; padding: .2rem .75rem; font-size: .9rem; border-radius: 99px; text-align: left; font-weight: 400; }
 .chips button.ativo { background: var(--cor-clara); border-color: var(--cor); color: var(--cor-escura); font-weight: 600; }
@@ -328,11 +328,15 @@ dialog::backdrop { background: #1b1f278c; }
   .grupos { flex-wrap: nowrap; overflow-x: auto; margin: 0 -1rem; padding: 3px 1rem; scrollbar-width: none; }
   .grupos::-webkit-scrollbar { display: none; }
   /* a barra do celular some sozinha: esta fica (ui.js) */
-  .barra-rolagem { position: relative; height: 26px; touch-action: none; cursor: pointer; }
+  .barra-rolagem { position: relative; height: 26px; touch-action: pan-y; cursor: pointer; }
   .barra-rolagem::before, .barra-rolagem i { content: ""; position: absolute; top: 10px; height: 6px; border-radius: 6px; }
   .barra-rolagem::before { left: 0; right: 0; background: var(--linha); }
   .barra-rolagem i { background: var(--borda); }
-  .comandos { max-height: none; }
+  .comandos { max-height: none; overflow: visible; }
+  /* a faixa do botão fica por cima da página: só o essencial */
+  .barra-gerar { padding-block: .45rem; }
+  .barra-gerar .grande { min-height: 48px; }
+  #info-medidas:not(.erro) { display: none; }
   /* a arte continua à vista enquanto se mexe nas ferramentas */
   .palco { position: sticky; top: 0; z-index: 2; margin-inline: -1rem; border-radius: 0; padding: .6rem; }
   .guias { display: grid; }
