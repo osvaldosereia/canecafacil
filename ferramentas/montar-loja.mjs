@@ -1,5 +1,6 @@
 // Monta o site inteiro em loja-pronta/: a loja na raiz, os pedidos em admin/ e a ferramenta de artes (site/) em admin/artes/.
-import { cp, readFile, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { cp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 
 const raiz = new URL("../", import.meta.url);
 const saida = new URL("loja-pronta/", raiz);
@@ -24,4 +25,34 @@ for (const arquivo of ["style.css", "ui.js", "impressao.js"]) {
   await writeFile(new URL("admin/" + arquivo, saida), (await ler("site/" + arquivo)).replaceAll('"./lib/', '"../lib/'));
 }
 await cp(new URL("site/", raiz), new URL("admin/artes/", saida), { recursive: true });
+
+// Cada publicação muda o endereço dos programas e do visual (?v=...). Sem isso, o navegador mistura
+// os arquivos guardados com os novos por até 10 minutos, e a página para no meio.
+const arquivos = (await readdir(saida, { recursive: true })).filter((a) => /\.(js|css|html)$/.test(a)).sort();
+const conteudos = await Promise.all(arquivos.map((a) => readFile(new URL(a, saida), "utf8")));
+const versao = createHash("sha256").update(conteudos.join("\0")).digest("hex").slice(0, 10);
+// se mesmo assim a página não abrir, busca tudo de novo no site, uma vez só
+const socorro = `<script>
+(() => {
+  const socorrer = (e) => {
+    if (e.target !== window && e.target.tagName !== "SCRIPT") return;
+    try {
+      if (Date.now() - (Number(sessionStorage.recarregada) || 0) < 60000) return;
+      sessionStorage.recarregada = Date.now();
+    } catch { return; }
+    fetch(location.href, { cache: "reload" }).then(() => location.reload());
+  };
+  addEventListener("error", socorrer, true);
+  addEventListener("load", () => removeEventListener("error", socorrer, true));
+})();
+</script>`;
+for (const [i, arquivo] of arquivos.entries()) {
+  if (arquivo.includes("vendor/") || arquivo.endsWith(".css")) continue;
+  const novo = arquivo.endsWith(".js")
+    ? conteudos[i].replace(/((?:from|import)\s*\(?\s*")(\.{1,2}\/[^"?]+\.js)"/g, `$1$2?v=${versao}"`)
+    : conteudos[i]
+      .replace(/((?:src|href)=")((?!https?:|\/\/)[^"?#]+\.(?:js|css))"/g, `$1$2?v=${versao}"`)
+      .replace("</title>", () => `</title>\n${socorro}`);
+  await writeFile(new URL(arquivo, saida), novo);
+}
 console.log("Loja montada em loja-pronta/");
