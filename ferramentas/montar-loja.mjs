@@ -1,4 +1,4 @@
-// Junta a loja com as bibliotecas do admin em loja-pronta/, a pasta que vai para o Cloudflare.
+// Monta o site inteiro em loja-pronta/: a loja na raiz, os pedidos em admin/ e a ferramenta de artes (site/) em admin/artes/.
 import { cp, readFile, rm, writeFile } from "node:fs/promises";
 
 const raiz = new URL("../", import.meta.url);
@@ -23,4 +23,5 @@ await writeFile(new URL("admin/index.html", saida), pagina);
 for (const arquivo of ["style.css", "ui.js", "impressao.js"]) {
   await writeFile(new URL("admin/" + arquivo, saida), (await ler("site/" + arquivo)).replaceAll('"./lib/', '"../lib/'));
 }
+await cp(new URL("site/", raiz), new URL("admin/artes/", saida), { recursive: true });
 console.log("Loja montada em loja-pronta/");

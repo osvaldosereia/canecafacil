@@ -84,7 +84,7 @@ async function telaConvite(convite) {
 function abas(atual) {
   const aba = (nome, rotulo, fn) => el("button", { type: "button", "aria-selected": String(nome === atual), onclick: () => fn().catch((e) => aviso(e.message, true)) }, rotulo);
   $("#abas").hidden = false;
-  $("#abas").replaceChildren(...[aba("pedidos", "Pedidos", telaPedidos), pessoa.dono && aba("equipe", "Equipe", telaEquipe),
+  $("#abas").replaceChildren(...[aba("pedidos", "Pedidos", telaPedidos), el("a", { href: "artes/" }, "Artes"), pessoa.dono && aba("equipe", "Equipe", telaEquipe),
     el("button", { type: "button", onclick: () => { chamar({ acao: "sair", sessao }, undefined, "caneca-admin").catch(() => {}); guardarSessao(""); pessoa = null; pedidos = []; telaEntrar(); } }, "Sair")].filter(Boolean));
 }
 

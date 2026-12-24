@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'loja/**'
+      - 'ferramentas/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -35,9 +37,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - run: node ferramentas/montar-loja.mjs && rm loja-pronta/_headers
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: loja-pronta
       - id: deployment
         uses: actions/deploy-pages@v4

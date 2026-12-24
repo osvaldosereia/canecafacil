@@ -496,5 +496,7 @@ addEventListener("hashchange", navegar);
 addEventListener("beforeunload", (e) => { if (aberto?.ocupado || (aberto?.versoes.length && !guardaNoAparelho())) e.preventDefault(); });
 await abrirCarrinho();
 renderSacola();
-navegar();
+// favoritos de quando a ferramenta de artes ficava neste endereço
+if (/^#(criar|vitrine|ajustes)$/.test(location.hash)) location.replace(`admin/artes/${location.hash}`);
+else navegar();
 carregarModelos().catch(() => {});

@@ -77,8 +77,11 @@ input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; margin: 0; fl
 .topo { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; background: #fff; border-bottom: 1px solid var(--linha); padding: .5rem var(--lateral); }
 .marca { display: flex; align-items: center; gap: .6rem; font-size: 1.15rem; font-weight: 700; letter-spacing: -.01em; }
 .marca img { display: block; }
+.ir-pedidos { margin-left: 1rem; padding: .5rem; color: var(--cor-escura); font-weight: 500; }
 .abas { display: flex; gap: .25rem; margin-left: auto; }
-.abas button { border-color: transparent; background: none; color: var(--suave); }
+.abas a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--toque); border-radius: var(--raio-p); padding: .45rem .9rem; font-weight: 500; text-decoration: none; }
+.abas a:hover { background: var(--fundo); }
+.abas button, .abas a { border-color: transparent; background: none; color: var(--suave); }
 .abas button:hover { background: var(--fundo); }
 .abas button[aria-selected="true"] { background: var(--cor-clara); color: var(--cor-escura); font-weight: 600; }
 
@@ -282,7 +285,7 @@ dialog::backdrop { background: #1b1f278c; }
   html { scroll-padding-top: .5rem; }
   .topo { position: static; }
   .abas { position: fixed; inset: auto 0 0; z-index: 10; height: var(--nav); padding: 5px .5rem calc(5px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--linha); }
-  .abas button { flex: 1; flex-direction: column; gap: .1rem; padding: 0; font-size: .8rem; line-height: 1.1; }
+  .abas button, .abas a { flex: 1; flex-direction: column; gap: .1rem; padding: 0; font-size: .8rem; line-height: 1.1; }
   .abas .ic { width: 22px; height: 22px; }
   .passos { display: grid; grid-template-columns: 1fr 1fr; margin: -.9rem calc(-1 * var(--lateral)) .9rem; background: #fff; border-bottom: 1px solid var(--linha); }
   .passos button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--suave); min-height: 48px; }

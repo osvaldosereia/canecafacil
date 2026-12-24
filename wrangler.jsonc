@@ -1,5 +1,5 @@
 {
-  // Loja pública. O admin (site/) continua no GitHub Pages por enquanto.
+  // Endereço de teste. O site que vale sai do GitHub Pages (.github/workflows/pages.yml).
   "name": "caneca-facil-loja",
   "compatibility_date": "2026-12-24",
   "workers_dev": true,

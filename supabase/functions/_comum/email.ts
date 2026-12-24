@@ -5,7 +5,7 @@ import { emReais } from "../../../loja/carrinho.js";
 import { SITUACOES } from "../../../loja/pedido.js";
 import { banco, env } from "./base.ts";
 
-const LOJA = "https://caneca-facil-loja.juniorsereia.workers.dev";
+const LOJA = "https://www.canecafacil.com.br";
 
 type Item = { titulo: string; qtd: number };
 export type PedidoGravado = {
