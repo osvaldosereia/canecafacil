@@ -74,7 +74,7 @@ async function enviar(form, itens, erro, botao) {
   botao.disabled = true;
   botao.textContent = "Enviando as artes…";
   try {
-    const { id, numero } = await pedir({
+    const { id, numero, email } = await pedir({
       acao: "pedir", aparelho, dados,
       itens: await Promise.all(itens.map(async (i) => ({
         modelo: i.modelo, titulo: i.titulo, resumo: i.resumo, qtd: i.qtd, medidas: i.medidas, arte: await blobParaBase64(i.arte),
@@ -84,6 +84,7 @@ async function enviar(form, itens, erro, botao) {
     meusPedidos({ id, numero, em: Date.now() });
     for (const i of itens) { i.qtd = 0; await guardar(i); }
     location.replace(`#pedido/${id}`);
+    if (email) setTimeout(recado, 300, "Enviamos a confirmação para o seu e-mail."); // depois da troca de tela, que limpa o recado
   } catch (e) {
     erro.hidden = false;
     erro.textContent = e.message;

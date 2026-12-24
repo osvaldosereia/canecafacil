@@ -7,19 +7,23 @@ let linhas = [];
 let cheia = null;
 let openai;
 let gravado = null;
+let cartas = [];
+let resend = () => Response.json({ id: "x" });
 let falhaNoArquivo = false;
 let handler;
 const env = { SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "servico", OPENAI_API_KEY: "chave-falsa" };
 globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { handler = h; } };
 globalThis.fetch = async (url, opcoes = {}) => {
   chamadas.push({ url, corpo: opcoes.body });
+  if (url.includes("api.resend.com")) { cartas.push({ ...JSON.parse(opcoes.body), chave: opcoes.headers["Idempotency-Key"] }); return resend(); }
   if (url.includes("openai")) return openai();
   if (url.includes("loja_contar")) return Response.json(JSON.parse(opcoes.body).p_passo > 0 ? cheia : null);
   if (url.includes("loja_uso")) return Response.json([{ total: 1 }]);
   if (url.includes("/storage/v1/object/sign/")) return Response.json(JSON.parse(opcoes.body).paths.map((path) => ({ path, signedURL: "/object/sign/" + path + "?token=t" })));
   if (url.includes("/storage/")) return falhaNoArquivo ? new Response("", { status: 500 }) : Response.json({});
   if (url.includes("caneca_facil_pedidos")) {
-    if (opcoes.method === "POST") { gravado = { ...JSON.parse(opcoes.body), numero: 1001, situacao: "novo", rastreio: "" }; return Response.json([gravado]); }
+    if (opcoes.method === "PATCH") { Object.assign(gravado, JSON.parse(opcoes.body)); return Response.json([gravado]); }
+    if (opcoes.method === "POST") { gravado = { ...JSON.parse(opcoes.body), numero: 1001, situacao: "novo", rastreio: "", teste: true, emails: [] }; return Response.json([gravado]); }
     return Response.json(gravado && url.includes(gravado.id) ? [gravado] : []);
   }
   if (url.includes("caneca_facil_artes")) return Response.json(linhas);
@@ -145,4 +149,24 @@ test("pedido com dado errado não grava nem conta; falha ao guardar devolve a co
   assert.equal((await pedir(compra())).status, 502);
   falhaNoArquivo = false;
   assert.deepEqual(contagens().map((c) => c.p_passo), [1, -1]);
+});
+
+test("e-mail do pedido: sai com a chave ligada, sem texto livre do cliente, e falha não derruba o pedido", async () => {
+  await pedir(compra());
+  assert.equal(cartas.length, 0, "sem chave nada sai");
+  env.RESEND_API_KEY = "re_teste";
+  const golpe = compra({ dados: { ...dados, nome: "http://golpe.example Ganhou" }, itens: [{ ...compra().itens[0], titulo: "PREMIO http://golpe.example", resumo: ["http://golpe.example"] }] });
+  const r = await pedir(golpe);
+  assert.equal(r.dados.email, true);
+  assert.deepEqual(cartas[0].to, ["maria@exemplo.com"]);
+  assert.match(cartas[0].subject, /Recebemos o seu pedido: pedido 1001/);
+  assert.match(cartas[0].text, new RegExp(`#pedido/${r.dados.id}`));
+  assert.doesNotMatch(JSON.stringify(cartas[0]), /golpe|PREMIO|52998224725|Paulista/);
+  assert.equal(gravado.emails[0].ok, true);
+  resend = () => { throw new TypeError("caiu"); };
+  const s = await pedir(compra());
+  assert.equal(s.status, 200);
+  assert.equal(s.dados.email, false);
+  assert.equal(gravado.emails[0].ok, false);
+  delete env.RESEND_API_KEY;
 });

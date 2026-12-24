@@ -2,6 +2,7 @@
 
 import { SITUACOES } from "../../../loja/pedido.js";
 import { Erro, atender, banco, conexao, contar, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
+import { avisarCliente, emailLigado } from "../_comum/email.ts";
 
 const DIAS_SESSAO = 30;
 const DIAS_CONVITE = 7;
@@ -126,7 +127,7 @@ async function listar() {
   const [linhas, [ajustes]] = await Promise.all([
     banco("caneca_facil_pedidos?select=*&order=criado_em.desc&limit=200"), banco("caneca_facil_ajustes?select=dados&id=eq.1"),
   ]);
-  return { pedidos: await comLinks(linhas), config: ajustes?.dados ?? null };
+  return { pedidos: await comLinks(linhas), config: ajustes?.dados ?? null, emailLigado: emailLigado() };
 }
 
 async function mudar(pedido: Pedido, pessoa: Pessoa) {
@@ -145,7 +146,10 @@ async function mudar(pedido: Pedido, pessoa: Pessoa) {
   // só muda se ninguém mudou a situação enquanto isso
   const linhas = await banco(`caneca_facil_pedidos?id=eq.${pedido.id}&situacao=eq.${atual.situacao}`, mudancas, "PATCH");
   if (!linhas.length) throw new Erro(409, "Outra pessoa acabou de mudar este pedido. Atualize a lista.");
-  return { pedido: (await comLinks(linhas))[0] };
+  // avisa em situação nova, ou quando o rastreio chega depois do envio
+  const novidade = mudancas.situacao || (atual.situacao === "enviado" && linhas[0].rastreio && linhas[0].rastreio !== atual.rastreio);
+  const email = novidade && pedido.avisar === true ? await avisarCliente(linhas[0]) : null;
+  return { pedido: (await comLinks(linhas))[0], email };
 }
 
 atender({

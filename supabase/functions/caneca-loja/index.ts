@@ -6,6 +6,7 @@ import { erroNasRespostas, montarPersonalizacao, normalizarCampos } from "../../
 import { resumir, ajustarQtd } from "../../../loja/carrinho.js";
 import { MAX_ARTES, conferirDados } from "../../../loja/pedido.js";
 import { Erro, atender, banco, conexao, contar, env, guardarArte, linksDasArtes, sortear, texto } from "../_comum/base.ts";
+import { avisarCliente } from "../_comum/email.ts";
 
 const MODELO_IA = "gpt-image-2.6-flare";
 const LIMITES = { aparelho: 3, conexao: 9, loja: 60 }; // personalizações por dia
@@ -151,7 +152,7 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
     const { largura, altura } = i.medidas ?? {};
     const medidas = [largura, altura].every((v) => Number.isFinite(v) && v >= 20 && v <= 400) ? { largura, altura } : { largura: 210, altura: 95 };
     return {
-      modelo: texto(i.modelo, 40), titulo: texto(i.titulo, 120) || "Caneca", qtd: ajustarQtd(i.qtd), medidas, arte, foto,
+      modelo: texto(i.modelo, 40), titulo: "Caneca personalizada", qtd: ajustarQtd(i.qtd), medidas, arte, foto,
       resumo: (Array.isArray(i.resumo) ? i.resumo : []).slice(0, 12).map((r: unknown) => texto(r, 400)).filter(Boolean),
     };
   });
@@ -160,13 +161,15 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
   };
   if (await contar(limites)) throw new Erro(429, "Muitos pedidos hoje. Tente de novo amanhã.");
   try {
-    await Promise.all(arquivos.map(([caminho, bytes]) => guardarArte(caminho, bytes)));
+    // o título vem do nosso cadastro, não do navegador, porque vai no e-mail
+    const [modelos] = await Promise.all([lerModelos(), ...arquivos.map(([caminho, bytes]) => guardarArte(caminho, bytes))]);
+    for (const i of itens) i.titulo = modelos.find((m) => m.id === i.modelo)?.titulo ?? i.titulo;
     const { total, falta } = resumir(itens);
     const [linha] = await banco("caneca_facil_pedidos", {
       id, cliente, endereco, itens, total, frete: falta ? null : 0,
       historico: [{ situacao: "novo", em: new Date().toISOString() }],
     });
-    return { id, numero: linha.numero };
+    return { id, numero: linha.numero, email: await avisarCliente(linha) === "enviado" };
   } catch (erro) {
     await contar(limites, -1).catch(() => {});
     throw erro;

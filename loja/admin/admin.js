@@ -15,6 +15,7 @@ let pessoa = null;
 let pedidos = [];
 let config;
 let filtro = "";
+let emailLigado = false;
 
 async function pedir(corpo) {
   try { return await chamar({ ...corpo, sessao }, undefined, "caneca-admin"); }
@@ -98,6 +99,7 @@ async function telaPedidos() {
   const r = await pedir({ acao: "pedidos" });
   pedidos = r.pedidos;
   config = normalizarConfig(r.config);
+  emailLigado = r.emailLigado;
   renderPedidos();
 }
 
@@ -117,7 +119,8 @@ async function mudar(p, mudancas) {
   const r = await pedir({ acao: "mudar", id: p.id, ...mudancas });
   pedidos = pedidos.map((x) => (x.id === p.id ? r.pedido : x));
   renderPedidos();
-  aviso(`Pedido ${p.numero} atualizado.`);
+  if (r.email === "falhou") aviso(`Pedido ${p.numero} atualizado, mas o e-mail ao cliente não saiu.`, true);
+  else aviso(`Pedido ${p.numero} atualizado${r.email === "enviado" ? " e cliente avisado por e-mail" : ""}.`);
 }
 
 const carregarArte = (url) => async () => {
@@ -141,7 +144,8 @@ function cartaoDoPedido(p) {
   const { cliente: c, endereco: e } = p;
   const seguinte = proxima(p.situacao);
   const rastreio = el("input", { value: p.rastreio, maxlength: 60, placeholder: "Opcional" });
-  const outra = el("select", { onchange: () => comBotao(outra, () => mudar(p, { situacao: outra.value })) },
+  const avisar = el("input", { type: "checkbox", checked: emailLigado });
+  const outra = el("select", { onchange: () => comBotao(outra, () => mudar(p, { situacao: outra.value, avisar: avisar.checked })) },
     Object.entries(SITUACOES).map(([s, { equipe }]) => el("option", { value: s, selected: s === p.situacao }, equipe)));
   const comRastreio = p.situacao === "produzido" || p.situacao === "enviado";
   return el("article", { class: "cartao ped" },
@@ -151,13 +155,15 @@ function cartaoDoPedido(p) {
     el("details", {}, el("summary", {}, "Cliente, endereço e valores"),
       el("dl", {}, ...[["WhatsApp", el("a", { href: `https://wa.me/55${c.whatsapp}`, target: "_blank", rel: "noopener" }, c.whatsapp)], ["E-mail", c.email], ["CPF", cpf(c.cpf)],
         ["Endereço", endereco(e)], ["Canecas", emReais(p.total)], ["Frete", p.frete === null ? "a calcular" : p.frete ? emReais(p.frete) : "Grátis"],
-        ["Histórico", p.historico.map((h) => `${SITUACOES[h.situacao].equipe}: ${data(h.em)}${h.por ? `, ${h.por}` : ""}`).join("\n")]]
+        ["Histórico", p.historico.map((h) => `${SITUACOES[h.situacao].equipe}: ${data(h.em)}${h.por ? `, ${h.por}` : ""}`).join("\n")],
+        ...(p.emails?.length ? [["E-mails", p.emails.map((m) => `${SITUACOES[m.situacao].cliente}: ${data(m.em)}${m.ok ? "" : ", não saiu"}`).join("\n")]] : [])]
         .flatMap(([t, d]) => [el("dt", {}, t), el("dd", { style: "white-space:pre-line" }, d)])),
       el("div", { class: "botoes" }, el("button", { type: "button", onclick: () => navigator.clipboard.writeText(`${c.nome}\n${endereco(e)}`).then(() => aviso("Endereço copiado."), () => aviso("Não consegui copiar.", true)) }, "Copiar endereço"))),
     el("div", { class: "ped-pe" },
       comRastreio && el("label", { class: "campo" }, "Código de rastreio", rastreio),
-      p.situacao === "enviado" && el("button", { type: "button", onclick: (ev) => comBotao(ev.currentTarget, () => mudar(p, { rastreio: rastreio.value })) }, "Salvar rastreio"),
-      seguinte && el("button", { type: "button", class: "primario", onclick: (ev) => comBotao(ev.currentTarget, () => mudar(p, { situacao: seguinte, ...(comRastreio ? { rastreio: rastreio.value } : {}) })) }, SITUACOES[p.situacao].acao),
+      p.situacao === "enviado" && el("button", { type: "button", onclick: (ev) => comBotao(ev.currentTarget, () => mudar(p, { rastreio: rastreio.value, avisar: avisar.checked })) }, "Salvar rastreio"),
+      seguinte && el("button", { type: "button", class: "primario", onclick: (ev) => comBotao(ev.currentTarget, () => mudar(p, { situacao: seguinte, avisar: avisar.checked, ...(comRastreio ? { rastreio: rastreio.value } : {}) })) }, SITUACOES[p.situacao].acao),
+      emailLigado ? el("label", { class: "marcar" }, avisar, "Avisar o cliente por e-mail") : el("p", { class: "mini" }, "Os e-mails ao cliente ainda não estão ligados."),
       el("label", { class: "campo empurra" }, "Mudar situação", outra)));
 }
 

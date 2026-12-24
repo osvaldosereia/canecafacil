@@ -10,7 +10,7 @@ const amanha = new Date(Date.now() + 864e5).toISOString();
 const tabelas = {
   caneca_facil_equipe: [{ id: "00000000-0000-4000-8000-000000000001", nome: "Ana", email: "ana@exemplo.com", dono: true, senha: null, convite: resumo(CONVITE), convite_vence: amanha }],
   caneca_facil_sessoes: [], caneca_facil_ajustes: [],
-  caneca_facil_pedidos: [{ id: PEDIDO, numero: 1001, situacao: "novo", historico: [], itens: [{ arte: "x/1-arte.webp", foto: null }], rastreio: "", observacao: "" }],
+  caneca_facil_pedidos: [{ id: PEDIDO, numero: 1001, situacao: "novo", historico: [], itens: [{ arte: "x/1-arte.webp", foto: null }], rastreio: "", observacao: "", total: 2990, frete: null, teste: false, emails: [], cliente: { nome: "Zé Silva", email: "ze@exemplo.com" }, endereco: { cidade: "Natal", uf: "RN" } }],
 };
 const contagem = {};
 const filtros = (url) => [...url.searchParams].filter(([k]) => !["select", "order", "limit"].includes(k)).map(([k, v]) => {
@@ -18,9 +18,12 @@ const filtros = (url) => [...url.searchParams].filter(([k]) => !["select", "orde
   return (l) => (op === "eq" ? String(l[k]) === valor : op === "gt" ? l[k] > valor : l[k] < valor);
 });
 let handler;
-globalThis.Deno = { env: { get: (k) => ({ SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "s" })[k] }, serve: (h) => { handler = h; } };
+const segredos = { SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "s" };
+const cartas = [];
+globalThis.Deno = { env: { get: (k) => segredos[k] }, serve: (h) => { handler = h; } };
 globalThis.fetch = async (endereco, { method, body }) => {
   const url = new URL(endereco);
+  if (url.host === "api.resend.com") { cartas.push(JSON.parse(body)); return Response.json({ id: "x" }); }
   if (url.pathname.includes("/sign/")) return Response.json(JSON.parse(body).paths.map((path) => ({ path, signedURL: "/s/" + path })));
   const nome = url.pathname.split("/").at(-1);
   if (nome === "caneca_facil_loja_contar") {
@@ -82,6 +85,21 @@ test("pedidos: lista com links, muda a situação com histórico e recusa situa�
   assert.equal(tabelas.caneca_facil_pedidos[0].historico[0].por, "Ana");
   assert.equal(tabelas.caneca_facil_pedidos[0].itens[0].arte, "x/1-arte.webp"); // o banco guarda o caminho, não o link
   assert.equal((await pedir({ acao: "mudar", sessao, id: PEDIDO, situacao: "constructor" })).status, 400);
+});
+
+test("e-mail: avisa uma vez por situação, só quando a equipe pede, e de novo quando chega o rastreio", async () => {
+  segredos.RESEND_API_KEY = "re_teste";
+  const mudar = async (m) => (await pedir({ acao: "mudar", sessao, id: PEDIDO, ...m })).dados.email;
+  assert.equal(await mudar({ situacao: "produzido" }), null);
+  assert.equal(await mudar({ situacao: "enviado", rastreio: "", avisar: true }), "enviado");
+  assert.equal(await mudar({ rastreio: "BR<9>", avisar: true }), "enviado");
+  assert.match(cartas[1].html, /BR&#60;9&#62;/);
+  assert.match(cartas[1].text, /Olá, Zé!/);
+  assert.doesNotMatch(cartas[1].text, /teste/);
+  assert.equal(await mudar({ observacao: "nada", avisar: true }), null);
+  await mudar({ situacao: "produzido" });
+  assert.equal(await mudar({ situacao: "enviado", avisar: true }), "repetido");
+  assert.equal(cartas.length, 2);
 });
 
 test("equipe: só o dono convida; quem é removido perde o acesso na hora", async () => {
