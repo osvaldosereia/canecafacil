@@ -1,7 +1,7 @@
 // Admin do Caneca Fácil: login da equipe e pedidos. A equipe é só deste sistema (não usa o auth do Supabase).
 
 import { SITUACOES } from "../../../loja/pedido.js";
-import { normalizarOpcoes } from "../../../site/lib/robo.js";
+import { MAX_IDEIAS, MAX_POR_IDEIA, andamento, normalizarOpcoes } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, conexao, contar, env, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente, emailLigado } from "../_comum/email.ts";
 
@@ -155,13 +155,15 @@ async function mudar(pedido: Pedido, pessoa: Pessoa) {
 
 // ---------- robô que cria artes ----------
 async function robo() {
-  const [[ajustes], linhas] = await Promise.all([
+  const [[ajustes], linhas, ideias, pedidas] = await Promise.all([
     banco("caneca_facil_robo_ajustes?select=ligado,publicar,opcoes"),
     banco("caneca_facil_robo?select=id,criado_em,situacao,motivo,titulo:ideia->>titulo,campos:ideia->campos&order=criado_em.desc&limit=48"),
+    banco("caneca_facil_robo_ideias?select=*&order=criada_em"),
+    banco("caneca_facil_robo?select=pedida,situacao&pedida=not.is.null&order=criado_em.desc&limit=1000"),
   ]);
   const prontas = linhas.filter((l: { situacao: string }) => l.situacao === "pronta").map((l: { id: string }) => l.id);
   const artes = prontas.length ? await banco(`caneca_facil_artes?select=id,titulo,categoria,tags,modelo,excluida_em&id=in.(${prontas.join(",")})`) : [];
-  return { ajustes: { ...ajustes, opcoes: normalizarOpcoes(ajustes?.opcoes) }, itens: linhas.map((l: { id: string }) => ({ ...l, arte: artes.find((a: { id: string }) => a.id === l.id) ?? null })) };
+  return { ajustes: { ...ajustes, opcoes: normalizarOpcoes(ajustes?.opcoes) }, ideias: andamento(ideias, pedidas), itens: linhas.map((l: { id: string }) => ({ ...l, arte: artes.find((a: { id: string }) => a.id === l.id) ?? null })) };
 }
 
 async function mudarRobo(pedido: Pedido) {
@@ -169,6 +171,40 @@ async function mudarRobo(pedido: Pedido) {
   if (pedido.opcoes && typeof pedido.opcoes === "object") mudancas.opcoes = normalizarOpcoes(pedido.opcoes);
   if (!Object.keys(mudancas).length) throw new Erro(400, "Nada para mudar.");
   await banco("caneca_facil_robo_ajustes?id=eq.1", mudancas, "PATCH");
+  return robo();
+}
+
+const quantasArtes = (v: unknown) => Math.min(MAX_POR_IDEIA, Math.max(1, Math.round(Number(v)) || 1));
+const idDaIdeia = (v: unknown) => {
+  if (typeof v !== "string" || !/^[0-9a-f-]{36}$/.test(v)) throw new Erro(400, "Ideia inválida.");
+  return v;
+};
+
+/** Uma ideia por linha, todas com a mesma quantidade de artes. */
+async function novasIdeias(pedido: Pedido) {
+  const textos = [...new Set(String(pedido.textos ?? "").split("\n").map((t) => texto(t, 500)).filter((t) => t.length >= 3))].slice(0, 50);
+  if (!textos.length) throw new Erro(400, "Escreva pelo menos uma ideia.");
+  if ((await banco("caneca_facil_robo_ideias?select=id")).length + textos.length > MAX_IDEIAS) throw new Erro(400, `A lista aceita até ${MAX_IDEIAS} ideias. Apague as que já terminaram.`);
+  await banco("caneca_facil_robo_ideias", textos.map((t) => ({ texto: t, quantas: quantasArtes(pedido.quantas) })));
+  return robo();
+}
+
+async function mudarIdeia(pedido: Pedido) {
+  const mudancas: Record<string, unknown> = {};
+  if (typeof pedido.ativa === "boolean") mudancas.ativa = pedido.ativa;
+  if (pedido.quantas !== undefined) mudancas.quantas = quantasArtes(pedido.quantas);
+  if (pedido.texto !== undefined) {
+    mudancas.texto = texto(pedido.texto, 500);
+    if (String(mudancas.texto).length < 3) throw new Erro(400, "Escreva a ideia.");
+  }
+  const linhas = await banco(`caneca_facil_robo_ideias?id=eq.${idDaIdeia(pedido.id)}`, mudancas, "PATCH");
+  if (!linhas.length) throw new Erro(404, "Esta ideia foi apagada.");
+  return robo();
+}
+
+/** Apaga só a ideia: as artes que ela já rendeu continuam. */
+async function apagarIdeia(pedido: Pedido) {
+  await banco(`caneca_facil_robo_ideias?id=eq.${idDaIdeia(pedido.id)}`, undefined, "DELETE");
   return robo();
 }
 
@@ -201,6 +237,9 @@ atender({
   robo: comLogin(robo),
   robo_mudar: soDono(mudarRobo),
   robo_agora: soDono(roboAgora),
+  robo_ideias: soDono(novasIdeias),
+  robo_ideia: soDono(mudarIdeia),
+  robo_ideia_apagar: soDono(apagarIdeia),
   robo_mostrar: comLogin(mostrarDoRobo),
   equipe: soDono(equipe),
   convidar: soDono(convidar),

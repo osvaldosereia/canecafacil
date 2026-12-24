@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { camposComLugar, datasPerto, lerIdeia, motivoDaRecusa, pedidoDaIdeia, sortear } from "../supabase/functions/caneca-robo/ideias.js";
-import { normalizarOpcoes } from "../site/lib/robo.js";
+import { andamento, normalizarOpcoes, proximaIdeia } from "../site/lib/robo.js";
 import { montarPersonalizacao } from "../site/lib/modelo.js";
 
 const ID = "11111111-2222-3333-4444-555555555555";
@@ -14,6 +14,8 @@ let publicar;
 let respostas;
 let feitos;
 let recente = [];
+let ideias = [];
+let pedidas = [];
 const env = { SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "servico", OPENAI_API_KEY: "falsa" };
 globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { handler = h; } };
 const { publicKey, privateKey } = await webcrypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
@@ -34,10 +36,12 @@ globalThis.fetch = async (url, { method = "GET", body, headers } = {}) => {
   if (url.endsWith("/images/generations")) return Response.json({ data: [{ b64_json: WEBP }], usage: {} });
   if (url.includes("/storage/")) return Response.json({});
   if (url.includes("robo_vez")) return Response.json(vez);
+  if (url.includes("robo_ideias")) return Response.json(ideias);
   if (url.includes("robo_ajustes")) return Response.json([{ chave: "certa", publicar }]);
   if (url.includes("caneca_facil_ajustes")) return Response.json([{ dados: { categorias: ["Pet", "Famosos"], arte: { largura: 230, altura: 95 } } }]);
   if (url.includes("caneca_facil_robo")) {
     if (method === "PATCH") { Object.assign(linha, JSON.parse(body)); return Response.json([linha]); }
+    if (url.includes("pedida=not.is.null")) return Response.json(pedidas);
     if (url.includes("criado_em=gt.")) return Response.json(recente);
     return Response.json(url.includes("situacao=eq.gerada") && linha.situacao === "gerada" ? [linha] : []);
   }
@@ -79,6 +83,32 @@ test("ajustes do admin: temas, proporção e pedidos valem no sorteio e na ideia
   const { texto } = pedidoDaIdeia({ sorteio: s[0], categorias: ["Pet"], titulos: [], opcoes });
   assert.ok(texto.includes("cores vivas") && texto.includes("NÃO QUER: preto") && texto.includes(s[0].pet));
   assert.match(motivoDaRecusa({ textos: [] }, boa(), 9), /Nota 8/);
+});
+
+test("ideias da equipe: alternam, param no combinado e cada arte sai por um caminho diferente", async () => {
+  const lista = [{ id: "a", quantas: 2, ativa: true }, { id: "b", quantas: 1, ativa: true }, { id: "c", quantas: 5, ativa: false }];
+  const feitas = [];
+  for (let p; (p = proximaIdeia(lista, feitas));) feitas.push({ pedida: p.id, situacao: "pronta" });
+  assert.deepEqual(feitas.map((f) => f.pedida), ["a", "b", "a"]);
+  assert.deepEqual(andamento(lista, Array(6).fill({ pedida: "a", situacao: "reprovada" })).map((i) => i.situacao), ["esgotada", "na fila", "pausada"]);
+  const irmas = [];
+  for (let i = 0; i < 9; i++) irmas.push(sortear({ pedida: { texto: "Gato mandão" }, irmas }));
+  for (const chave of ["estilo", "clima", "jeito"]) assert.equal(new Set(irmas.map((s) => s[chave])).size, 9, chave);
+  assert.ok(irmas.every((s) => s.comandos[0] === "Gato mandão"));
+
+  ideias = [{ id: "g", texto: "Gato mandão em aquarela", quantas: 3, ativa: true }];
+  pedidas = [{ id: "velha", pedida: "g", situacao: "pronta", sorteio: irmas[0], ideia: { titulo: "Rei do sofá", desenho: "Gato de coroa.", textos: ["Aqui mando eu"] } }];
+  const areas = [1, 2].map((campo) => ({ campo, x1: 500, y1: 100, x2: 900, y2: 400 }));
+  const todos = ["nome", "personagem", "frase", "data"].map((tipo) => ({ tipo, rotulo: tipo, instrucao: "", atual: "Tico" }));
+  respostas = [{ ...ideiaDaIA(todos), estilo_pedido: "aquarela" }, boa({ areas, parecida: true })];
+  await pedir({ acao: "criar" }, { "x-robo": "certa" });
+  const [ideia, revisao] = feitos.filter((f) => f.url.endsWith("/responses")).map((f) => JSON.parse(f.body).input[0].content);
+  assert.ok(ideia[0].text.includes("Rei do sofá") && ideia[0].text.includes("Aqui mando eu"));
+  assert.match(revisao[2].image_url, /velha\/arte\.webp$/);
+  assert.equal(linha.pedida, "g");
+  assert.equal(linha.sorteio.comandos[1], "aquarela");
+  assert.match(linha.motivo, /Parecida/);
+  ideias = []; pedidas = [];
 });
 
 test("ideia: cria os campos sorteados, prontos para o cliente", () => {

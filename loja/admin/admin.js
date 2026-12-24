@@ -4,7 +4,7 @@ import { abrirImpressao, ligarImpressao } from "./impressao.js";
 import { aviso, el, icone } from "./ui.js";
 import { normalizarConfig } from "../lib/acervo.js";
 import { baixarJpg } from "../lib/imagem.js";
-import { DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, NOTAS, TEMAS, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
+import { DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, MAX_POR_IDEIA, NOTAS, TEMAS, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
 import { chamar, urlArquivo } from "../lib/nuvem.js";
 import { emReais } from "../carrinho.js";
 import { SITUACOES, proxima } from "../pedido.js";
@@ -204,7 +204,45 @@ function ajustesDoRobo({ opcoes }) {
   return el("details", { class: "cartao" }, el("summary", {}, "Ajustes do robô"), form);
 }
 
-function renderRobo({ ajustes, itens }) {
+const NA_IDEIA = { "na fila": "na fila", completa: "completa", pausada: "pausada", esgotada: "parou: muitas foram reprovadas. Mude o texto ou aumente a quantidade" };
+
+function ideiasDoRobo(ideias) {
+  const quantas = (valor) => el("label", { class: "campo quantas" }, "Artes de cada ideia", el("input", { name: "quantas", type: "number", min: 1, max: MAX_POR_IDEIA, value: valor, required: true, inputmode: "numeric" }));
+  const mandar = (corpo, recado) => async () => { renderRobo(await pedir(corpo)); if (recado) aviso(recado); };
+  const linha = (i) => {
+    let certeza = false;
+    const caixa = el("div", { class: "gente" });
+    const ver = () => caixa.replaceChildren(...[
+      el("div", {}, el("strong", {}, i.texto), el("p", { class: "mini" }, `${i.feitas} de ${i.quantas} ${i.quantas === 1 ? "criada" : "criadas"}, ${NA_IDEIA[i.situacao]}`)),
+      ...(pessoa.dono ? [el("button", { type: "button", onclick: editar }, "Editar"),
+        ["na fila", "pausada"].includes(i.situacao) && el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, mandar({ acao: "robo_ideia", id: i.id, ativa: !i.ativa })) }, i.ativa ? "Pausar" : "Retomar"),
+        el("button", { type: "button", onclick: (e) => {
+          if (!certeza) { certeza = true; e.currentTarget.textContent = "Apagar mesmo?"; return; }
+          comBotao(e.currentTarget, mandar({ acao: "robo_ideia_apagar", id: i.id }, "Ideia apagada. As artes dela continuam."));
+        } }, "Apagar")] : [])].filter(Boolean));
+    const editar = () => {
+      caixa.replaceChildren(el("form", { class: "nova-ideia", onsubmit: (e) => {
+        e.preventDefault();
+        comBotao(e.submitter, mandar({ acao: "robo_ideia", id: i.id, ...Object.fromEntries(new FormData(e.target)) }, "Ideia salva."));
+      } }, el("label", { class: "campo" }, "Ideia", el("textarea", { name: "texto", rows: 2, maxlength: 500, required: true }, i.texto)), quantas(i.quantas),
+      el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar"), el("button", { type: "button", onclick: ver }, "Cancelar"))));
+      caixa.querySelector("textarea").focus();
+    };
+    ver();
+    return caixa;
+  };
+  const esperando = ideias.filter((i) => i.situacao === "na fila").reduce((s, i) => s + i.quantas - i.feitas, 0);
+  return el("details", { class: "cartao", open: ideias.length > 0 }, el("summary", {}, `Minhas ideias${esperando ? ` (faltam ${esperando} ${esperando === 1 ? "arte" : "artes"})` : ""}`),
+    el("p", { class: "mini" }, "O robô cria primeiro as desta lista, alternando entre elas. Quando acabam, ele volta aos temas sorteados."),
+    pessoa.dono && el("form", { class: "nova-ideia", onsubmit: (e) => {
+      e.preventDefault();
+      comBotao(e.submitter, mandar({ acao: "robo_ideias", ...Object.fromEntries(new FormData(e.target)) }, "Ideias na fila."));
+    } }, el("label", { class: "campo" }, "Novas ideias, uma por linha", el("textarea", { name: "textos", rows: 3, maxlength: 8000, required: true, placeholder: "Enfermeira que vive de café\nGato que manda na casa, em aquarela\nPescador contando vantagem" })), quantas(3),
+    el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Pôr na fila"))),
+    ...ideias.map(linha));
+}
+
+function renderRobo({ ajustes, itens, ideias }) {
   abas("robo");
   const chave = (nome, rotulo, ajuda) => el("label", { class: "marcar" }, el("input", { type: "checkbox", role: "switch", checked: ajustes[nome], disabled: !pessoa.dono, onchange: async (e) => {
     const { target } = e;
@@ -231,6 +269,7 @@ function renderRobo({ ajustes, itens }) {
       el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, telaRobo) }, "Atualizar"))),
     el("div", { class: "cartao" }, chave("ligado", "Robô ligado", "Cria artes sozinho, no intervalo dos ajustes. Cada uma gasta créditos da OpenAI."),
       chave("publicar", "Pôr no site sem eu conferir", "Desligado, as novas ficam prontas, mas escondidas do site, até você mostrar.")),
+    ideiasDoRobo(ideias),
     ajustesDoRobo(ajustes),
     ...(itens.length ? itens.map(cartao) : [el("p", { class: "mini" }, "As artes do robô aparecem aqui.")]));
 }

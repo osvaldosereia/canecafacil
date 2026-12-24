@@ -9,12 +9,13 @@ const PEDIDO = "b".repeat(48);
 const amanha = new Date(Date.now() + 864e5).toISOString();
 const tabelas = {
   caneca_facil_equipe: [{ id: "00000000-0000-4000-8000-000000000001", nome: "Ana", email: "ana@exemplo.com", dono: true, senha: null, convite: resumo(CONVITE), convite_vence: amanha }],
-  caneca_facil_robo_ajustes: [{ id: 1, ligado: false, publicar: false, chave: "segredo", opcoes: {} }], caneca_facil_robo: [],
+  caneca_facil_robo_ajustes: [{ id: 1, ligado: false, publicar: false, chave: "segredo", opcoes: {} }], caneca_facil_robo: [], caneca_facil_robo_ideias: [],
   caneca_facil_sessoes: [], caneca_facil_ajustes: [],
   caneca_facil_pedidos: [{ id: PEDIDO, numero: 1001, situacao: "novo", historico: [], itens: [{ arte: "x/1-arte.webp", foto: null }], rastreio: "", observacao: "", total: 2990, frete: null, teste: false, emails: [], cliente: { nome: "Zé Silva", email: "ze@exemplo.com" }, endereco: { cidade: "Natal", uf: "RN" } }],
 };
 const contagem = {};
 const filtros = (url) => [...url.searchParams].filter(([k]) => !["select", "order", "limit"].includes(k)).map(([k, v]) => {
+  if (v === "not.is.null") return (l) => l[k] != null;
   const [, op, valor] = /^(eq|gt|lt)\.(.*)$/.exec(v);
   return (l) => (op === "eq" ? String(l[k]) === valor : op === "gt" ? l[k] > valor : l[k] < valor);
 });
@@ -42,6 +43,7 @@ globalThis.fetch = async (endereco, { method, body }) => {
     tabelas[nome] = tabelas[nome].filter((l) => !achadas.includes(l));
     if (nome.endsWith("equipe")) tabelas.caneca_facil_sessoes = tabelas.caneca_facil_sessoes.filter((s) => !achadas.some((p) => p.id === s.pessoa));
   }
+  if (method === "POST" && body.startsWith("[")) { const ls = JSON.parse(body).map((l) => ({ id: crypto.randomUUID(), ativa: true, ...l })); tabelas[nome].push(...ls); return Response.json(ls); }
   if (method === "POST") { const l = { id: crypto.randomUUID(), dono: false, senha: null, ...JSON.parse(body) }; tabelas[nome].push(l); return Response.json([l]); }
   if (nome.endsWith("sessoes") && method === "GET") return Response.json(achadas.map((s) => ({ pessoa: tabelas.caneca_facil_equipe.find((p) => p.id === s.pessoa) })));
   return Response.json(achadas);
@@ -54,7 +56,7 @@ const pedir = async (corpo, origem = "https://www.canecafacil.com.br") => {
 let sessao;
 
 test("sem login nada aparece", async () => {
-  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "robo", "robo_mudar", "robo_agora", "robo_mostrar"]) {
+  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "robo", "robo_mudar", "robo_agora", "robo_mostrar", "robo_ideias", "robo_ideia", "robo_ideia_apagar"]) {
     for (const s of [undefined, "f".repeat(48), "x&vence=gt.0"]) assert.equal((await pedir({ acao, sessao: s, id: PEDIDO })).status, 401, acao);
   }
   assert.equal((await pedir({ acao: "pedidos" }, "https://outro.example")).status, 403);
@@ -116,6 +118,16 @@ test("robô: o dono liga, desliga e muda os ajustes, que são conferidos", async
   assert.ok(chamouRobo);
   assert.equal((await pedir({ acao: "robo_mostrar", sessao, id: "x&id=gt.0" })).status, 400);
   chamouRobo = false;
+});
+
+test("robô: lista de ideias, uma por linha, com quantidade conferida", async () => {
+  const r = (await pedir({ acao: "robo_ideias", sessao, textos: " Gato mandão \n\nGato mandão\nPescador", quantas: "99" })).dados.ideias;
+  assert.deepEqual(r.map((i) => [i.texto, i.quantas, i.situacao]), [["Gato mandão", 20, "na fila"], ["Pescador", 20, "na fila"]]);
+  assert.equal((await pedir({ acao: "robo_ideias", sessao, textos: " \n" })).status, 400);
+  const m = (await pedir({ acao: "robo_ideia", sessao, id: r[0].id, quantas: 2, ativa: false })).dados.ideias[0];
+  assert.deepEqual([m.quantas, m.situacao, m.texto], [2, "pausada", "Gato mandão"]);
+  assert.equal((await pedir({ acao: "robo_ideia_apagar", sessao, id: "x" })).status, 400);
+  assert.equal((await pedir({ acao: "robo_ideia_apagar", sessao, id: r[0].id })).dados.ideias.length, 1);
 });
 
 test("equipe: só o dono convida; quem é removido perde o acesso na hora", async () => {

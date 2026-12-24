@@ -27,3 +27,19 @@ export function normalizarOpcoes(o) {
 /** Custo de cada arte criada, medido em dezembro de 2026: imagem low, ideia e revisão. */
 export const DOLARES_POR_ARTE = 0.022;
 export const artesPorDia = ({ intervalo, limite }) => Math.min(limite, Math.floor(24 / intervalo));
+
+export const MAX_POR_IDEIA = 20;
+export const MAX_IDEIAS = 200;
+
+/** Como anda cada ideia da equipe. `artes`: [{ pedida, situacao }]. Artes reprovadas não contam, mas há um limite de tentativas. */
+export function andamento(ideias, artes) {
+  return ideias.map((i) => {
+    const dela = artes.filter((a) => a.pedida === i.id);
+    const feitas = dela.filter((a) => a.situacao !== "reprovada" && a.situacao !== "falhou").length;
+    const situacao = feitas >= i.quantas ? "completa" : dela.length >= i.quantas * 2 + 2 ? "esgotada" : i.ativa ? "na fila" : "pausada";
+    return { ...i, feitas, tentadas: dela.length, situacao };
+  });
+}
+
+/** A próxima ideia a usar: a que tem menos tentativas, para alternar entre elas; no empate, a mais antiga. */
+export const proximaIdeia = (ideias, artes) => andamento(ideias, artes).filter((i) => i.situacao === "na fila").sort((a, b) => a.tentadas - b.tentadas)[0] ?? null;
