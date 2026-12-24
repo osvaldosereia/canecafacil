@@ -119,13 +119,14 @@ async function personalizar(pedido: Record<string, unknown>, req: Request) {
 }
 
 // ---------- pedidos ----------
-function lerWebp(base64: unknown): Uint8Array {
+/** Arte em WebP, ou em JPEG quando vem do Safari. */
+function lerArte(base64: unknown): { bytes: Uint8Array; tipo: string } {
   try {
     if (typeof base64 !== "string" || base64.length > 5 * 1024 * 1024 * 1.33) throw 0;
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-    const assinatura = String.fromCharCode(...bytes.slice(0, 4), ...bytes.slice(8, 12));
-    if (assinatura !== "RIFFWEBP") throw 0;
-    return bytes;
+    if (bytes[0] === 0xff && bytes[1] === 0xd8) return { bytes, tipo: "image/jpeg" };
+    if (String.fromCharCode(...bytes.slice(0, 4), ...bytes.slice(8, 12)) !== "RIFFWEBP") throw 0;
+    return { bytes, tipo: "image/webp" };
   } catch { throw new Erro(400, "Uma das artes não pôde ser enviada. Tire ela do carrinho e crie de novo."); }
 }
 
@@ -136,12 +137,13 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
   if (!lista.length) throw new Erro(400, "O carrinho está vazio.");
   if (lista.length > MAX_ARTES) throw new Erro(400, `São no máximo ${MAX_ARTES} artes diferentes por pedido.`);
   const id = sortear();
-  const arquivos: Array<[string, Uint8Array]> = [];
+  const arquivos: Array<[string, { bytes: Uint8Array; tipo: string }]> = [];
   const itens = lista.map((i, n) => {
-    const arte = `${id}/${n + 1}-arte.webp`;
-    arquivos.push([arte, lerWebp(i?.arte)]);
+    const daArte = lerArte(i?.arte);
+    const arte = `${id}/${n + 1}-arte.${daArte.tipo === "image/jpeg" ? "jpg" : "webp"}`;
+    arquivos.push([arte, daArte]);
     const foto = i.foto ? `${id}/${n + 1}-foto.webp` : null;
-    if (foto) arquivos.push([foto, lerWebp(i.foto)]);
+    if (foto) arquivos.push([foto, lerArte(i.foto)]);
     const { largura, altura } = i.medidas ?? {};
     const medidas = [largura, altura].every((v) => Number.isFinite(v) && v >= 20 && v <= 400) ? { largura, altura } : { largura: 210, altura: 95 };
     return {
@@ -155,7 +157,7 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
   if (await contar(limites)) throw new Erro(429, "Muitos pedidos hoje. Tente de novo amanhã.");
   try {
     // o título vem do nosso cadastro, não do navegador, porque vai no e-mail
-    const [modelos] = await Promise.all([lerModelos(), ...arquivos.map(([caminho, bytes]) => guardarArte(caminho, bytes))]);
+    const [modelos] = await Promise.all([lerModelos(), ...arquivos.map(([caminho, { bytes, tipo }]) => guardarArte(caminho, bytes, tipo))]);
     for (const i of itens) i.titulo = modelos.find((m) => m.id === i.modelo)?.titulo ?? i.titulo;
     const { total, falta } = resumir(itens);
     const [linha] = await banco("caneca_facil_pedidos", {

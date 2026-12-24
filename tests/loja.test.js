@@ -147,10 +147,17 @@ test("pedido: o servidor calcula o total, guarda as artes e o link não mostra d
   assert.equal(gravado.frete, 0);
 });
 
+test("pedido: a arte do Safari vem em JPEG e é guardada como JPEG", async () => {
+  const { itens: [item] } = compra();
+  assert.equal((await pedir(compra({ itens: [{ ...item, arte: JPG, foto: null }] }))).status, 200);
+  const envio = chamadas.find((c) => c.url.includes("/storage/v1/object/caneca-pedidos/"));
+  assert.match(envio.url, /1-arte\.jpg$/);
+});
+
 test("pedido com dado errado não grava nem conta; falha ao guardar devolve a contagem", async () => {
   for (const [mudanca, erro] of [
     [{ dados: { ...dados, cpf: "111.111.111-11" } }, /CPF/], [{ dados: { ...dados, cep: "013101000" } }, /CEP/], [{ dados: { ...dados, nome: "Maria" } }, /sobrenome/],
-    [{ dados: null }, /nome/], [{ itens: [] }, /vazio/], [{ itens: [{ arte: JPG }] }, /artes/], [{ itens: Array(9).fill({ arte: WEBP }) }, /8 artes/],
+    [{ dados: null }, /nome/], [{ itens: [] }, /vazio/], [{ itens: [{ arte: "QUJD" }] }, /artes/], [{ itens: Array(9).fill({ arte: WEBP }) }, /8 artes/],
   ]) {
     const r = await pedir(compra(mudanca));
     assert.equal(r.status, 400);

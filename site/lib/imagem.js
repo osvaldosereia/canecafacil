@@ -3,6 +3,7 @@
 import { planoFolha } from "./medidas.js";
 import { jpgComDpi } from "./jpg.js";
 import { clarearFundo } from "./branco.js";
+import { encaixar } from "./trava.js";
 
 export function blobParaBase64(blob) {
   return new Promise((resolve, reject) => {
@@ -92,6 +93,22 @@ export async function marcarAreas(blob, marcas, maximo = 2048) {
     ctx.fillRect(area.x * canvas.width, area.y * canvas.height, area.w * canvas.width, area.h * canvas.height);
   }
   return canvasParaBlob(canvas, "image/jpeg", 0.92);
+}
+
+/** A arte original com as trocas da IA encaixadas só nas `areas`. O Safari não cria WebP: lá sai em JPEG. */
+export async function travarResto(original, nova, areas) {
+  const [antes, depois] = await Promise.all([original, nova].map((b) => createImageBitmap(b)));
+  const { width: w, height: h } = depois;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const pixels = (bmp) => { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(bmp, 0, 0, w, h); return ctx.getImageData(0, 0, w, h); };
+  const [a, b] = [pixels(antes), pixels(depois)];
+  a.data.set(encaixar(a.data, b.data, w, h, areas));
+  ctx.putImageData(a, 0, 0);
+  const webp = await canvasParaBlob(canvas, "image/webp", 0.95);
+  return webp.type === "image/webp" ? webp : canvasParaBlob(canvas, "image/jpeg", 0.95);
 }
 
 /** Uma área só, em magenta: a que a IA deve refazer. */

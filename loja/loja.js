@@ -3,7 +3,7 @@
 
 import { filtrarItens } from "./lib/acervo.js";
 import { PX_VITRINE, aquecer3d, fotosDaCena, montarCaneca } from "./lib/giro.js";
-import { base64ParaBlob, blobParaBase64, marcarAreas, prepararInspiracao } from "./lib/imagem.js";
+import { base64ParaBlob, blobParaBase64, marcarAreas, prepararInspiracao, travarResto } from "./lib/imagem.js";
 import { ladoDaArte, pixelsDaArte } from "./lib/medidas.js";
 import { TIPOS, aceitaFoto, erroNasRespostas, montarPersonalizacao } from "./lib/modelo.js";
 import { urlArquivo } from "./lib/nuvem.js";
@@ -429,7 +429,7 @@ async function gerar(a) {
     .filter(([, valor]) => valor).map(([rotulo, valor]) => `${rotulo}: ${valor}`);
   const relogio = setInterval(() => { a.tela.andamento.style.width = `${95 * (1 - Math.exp((inicio - Date.now()) / 22000))}%`; }, 300);
   try {
-    const { marcas, fotos: enviadas, original } = montarPersonalizacao(personalizar, a.respostas);
+    const { marcas, fotos: enviadas, original, travar } = montarPersonalizacao(personalizar, a.respostas);
     const arte = await baixarArte(caminho);
     const blobs = [await marcarAreas(arte, marcas), ...enviadas, ...(original ? [await marcarAreas(arte, [])] : [])];
     const r = await pedir({
@@ -439,9 +439,12 @@ async function gerar(a) {
       tamanho: pixelsDaArte(medidas.largura, medidas.altura).tamanho,
     });
     a.restantes = r.restantes;
+    const daIA = base64ParaBlob(r.imagem, r.tipo);
+    // se o aparelho não der conta de travar, vale a arte como a IA mandou
+    const pronta = travar ? await travarResto(arte, daIA, travar).catch((erro) => { console.error(erro); return daIA; }) : daIA;
     const registro = {
       id: crypto.randomUUID(), modelo: id, titulo, resumo, medidas, criada: Date.now(), qtd: 0,
-      arte: base64ParaBlob(r.imagem, r.tipo), foto: null,
+      arte: pronta, foto: null,
     };
     await guardar(registro);
     if (a !== aberto) return;
