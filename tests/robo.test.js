@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { camposComLugar, datasPerto, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDasPropostas, sortear, visualDaIdeia } from "../supabase/functions/caneca-robo/ideias.js";
+import { focoDaVez, lerAchados } from "../supabase/functions/caneca-robo/pesquisa.js";
 import { andamento, normalizarOpcoes, proximaIdeia } from "../site/lib/robo.js";
 import { montarPersonalizacao } from "../site/lib/modelo.js";
 
@@ -16,6 +17,7 @@ let feitos;
 let recente = [];
 let ideias = [];
 let pedidas = [];
+let pesquisas = [{ criada_em: new Date().toISOString(), achados: [] }];
 const env = { SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "servico", OPENAI_API_KEY: "falsa" };
 globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { handler = h; } };
 const { publicKey, privateKey } = await webcrypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
@@ -32,10 +34,15 @@ const MP4 = Buffer.from("\0\0\0\x18ftypisom").toString("base64");
 globalThis.fetch = async (url, { method = "GET", body, headers } = {}) => {
   feitos.push({ url, method, body, headers });
   if (url.includes("jwks")) return Response.json({ keys: [jwk] });
-  if (url.endsWith("/responses")) return Response.json({ output: [{ content: [{ type: "output_text", text: JSON.stringify(respostas.shift()) }] }], usage: { input_tokens: 9 } });
+  if (url.endsWith("/responses")) return Response.json({ output: [{ content: [{ type: "output_text", text: JSON.stringify(respostas.shift()) }] }, ...(body.includes("web_search") ? [{ type: "web_search_call", action: { sources: [{ url: "https://exemplo.com/a?x=1" }] } }] : [])], usage: { input_tokens: 9 } });
   if (url.endsWith("/images/generations")) return Response.json({ data: [{ b64_json: WEBP }], usage: {} });
   if (url.includes("/storage/")) return Response.json({});
   if (url.includes("robo_vez")) return Response.json(vez);
+  if (url.includes("robo_pesquisas")) {
+    if (method === "POST") { pesquisas.unshift({ id: 7, criada_em: new Date().toISOString(), achados: [], ...JSON.parse(body) }); return Response.json([pesquisas[0]]); }
+    if (method === "PATCH") Object.assign(pesquisas[0], JSON.parse(body));
+    return Response.json(pesquisas);
+  }
   if (url.includes("robo_ideias")) return Response.json(ideias);
   if (url.includes("robo_ajustes")) return Response.json([{ chave: "certa", publicar }]);
   if (url.includes("caneca_facil_ajustes")) return Response.json([{ dados: { categorias: ["Pet", "Famosos"], arte: { largura: 230, altura: 95 } } }]);
@@ -76,7 +83,7 @@ test("sorteio: personalizáveis são a maioria, sem repetir tema recente nem dat
 
 test("ajustes do admin: temas, proporção e pedidos valem no sorteio e na ideia", () => {
   const opcoes = normalizarOpcoes({ temas: ["Pets", "Inventado"], personalizaveis: "100", limite: 999, intervalo: 5, nota: "8", pedido: " cores vivas ", evitar: "preto" });
-  assert.deepEqual(opcoes, { intervalo: 1, limite: 24, personalizaveis: 100, nota: 8, temas: ["Pets"], pedido: "cores vivas", evitar: "preto" });
+  assert.deepEqual(opcoes, { intervalo: 1, limite: 24, personalizaveis: 100, nota: 8, temas: ["Pets"], pedido: "cores vivas", evitar: "preto", pesquisar: true });
   assert.equal(normalizarOpcoes(null).temas.length, 8);
   const s = [];
   for (let i = 0; i < 60; i++) s.unshift(sortear({ opcoes, recentes: s, hoje: new Date("2026-12-01") }));
@@ -119,11 +126,29 @@ test("ideias da equipe: alternam, param no combinado e cada arte sai por um cami
   ideias = []; pedidas = [];
 });
 
+test("pesquisador: uma vez por dia, com a fonte conferida, e os achados entram no sorteio", async () => {
+  const achado = { assunto: "Quem rega planta de madrugada", publico: "mãe de planta", grupo: "Hobbies e paixões", por_que: "x", visual: "gravura", fonte: "https://exemplo.com/a" };
+  assert.deepEqual(lerAchados({ achados: [achado, { ...achado, fonte: "https://inventada.com" }, { ...achado, grupo: "Outro" }] }, ["https://exemplo.com/a/"]).map((a) => a.fonte), ["https://exemplo.com/a", ""]);
+  assert.notEqual(focoDaVez(1)[0], focoDaVez(2)[0]);
+  assert.equal((await pedir({ acao: "pesquisar" }, { "x-robo": "errada" })).status, 403);
+  await pedir({ acao: "pesquisar" }, { "x-robo": "certa" });
+  assert.ok(!feitos.some((f) => f.url.includes("openai")), "já pesquisou há pouco");
+  pesquisas = [];
+  respostas = [{ achados: [achado] }];
+  await pedir({ acao: "pesquisar" }, { "x-robo": "certa" });
+  assert.equal(pesquisas[0].achados[0].fonte, "https://exemplo.com/a");
+  assert.equal(pesquisas.length, 1);
+  const s = Array.from({ length: 80 }, () => sortear({ achados: pesquisas[0].achados }));
+  const usou = s.filter((x) => x.pesquisado);
+  assert.ok(usou.length > 15 && usou.length < 60 && usou[0].tema === achado.assunto && /mãe de planta/.test(usou[0].assunto));
+  assert.ok(!sortear({ achados: [achado], recentes: [{ tema: achado.assunto }], acaso: () => 0 }).pesquisado, "não repete o achado");
+});
+
 test("ideia: cria os campos sorteados, prontos para o cliente", () => {
   const base = { sorteio: sortear({ acaso: () => 0.3 }), categorias: ["Pet"] };
   base.sorteio.campos = ["personagem", "nome"];
   const ideia = lerIdeia({ ...ideiaDaIA([{ tipo: "nome", rotulo: "Nome do gato", instrucao: "Curto.", atual: "Tico" }, { tipo: "personagem", rotulo: "Seu gato", instrucao: "Foto.", atual: "gato laranja" }]), categoria: "Inventada" }, base);
-  assert.deepEqual(ideia.campos.map((c) => [c.tipo, c.atual, c.obrigatorio, c.resposta]), [["personagem", "gato laranja", false, "ambos"], ["nome", "Tico", true, undefined]]);
+  assert.deepEqual(ideia.campos.map((c) => [c.tipo, c.atual, c.obrigatorio, c.resposta]), [["personagem", "gato laranja", true, "ambos"], ["nome", "Tico", true, undefined]]);
   assert.equal(ideia.categoria, "");
   assert.deepEqual(ideia.textos, ["O sofá é do Tico"]);
   assert.match(montarPersonalizacao(camposComLugar(ideia.campos, [{ campo: 2, x1: 500, y1: 0, x2: 990, y2: 300 }]), { r2: { texto: "Mia" } }).prompt, /"Mia"/);

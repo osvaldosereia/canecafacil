@@ -9,7 +9,7 @@ const PEDIDO = "b".repeat(48);
 const amanha = new Date(Date.now() + 864e5).toISOString();
 const tabelas = {
   caneca_facil_equipe: [{ id: "00000000-0000-4000-8000-000000000001", nome: "Ana", email: "ana@exemplo.com", dono: true, senha: null, convite: resumo(CONVITE), convite_vence: amanha }],
-  caneca_facil_robo_ajustes: [{ id: 1, ligado: false, publicar: false, chave: "segredo", opcoes: {} }], caneca_facil_robo: [], caneca_facil_robo_ideias: [],
+  caneca_facil_robo_ajustes: [{ id: 1, ligado: false, publicar: false, chave: "segredo", opcoes: {} }], caneca_facil_robo: [], caneca_facil_robo_ideias: [], caneca_facil_robo_pesquisas: [],
   caneca_facil_sessoes: [], caneca_facil_ajustes: [],
   caneca_facil_pedidos: [{ id: PEDIDO, numero: 1001, situacao: "novo", historico: [], itens: [{ arte: "x/1-arte.webp", foto: null }], rastreio: "", observacao: "", total: 2990, frete: null, teste: false, emails: [], cliente: { nome: "Zé Silva", email: "ze@exemplo.com" }, endereco: { cidade: "Natal", uf: "RN" } }],
 };
@@ -56,7 +56,7 @@ const pedir = async (corpo, origem = "https://www.canecafacil.com.br") => {
 let sessao;
 
 test("sem login nada aparece", async () => {
-  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "robo", "robo_mudar", "robo_agora", "robo_mostrar", "robo_ideias", "robo_ideia", "robo_ideia_apagar"]) {
+  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "robo", "robo_mudar", "robo_agora", "robo_pesquisar", "robo_mostrar", "robo_ideias", "robo_ideia", "robo_ideia_apagar"]) {
     for (const s of [undefined, "f".repeat(48), "x&vence=gt.0"]) assert.equal((await pedir({ acao, sessao: s, id: PEDIDO })).status, 401, acao);
   }
   assert.equal((await pedir({ acao: "pedidos" }, "https://outro.example")).status, 403);

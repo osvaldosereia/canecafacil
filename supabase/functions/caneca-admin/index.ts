@@ -155,15 +155,16 @@ async function mudar(pedido: Pedido, pessoa: Pessoa) {
 
 // ---------- robô que cria artes ----------
 async function robo() {
-  const [[ajustes], linhas, ideias, pedidas] = await Promise.all([
+  const [[ajustes], linhas, ideias, pedidas, pesquisas] = await Promise.all([
     banco("caneca_facil_robo_ajustes?select=ligado,publicar,opcoes"),
     banco("caneca_facil_robo?select=id,criado_em,situacao,motivo,titulo:ideia->>titulo,porque:ideia->>porque,estilo:sorteio->>estilo,campos:ideia->campos&order=criado_em.desc&limit=48"),
     banco("caneca_facil_robo_ideias?select=*&order=criada_em"),
     banco("caneca_facil_robo?select=pedida,situacao&pedida=not.is.null&order=criado_em.desc&limit=1000"),
+    banco("caneca_facil_robo_pesquisas?select=criada_em,foco,achados&order=criada_em.desc&limit=5"),
   ]);
   const prontas = linhas.filter((l: { situacao: string }) => l.situacao === "pronta").map((l: { id: string }) => l.id);
   const artes = prontas.length ? await banco(`caneca_facil_artes?select=id,titulo,categoria,tags,modelo,excluida_em&id=in.(${prontas.join(",")})`) : [];
-  return { ajustes: { ...ajustes, opcoes: normalizarOpcoes(ajustes?.opcoes) }, ideias: andamento(ideias, pedidas), itens: linhas.map((l: { id: string }) => ({ ...l, arte: artes.find((a: { id: string }) => a.id === l.id) ?? null })) };
+  return { ajustes: { ...ajustes, opcoes: normalizarOpcoes(ajustes?.opcoes) }, ideias: andamento(ideias, pedidas), pesquisas, itens: linhas.map((l: { id: string }) => ({ ...l, arte: artes.find((a: { id: string }) => a.id === l.id) ?? null })) };
 }
 
 async function mudarRobo(pedido: Pedido) {
@@ -208,15 +209,15 @@ async function apagarIdeia(pedido: Pedido) {
   return robo();
 }
 
-/** Pede uma arte já, mesmo com o robô desligado. Vale o limite do dia. */
-async function roboAgora() {
+/** Chama o robô como o relógio chama. `criar` agora funciona com ele desligado, dentro do limite do dia. */
+const chamarRobo = (corpo: Pedido) => async () => {
   const [ajustes] = await banco("caneca_facil_robo_ajustes?select=chave&id=eq.1");
   const r = await fetch(env("SUPABASE_URL") + "/functions/v1/caneca-robo", {
-    method: "POST", headers: { "Content-Type": "application/json", Origin: "https://www.canecafacil.com.br", "x-robo": ajustes.chave }, body: JSON.stringify({ acao: "criar", agora: true }),
+    method: "POST", headers: { "Content-Type": "application/json", Origin: "https://www.canecafacil.com.br", "x-robo": ajustes.chave }, body: JSON.stringify(corpo),
   });
   if (!r.ok) throw new Erro(r.status === 429 ? 429 : 502, (await r.json().catch(() => null))?.erro || "O robô não respondeu. Tente de novo.");
   return robo();
-}
+};
 
 /** Mostra ou esconde do site uma caneca feita pelo robô. */
 async function mostrarDoRobo(pedido: Pedido) {
@@ -236,7 +237,8 @@ atender({
   mudar: comLogin(mudar),
   robo: comLogin(robo),
   robo_mudar: soDono(mudarRobo),
-  robo_agora: soDono(roboAgora),
+  robo_agora: soDono(chamarRobo({ acao: "criar", agora: true })),
+  robo_pesquisar: soDono(chamarRobo({ acao: "pesquisar" })),
   robo_ideias: soDono(novasIdeias),
   robo_ideia: soDono(mudarIdeia),
   robo_ideia_apagar: soDono(apagarIdeia),

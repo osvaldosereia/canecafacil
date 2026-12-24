@@ -180,7 +180,7 @@ function ajustesDoRobo({ opcoes }) {
   const custo = el("p", { class: "mini" });
   const ler = () => {
     const d = new FormData(form);
-    return normalizarOpcoes({ ...Object.fromEntries(d), temas: d.getAll("temas") });
+    return normalizarOpcoes({ ...Object.fromEntries(d), temas: d.getAll("temas"), pesquisar: d.has("pesquisar") });
   };
   const contas = () => {
     const n = artesPorDia(ler());
@@ -199,6 +199,7 @@ function ajustesDoRobo({ opcoes }) {
     el("fieldset", { class: "temas" }, el("legend", {}, "Temas"), TEMAS.map((t) => el("label", { class: "marcar" }, el("input", { type: "checkbox", name: "temas", value: t, checked: opcoes.temas.includes(t) }), t))),
     el("label", { class: "campo" }, "O que você quer ver nas artes", texto("pedido", 1000, "Ex.: frases engraçadas de trabalho, cores vivas, coisas do interior")),
     el("label", { class: "campo" }, "O que evitar", texto("evitar", 500, "Ex.: fundo escuro, letra cursiva")),
+    el("label", { class: "marcar" }, el("input", { type: "checkbox", name: "pesquisar", checked: opcoes.pesquisar }), el("span", {}, "Pesquisar novidades na internet uma vez por dia", el("span", { class: "mini bloco" }, "Pinterest, YouTube, lojas e assuntos do momento. Soma uns US$ 2 por mês."))),
     custo, el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar ajustes"))));
   contas();
   return el("details", { class: "cartao" }, el("summary", {}, "Ajustes do robô"), form);
@@ -242,7 +243,21 @@ function ideiasDoRobo(ideias) {
     ...ideias.map(linha));
 }
 
-function renderRobo({ ajustes, itens, ideias }) {
+function pesquisasDoRobo(pesquisas) {
+  const achado = (a) => el("div", { class: "gente" },
+    el("div", {}, el("strong", {}, a.assunto), el("p", { class: "mini" }, `${a.publico}. ${a.por_que}`),
+      /^https:/.test(a.fonte) && el("a", { class: "mini", href: a.fonte, target: "_blank", rel: "noopener noreferrer nofollow" }, new URL(a.fonte).hostname.replace(/^www\./, ""))),
+    pessoa.dono && el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, async () => {
+      renderRobo(await pedir({ acao: "robo_ideias", textos: `${a.assunto}. Para: ${a.publico}`.replace(/\s+/g, " "), quantas: 1 }));
+      aviso("Foi para o fim da sua lista de ideias.");
+    }) }, "Pôr na fila"));
+  return el("details", { class: "cartao" }, el("summary", {}, "O que ele achou na internet"),
+    el("p", { class: "mini" }, "O robô já mistura estes achados nas criações. Gostou muito de um? Ponha na fila para ele sair logo."),
+    pessoa.dono && el("div", { class: "botoes" }, el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, async () => { await pedir({ acao: "robo_pesquisar" }); aviso("Pesquisando. Leva um ou dois minutos: depois toque em Atualizar."); }) }, "Pesquisar agora")),
+    ...(pesquisas.length ? pesquisas.flatMap((p) => [el("h3", {}, `${p.foco}, ${data(p.criada_em)}`), ...(p.achados.length ? p.achados.map(achado) : [el("p", { class: "mini" }, "Nada ainda.")])]) : [el("p", { class: "mini" }, "Nenhuma pesquisa ainda.")]));
+}
+
+function renderRobo({ ajustes, itens, ideias, pesquisas }) {
   abas("robo");
   const chave = (nome, rotulo, ajuda) => el("label", { class: "marcar" }, el("input", { type: "checkbox", role: "switch", checked: ajustes[nome], disabled: !pessoa.dono, onchange: async (e) => {
     const { target } = e;
@@ -271,6 +286,7 @@ function renderRobo({ ajustes, itens, ideias }) {
     el("div", { class: "cartao" }, chave("ligado", "Robô ligado", "Cria artes sozinho, no intervalo dos ajustes. Cada uma gasta créditos da OpenAI."),
       chave("publicar", "Pôr no site sem eu conferir", "Desligado, as novas ficam prontas, mas escondidas do site, até você mostrar.")),
     ideiasDoRobo(ideias),
+    pesquisasDoRobo(pesquisas),
     ajustesDoRobo(ajustes),
     ...(itens.length ? itens.map(cartao) : [el("p", { class: "mini" }, "As artes do robô aparecem aqui.")]));
 }

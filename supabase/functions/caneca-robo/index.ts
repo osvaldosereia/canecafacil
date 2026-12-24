@@ -1,4 +1,5 @@
 // Robô de artes: de hora em hora cria uma caneca sozinho. Fica à parte das outras funções: se parar, o site segue normal.
+// 0. pesquisar: uma vez por dia, procura assuntos novos na internet (pesquisa.js).
 // 1. criar: o relógio do banco chama; sorteia o tema; a IA propõe, escolhe a melhor proposta, desenha e revisa (ideias.js).
 // 2. pendentes e concluir: o robô do GitHub (robo/acabar.mjs) faz as fotos e o vídeo da caneca e guarda tudo.
 
@@ -8,6 +9,7 @@ import { normalizarConfig } from "../../../site/lib/acervo.js";
 import { normalizarOpcoes, proximaIdeia } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, chaveOpenAI, env, guardarPublico } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
+import { focoDaVez, lerAchados, pedidoDaPesquisa } from "./pesquisa.js";
 import { camposComLugar, categoriasDoRobo, instrucoesDaArte, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDaRevisao, pedidoDasPropostas, sortear, visualDaIdeia } from "./ideias.js";
 
 const IMAGEM = { model: "gpt-image-2.6-flare", quality: "low" };
@@ -16,7 +18,7 @@ const TENTATIVAS = 4; // de fazer as fotos e o vídeo
 const MAX_BYTES = 8 * 1024 * 1024;
 
 type Pedido = Record<string, unknown>;
-type Pergunta = { texto: string; esquema: unknown };
+type Pergunta = { texto: string; esquema: unknown; ferramentas?: Pedido };
 const emBytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
 async function openai(caminho: string, corpo: unknown) {
@@ -31,23 +33,40 @@ async function openai(caminho: string, corpo: unknown) {
 }
 
 /** Pergunta à IA de texto e recebe um objeto no formato pedido. */
-async function perguntar({ texto, esquema }: Pergunta, { imagem, outras = [], esforco = "medium" }: { imagem?: string; outras?: string[]; esforco?: string } = {}) {
+async function perguntar({ texto, esquema, ferramentas = {} }: Pergunta, { imagem, outras = [], esforco = "medium" }: { imagem?: string; outras?: string[]; esforco?: string } = {}) {
   const r = await openai("responses", {
-    model: CABECA, store: false, reasoning: { effort: esforco },
+    model: CABECA, store: false, reasoning: { effort: esforco }, ...ferramentas,
     input: [{ role: "user", content: [{ type: "input_text", text: texto }, ...(imagem ? [{ type: "input_image", image_url: "data:image/webp;base64," + imagem, detail: "high" }] : []),
       ...outras.map((image_url) => ({ type: "input_image", image_url, detail: "low" }))] }],
     text: { format: { type: "json_schema", name: "resposta", strict: true, schema: esquema } },
   });
   const saida = (r.output ?? []).flatMap((o: { content?: Array<{ type: string; text?: string }> }) => o.content ?? []).find((c: { type: string }) => c.type === "output_text")?.text;
   if (!saida) throw new Error("A IA não respondeu");
-  return { dados: JSON.parse(saida), uso: r.usage };
+  const buscas = (r.output ?? []).filter((o: { type: string }) => o.type === "web_search_call");
+  return { dados: JSON.parse(saida), uso: r.usage, buscas: buscas.length, paginas: buscas.flatMap((o: { action?: { url?: string; sources?: Array<{ url?: string }> } }) => [o.action?.url, ...(o.action?.sources ?? []).map((s) => s.url)]).filter(Boolean) as string[] };
+}
+
+const PESQUISAS = "caneca_facil_robo_pesquisas?select=criada_em,achados&order=criada_em.desc&limit=12";
+
+/** Uma pesquisa por dia. Se falhar, as artes seguem com os temas da biblioteca. */
+async function pesquisarNovidades(horas = 23) {
+  try {
+    const anteriores = await banco(PESQUISAS);
+    if (anteriores[0] && Date.now() - +new Date(anteriores[0].criada_em) < horas * 36e5) return;
+    const [{ id: ultima = 0 } = {}] = await banco("caneca_facil_robo_pesquisas?select=id&order=id.desc&limit=1");
+    const jaAchados = anteriores.flatMap((p: { achados: Array<{ assunto: string }> }) => p.achados.map((a) => a.assunto)).slice(0, 80);
+    const pedido = pedidoDaPesquisa({ foco: focoDaVez(ultima), jaAchados });
+    const [linha] = await banco("caneca_facil_robo_pesquisas", { foco: pedido.nome }); // antes da busca, para não haver duas ao mesmo tempo
+    const { dados, uso, buscas, paginas } = await perguntar(pedido);
+    await banco(`caneca_facil_robo_pesquisas?id=eq.${linha.id}`, { achados: lerAchados(dados, paginas), uso: { ...uso, buscas } }, "PATCH");
+  } catch (erro) { console.error("[caneca-robo] pesquisa", erro); }
 }
 
 async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>) {
   const uso: unknown[] = [];
   const anotar = (mudancas: Pedido) => banco(`caneca_facil_robo?id=eq.${id}`, { ...mudancas, uso }, "PATCH");
   try {
-    const [recentes, [ajustes], artes, ideias, pedidas, [robo], pedidos] = await Promise.all([
+    const [recentes, [ajustes], artes, ideias, pedidas, [robo], pedidos, pesquisas] = await Promise.all([
       banco(`caneca_facil_robo?select=id,situacao,sorteio,titulo:ideia->>titulo,desenho:ideia->>desenho&id=neq.${id}&order=criado_em.desc&limit=80`),
       banco("caneca_facil_ajustes?select=dados&id=eq.1"),
       banco("caneca_facil_artes?select=id,titulo,modelo,excluida_em&order=criado_em.desc&limit=200"),
@@ -55,6 +74,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
       banco("caneca_facil_robo?select=id,pedida,situacao,sorteio,ideia&pedida=not.is.null&order=criado_em.desc&limit=1000"),
       banco("caneca_facil_robo_ajustes?select=publicar&id=eq.1"),
       banco("caneca_facil_pedidos?select=itens&teste=is.false&order=criado_em.desc&limit=100"),
+      opcoes.pesquisar ? banco(PESQUISAS) : [],
     ]);
     const config = normalizarConfig(ajustes?.dados);
     const categorias = categoriasDoRobo(config.categorias);
@@ -62,7 +82,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     const pedida = proximaIdeia(ideias, pedidas);
     // as reprovadas também contam como já tentadas, para não insistir no mesmo caminho
     const irmas = pedida ? pedidas.filter((p: Pedido) => p.pedida === pedida.id) : [];
-    const sorteio = sortear({ opcoes, pedida, irmas: irmas.map((i: Pedido) => i.sorteio), recentes: recentes.map((r: Pedido) => r.sorteio) });
+    const sorteio = sortear({ opcoes, pedida, achados: pesquisas.flatMap((p: Pedido) => p.achados), irmas: irmas.map((i: Pedido) => i.sorteio), recentes: recentes.map((r: Pedido) => r.sorteio) });
     const titulos = [...new Set([...recentes.filter((r: Pedido) => r.titulo).map((r: Pedido) => `${r.titulo}: ${String(r.desenho).slice(0, 90)}`), ...artes.filter((a: Pedido) => !a.excluida_em).slice(0, 80).map((a: Pedido) => a.titulo)])] as string[];
     await anotar({ sorteio, pedida: pedida?.id ?? null });
 
@@ -111,10 +131,28 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
   }
 }
 
-/** O relógio chama toda hora; `agora` é o botão do admin, que não espera o intervalo. */
-async function criar(pedido: Pedido, req: Request) {
+async function comChave(req: Request) {
   const [ajustes] = await banco("caneca_facil_robo_ajustes?select=chave,opcoes&id=eq.1");
   if (!ajustes || req.headers.get("x-robo") !== ajustes.chave) throw new Erro(403, "Só o relógio pode chamar.");
+  return ajustes;
+}
+
+/** Responde já e continua em segundo plano: a arte leva uns 2 minutos. */
+async function emSegundoPlano(trabalho: Promise<unknown>) {
+  const fundo = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+  if (fundo) fundo.waitUntil(trabalho); else await trabalho;
+}
+
+/** O botão do admin: no máximo uma pesquisa por hora. */
+async function pesquisar(_: Pedido, req: Request) {
+  await comChave(req);
+  await emSegundoPlano(pesquisarNovidades(1));
+  return { ok: true };
+}
+
+/** O relógio chama toda hora; `agora` é o botão do admin, que não espera o intervalo. */
+async function criar(pedido: Pedido, req: Request) {
+  const ajustes = await comChave(req);
   const opcoes = normalizarOpcoes(ajustes.opcoes);
   if (pedido.agora !== true) {
     const desde = new Date(Date.now() - (opcoes.intervalo * 60 - 15) * 60e3).toISOString();
@@ -122,10 +160,7 @@ async function criar(pedido: Pedido, req: Request) {
   }
   const id = await banco("rpc/caneca_facil_robo_vez", { p_limite: opcoes.limite });
   if (!id) throw new Erro(429, "O limite de hoje acabou.");
-  const trabalho = criarArte(id, opcoes);
-  // a arte leva cerca de um minuto: responde já e continua em segundo plano
-  const fundo = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
-  if (fundo) fundo.waitUntil(trabalho); else await trabalho;
+  await emSegundoPlano(Promise.all([criarArte(id, opcoes), opcoes.pesquisar && pesquisarNovidades()]));
   return { id };
 }
 
@@ -174,4 +209,4 @@ async function concluir(pedido: Pedido) {
   return { titulo: ideia.titulo };
 }
 
-atender({ criar, pendentes: comCracha(pendentes), concluir: comCracha(concluir) });
+atender({ criar, pesquisar, pendentes: comCracha(pendentes), concluir: comCracha(concluir) });

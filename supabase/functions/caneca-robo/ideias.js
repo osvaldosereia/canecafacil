@@ -12,9 +12,9 @@ const ANTES = 45;
 const PESOS = { Profissões: 20, "Amor e família": 20, Pets: 16, "Hobbies e paixões": 16, Infantil: 10, "Fé e espiritualidade": 8, "Festas e brindes": 10 };
 /** O que o cliente vai poder trocar, nas artes personalizáveis. */
 const TROCAS = [
-  [45, ["nome"], "um NOME de pessoa ou de pet em destaque"],
-  [22, ["personagem", "nome"], "o PERSONAGEM (o cliente manda a foto da pessoa ou do pet) e um NOME"],
-  [10, ["frase"], "a FRASE principal"],
+  [40, ["nome"], "um NOME de pessoa ou de pet em destaque"],
+  [34, ["personagem", "nome"], "o PERSONAGEM (o cliente manda a foto da pessoa ou do pet, que vira caricatura ou desenho no estilo da arte) e um NOME"],
+  [8, ["frase"], "a FRASE principal"],
   [8, ["nome", "data"], "um NOME e uma DATA ou número"],
 ];
 /** Composições que funcionam na faixa da caneca. A IA escolhe uma; as usadas há pouco ficam de fora. */
@@ -68,9 +68,10 @@ const um = (lista, acaso) => lista[Math.floor(acaso() * lista.length)];
  * Quem sorteia o assunto é o programa, e não a IA, que tende a repetir sempre os mesmos. O visual não é sorteado: a IA escolhe o que
  * combina com a ideia, entre os estilos e as composições que a loja não usou há pouco (`estilos` e `jeitos`).
  * `recentes`: sorteios anteriores, do mais novo para o mais antigo.
- * `opcoes`: os ajustes do admin (site/lib/robo.js). `pedida`: a ideia da equipe, no lugar do tema; `irmas`: os sorteios das artes que ela já teve.
+ * `opcoes`: os ajustes do admin (site/lib/robo.js). `achados`: o que o pesquisador trouxe; entram em boa parte dos sorteios.
+ * `pedida`: a ideia da equipe, no lugar do tema; `irmas`: os sorteios das artes que ela já teve.
  */
-export function sortear({ hoje = new Date(), recentes = [], opcoes = OPCOES_PADRAO, acaso = Math.random, pedida = null, irmas = [] } = {}) {
+export function sortear({ hoje = new Date(), recentes = [], opcoes = OPCOES_PADRAO, acaso = Math.random, pedida = null, irmas = [], achados = [] } = {}) {
   const usados = (chave, quantos) => new Set(recentes.slice(0, quantos).map((s) => s?.[chave]));
   const novos = (lista, usadas) => { const l = lista.filter((c) => !usadas.has(c.nome)); return l.length ? l : lista; };
   const temas = usados("tema", 60);
@@ -79,7 +80,10 @@ export function sortear({ hoje = new Date(), recentes = [], opcoes = OPCOES_PADR
   let grupos = Object.keys(PESOS).filter((g) => opcoes.temas.includes(g));
   const comDatas = datas.length > 0 && opcoes.temas.includes("Datas comemorativas");
   if (!grupos.length && !comDatas) grupos = Object.keys(PESOS); // só datas, e nenhuma está perto
-  const tema = pedida ? { nome: pedida.texto, texto: pedida.texto } : comDatas && (!grupos.length || acaso() < 0.3) ? um(novos(datas, usados("tema", 6)), acaso)
+  const novidades = achados.filter((a) => opcoes.temas.includes(a.grupo) && !recentes.some((r) => r?.tema === a.assunto));
+  const novidade = !pedida && novidades.length > 0 && acaso() < 0.45 ? um(novidades, acaso) : null;
+  const tema = pedida ? { nome: pedida.texto, texto: pedida.texto }
+    : novidade ? { nome: novidade.assunto, texto: `${novidade.assunto}. Para: ${novidade.publico}. Visual em alta, se combinar: ${novidade.visual}` } : comDatas && (!grupos.length || acaso() < 0.3) ? um(novos(datas, usados("tema", 6)), acaso)
     : um(novos(comandos(comPeso(grupos, (g) => PESOS[g], acaso)), temas), acaso);
   const daIdeia = (chave) => irmas.map((s) => s?.[chave]);
   const livres = (nomes, chave, quantos) => novos(nomes.map((nome) => ({ nome })), new Set([...usados(chave, quantos), ...daIdeia(chave)])).map((c) => c.nome);
@@ -91,7 +95,7 @@ export function sortear({ hoje = new Date(), recentes = [], opcoes = OPCOES_PADR
   const [, campos, troca] = trocam * 100 < opcoes.personalizaveis * ultimas.length || acaso() * 100 < opcoes.personalizaveis ? comPeso(TROCAS, ([p]) => p, acaso) : [0, [], ""];
   const nomes = novos(NOMES.map((nome) => ({ nome })), usados("pessoa", 30)), pets = novos(NOMES_DE_PET.map((nome) => ({ nome })), usados("pet", 15));
   return {
-    tema: tema.nome, pedida: Boolean(pedida), assunto: tema.texto, campos, troca, pessoa: um(nomes, acaso).nome, pet: um(pets, acaso).nome,
+    tema: tema.nome, pedida: Boolean(pedida), pesquisado: Boolean(novidade), assunto: tema.texto, campos, troca, pessoa: um(nomes, acaso).nome, pet: um(pets, acaso).nome,
     estilos, jeitos, surpresa: um(livres(todos, "estilo", 20), acaso),
   };
 }
@@ -191,7 +195,7 @@ export function lerIdeia(r, { sorteio, categorias }) {
   for (const c of campos) {
     if (TIPOS[c.tipo].letras && !ideia.textos.some((t) => letras(t).includes(letras(c.atual)))) ideia.textos.push(curto(c.atual, 120));
   }
-  ideia.campos = normalizarCampos(campos.map((c, i) => ({ ...c, id: `r${i + 1}`, obrigatorio: c.tipo !== "personagem" || campos.length === 1, resposta: "ambos", area: null })));
+  ideia.campos = normalizarCampos(campos.map((c, i) => ({ ...c, id: `r${i + 1}`, obrigatorio: true, resposta: "ambos", area: null })));
   return ideia;
 }
 
