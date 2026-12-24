@@ -224,7 +224,7 @@ export function pedidoDaRevisao(ideia, naVitrine = 0) {
       `3. "nota" de 0 a 10: beleza, clareza da ideia e vontade de comprar. 7 é boa para vender. "interesse" de 0 a 10: numa página com cem canecas, o olho para nesta? 5 é correta mas comum, igual a tantas; 8 chama e dá vontade de mostrar a alguém. Não seja gentil. Os textos são conferidos à parte: não desconte por frase diferente da descrição. A ideia era: ${ideia.titulo}. ${ideia.desenho}`,
       '4. "problemas": os defeitos que viu, em frases curtas. Vazio se não há.',
       ideia.campos.length
-        ? `5. "areas": a caixa que cobre por inteiro cada item abaixo, sem pegar os vizinhos, em milésimos da imagem (0 a 1000; x da esquerda para a direita, y de cima para baixo). Não ponha o que não achar.\n${ideia.campos.map((c, i) => `campo ${i + 1}: ${TIPOS[c.tipo].letras ? "o texto" : "o personagem"} "${c.atual}"`).join("\n")}`
+        ? `5. "areas": a caixa que cobre por inteiro cada item abaixo, sem pegar os vizinhos, em milésimos da imagem (0 a 1000; x da esquerda para a direita, y de cima para baixo). Não ponha o que não achar.\n${ideia.campos.map((c, i) => `campo ${i + 1}: ${TIPOS[c.tipo].letras ? `o texto "${c.atual}"` : `a pessoa ou o bicho principal da arte, mesmo que não seja bem assim: ${c.atual}`}`).join("\n")}`
         : '5. "areas": vazio.',
       naVitrine > 0
         ? '6. "parecida": as outras imagens são canecas que a loja já tem e servem só para esta pergunta. Um cliente diria que a primeira é quase igual a alguma delas, por ter a mesma cena, a mesma frase ou o mesmo desenho, composição e cores juntos? Só o assunto ou só o estilo em comum não conta.'
@@ -245,7 +245,8 @@ export function motivoDaRecusa(ideia, r, notaMinima = OPCOES_PADRAO.nota) {
   if (r.parecida) return "Parecida demais com outra caneca da loja";
   if (r.cortado) return "Tem parte importante cortada";
   if (r.defeito_no_desenho) return "Defeito no desenho" + (r.problemas?.[0] ? `: ${r.problemas[0]}` : "");
-  const falta = (ideia.campos ?? []).find((c, i) => !(r.areas ?? []).some((a) => a.campo === i + 1 && caixaBoa(a)));
+  // personagem sem lugar marcado ainda dá para trocar: a arte inteira vai junto da foto
+  const falta = (ideia.campos ?? []).find((c, i) => TIPOS[c.tipo]?.letras && !(r.areas ?? []).some((a) => a.campo === i + 1 && caixaBoa(a)));
   if (falta) return `Não apareceu na arte o que o cliente troca: ${falta.rotulo}`;
   if (r.interesse < notaMinima - 1) return "Correta, mas comum demais" + (r.problemas?.[0] ? `: ${r.problemas[0]}` : "");
   return r.nota >= notaMinima ? "" : `Nota ${r.nota}` + (r.problemas?.[0] ? `: ${r.problemas[0]}` : "");

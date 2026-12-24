@@ -137,7 +137,8 @@ test("revisor: escrita errada, defeito ou nota baixa não passam", () => {
   assert.match(motivoDaRecusa(ideia, boa({ texto_lido: ["O sofa é do Tico"] })), /Texto errado/);
   assert.match(motivoDaRecusa(ideia, boa({ cortado: true })), /cortada/);
   assert.match(motivoDaRecusa(ideia, boa({ marca_ou_famoso: true })), /marca/);
-  assert.match(motivoDaRecusa({ ...ideia, campos: [{ rotulo: "Seu pet" }] }, boa()), /Não apareceu.*Seu pet/);
+  assert.match(motivoDaRecusa({ ...ideia, campos: [{ tipo: "nome", rotulo: "Nome do pet" }] }, boa()), /Não apareceu.*Nome do pet/);
+  assert.equal(motivoDaRecusa({ ...ideia, campos: [{ tipo: "personagem", rotulo: "Seu pet" }] }, boa()), "");
   assert.match(motivoDaRecusa(ideia, boa({ nota: 6, problemas: ["sem graça"] })), /Nota 6: sem graça/);
   assert.match(motivoDaRecusa(ideia, boa({ interesse: 5 })), /comum demais/);
 });
