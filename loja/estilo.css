@@ -79,7 +79,7 @@ nav{display:none}.capa .dentro{grid-template-columns:1fr;padding-top:34px}.trio{
 .capa p{max-width:none;font-size:18px}.capa .forte{width:100%}
 .fatos .dentro{grid-template-columns:1fr 1fr}.grade{grid-template-columns:1fr 1fr;gap:22px 14px}
 .topo-sec input{max-width:none}.par,.duv,.prod,footer .dentro{grid-template-columns:minmax(0,1fr)}
-.palco{position:static;margin-inline:calc(-1*max(20px,3vw));border-radius:0}.giro{width:min(86%,400px)}
+.palco{position:relative;top:0;margin-inline:calc(-1*max(20px,3vw));border-radius:0}.giro{width:min(86%,400px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .campo{display:grid;gap:8px}.campo>small{color:var(--suave);font-size:14px;margin-top:-5px}
