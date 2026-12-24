@@ -7,8 +7,9 @@ import { base64ParaBlob, blobParaBase64, marcarAreas, prepararInspiracao } from 
 import { pixelsDaArte } from "./lib/medidas.js";
 import { TIPOS, erroNasRespostas, montarPersonalizacao } from "./lib/modelo.js";
 import { chamar, urlArquivo } from "./lib/nuvem.js";
+import { abrirCarrinho, ajustarQtd, artesDoModelo, emReais, guardaNoAparelho, guardar, itensDoCarrinho, resumir } from "./carrinho.js";
 
-const PRECO = (29.9).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const PRECO = emReais(resumir([{ qtd: 1 }]).total);
 const CORES = ["#ffd25e", "#f7b6c8", "#a9cdfb", "#b9e3a4", "#f5a27a", "#9fd8d2", "#eadcc9"];
 const TENTATIVAS = 3;
 
@@ -145,7 +146,7 @@ function carregarModelos() {
 }
 
 // ---------- personalização ----------
-let aberto = null; // { modelo, respostas, versoes, escolhida, restantes, cena, angulo, tela }
+let aberto = null; // { modelo, respostas, versoes: [{ registro, url }], escolhida, restantes, cena, angulo, tela }
 
 function fecharModelo() {
   if (!aberto) return;
@@ -192,6 +193,34 @@ function campoFoto(a, r, rotulo) {
   return el("div", { class: "foto" }, previa, el("label", { class: "bt" }, "Escolher foto", entrada), nome, tirar);
 }
 
+/** Menos, quantidade e mais. */
+function seletor(qtd, aoMudar, nome) {
+  const saida = el("output", {}, String(qtd));
+  const mudar = (passo) => {
+    const nova = ajustarQtd(qtd + passo);
+    if (nova === qtd) return;
+    qtd = nova;
+    saida.textContent = qtd;
+    aoMudar(qtd);
+  };
+  return el("div", { class: "qtd", role: "group", "aria-label": `Quantidade: ${nome}` },
+    el("button", { type: "button", "aria-label": "Menos", onclick: () => mudar(-1) }, "−"), saida,
+    el("button", { type: "button", "aria-label": "Mais", onclick: () => mudar(1) }, "+"));
+}
+
+async function colocarNoCarrinho(a) {
+  if (a.ocupado) return;
+  if (!a.tela.confere.checked) { recado("Confira os nomes e marque a caixinha antes de continuar."); return; }
+  const { registro } = a.escolhida;
+  if (a.cena && !registro.foto) {
+    girar(a, a.cena.anguloDe(umLado(a.modelo.medidas) ? 0.5 : 0.25));
+    registro.foto = await paraBlob(a.cena.canvas).catch(() => null);
+  }
+  registro.qtd = ajustarQtd(registro.qtd + a.qtd);
+  await guardar(registro);
+  location.hash = "carrinho";
+}
+
 function telaDoModelo(a) {
   const { modelo } = a;
   const t = (a.tela = {});
@@ -213,9 +242,8 @@ function telaDoModelo(a) {
   t.confere = el("input", { type: "checkbox" });
   t.pronto = el("div", { class: "ok", hidden: true }, el("h3", {}, "Ficou do seu jeito?"), t.versoes,
     el("label", { class: "check" }, t.confere, "Conferi os nomes e aprovo esta arte para impressão."),
-    el("button", { class: "escuro largo", type: "button", onclick: () => recado(t.confere.checked
-      ? "Arte aprovada! O carrinho entra na próxima etapa da loja."
-      : "Confira os nomes e marque a caixinha antes de continuar.") }, "Quero esta caneca"));
+    el("div", { class: "lin" }, seletor(1, (n) => { a.qtd = n; }, modelo.titulo),
+      el("button", { class: "escuro largo", type: "button", onclick: () => colocarNoCarrinho(a) }, "Colocar no carrinho")));
   $("#personalizar").replaceChildren(
     el("a", { class: "volta", href: "#modelos" }, "Voltar aos modelos"),
     el("div", { class: "prod" },
@@ -291,7 +319,7 @@ function renderVersoes(a) {
 async function escolher(a, versao) {
   a.escolhida = versao;
   renderVersoes(a);
-  await vestirCaneca(a, versao.blob, versao.url);
+  await vestirCaneca(a, versao.registro.arte, versao.url);
 }
 
 function mostrarErro(a, texto) {
@@ -301,7 +329,7 @@ function mostrarErro(a, texto) {
 
 async function gerar(a) {
   if (a.ocupado) return;
-  const { personalizar, medidas, arte: caminho, id } = a.modelo;
+  const { personalizar, medidas, arte: caminho, id, titulo } = a.modelo;
   const problema = erroNasRespostas(personalizar, a.respostas)
     || (!a.tela.linhaAceite.hidden && !a.tela.aceite.checked ? "Marque que podemos usar a foto." : "");
   mostrarErro(a, problema);
@@ -311,6 +339,8 @@ async function gerar(a) {
   a.tela.gerando.hidden = false;
   a.tela.giro.scrollIntoView({ block: "center", behavior: "smooth" });
   const inicio = Date.now();
+  const resumo = personalizar.map((c) => [c.rotulo, a.respostas[c.id].texto.trim() || (a.respostas[c.id].foto ? "foto enviada" : "")])
+    .filter(([, valor]) => valor).map(([rotulo, valor]) => `${rotulo}: ${valor}`);
   const relogio = setInterval(() => { a.tela.andamento.style.width = `${95 * (1 - Math.exp((inicio - Date.now()) / 22000))}%`; }, 300);
   try {
     const { marcas, fotos: enviadas, original } = montarPersonalizacao(personalizar, a.respostas);
@@ -322,10 +352,14 @@ async function gerar(a) {
       imagens: await Promise.all(blobs.map(blobParaBase64)),
       tamanho: pixelsDaArte(medidas.largura, medidas.altura).tamanho,
     });
-    if (a !== aberto) return;
     a.restantes = r.restantes;
-    const blob = base64ParaBlob(r.imagem, r.tipo);
-    const versao = { blob, url: URL.createObjectURL(blob) };
+    const registro = {
+      id: crypto.randomUUID(), modelo: id, titulo, resumo, medidas, criada: Date.now(), qtd: 0,
+      arte: base64ParaBlob(r.imagem, r.tipo), foto: null,
+    };
+    await guardar(registro);
+    if (a !== aberto) return;
+    const versao = { registro, url: URL.createObjectURL(registro.arte) };
     a.versoes.push(versao);
     await escolher(a, versao);
     recado("Pronta! Arraste a caneca para girar.");
@@ -355,34 +389,101 @@ async function abrirModelo(id) {
   try { await carregarModelos(); } catch { location.hash = "modelos"; return; }
   if (location.hash !== `#modelo/${id}`) return;
   const modelo = modelos.find((m) => m.id === id);
-  if (!modelo) { recado("Este modelo saiu da loja."); location.hash = "modelos"; return; }
-  const a = (aberto = { modelo, respostas: {}, versoes: [], fotos: [], escolhida: null, restantes: null, cena: null, angulo: 0, ocupado: false });
+  if (!modelo) { location.replace("#modelos"); setTimeout(recado, 100, "Este modelo saiu da loja."); return; }
+  const a = (aberto = { modelo, respostas: {}, versoes: [], fotos: [], escolhida: null, restantes: null, cena: null, angulo: 0, qtd: 1, ocupado: false });
   document.title = `${modelo.titulo} | Caneca Fácil`;
   telaDoModelo(a);
   renderTentativas(a);
   $("h1", $("#personalizar")).focus({ preventScroll: true });
   lerTentativas(a);
-  try { await vestirCaneca(a, await baixarArte(modelo.arte), urlArquivo(modelo.arte)); }
+  // artes já criadas neste aparelho voltam, mesmo que a página tenha sido fechada
+  a.versoes = artesDoModelo(id).map((registro) => ({ registro, url: URL.createObjectURL(registro.arte) }));
+  try {
+    if (a.versoes.length) { renderTentativas(a); await escolher(a, a.versoes.at(-1)); }
+    else await vestirCaneca(a, await baixarArte(modelo.arte), urlArquivo(modelo.arte));
+  }
   catch (erro) { if (a === aberto) mostrarErro(a, erro.message); }
+}
+
+// ---------- carrinho ----------
+let fotosDoCarrinho = [];
+
+function renderSacola() {
+  const { quantas } = resumir(itensDoCarrinho());
+  $("#quantas").textContent = quantas;
+  $("#sacola").setAttribute("aria-label", quantas === 1 ? "Carrinho, 1 caneca" : `Carrinho, ${quantas} canecas`);
+}
+
+function linhaDoCarrinho(item) {
+  const url = URL.createObjectURL(item.foto || item.arte);
+  fotosDoCarrinho.push(url);
+  const valor = el("strong", {}, emReais(resumir([item]).total));
+  return el("li", { class: "item" },
+    el("img", { src: url, alt: "", class: item.foto ? null : "plana" }),
+    el("div", {}, el("h3", {}, item.titulo), item.resumo.map((r) => el("p", {}, r)),
+      el("div", { class: "lin" },
+        seletor(item.qtd, (n) => { item.qtd = n; guardar(item); valor.textContent = emReais(resumir([item]).total); renderResumo(); }, item.titulo),
+        el("button", { type: "button", class: "simples", "aria-label": `Tirar do carrinho: ${item.titulo}`, onclick: () => { item.qtd = 0; guardar(item); renderCarrinho(); } }, "Tirar"))),
+    valor);
+}
+
+function renderResumo() {
+  const { quantas, total, falta, progresso } = resumir(itensDoCarrinho());
+  renderSacola();
+  $("#resumo").replaceChildren(
+    el("h2", {}, "Resumo"),
+    el("p", {}, ...(falta ? ["Faltam ", el("strong", {}, emReais(falta)), " para o frete grátis"] : [el("strong", {}, "Você ganhou frete grátis")])),
+    el("div", { class: "meta" }, el("i", { style: `width:${progresso * 100}%` })),
+    el("div", { class: "l" }, el("span", {}, quantas === 1 ? "1 caneca" : `${quantas} canecas`), el("span", {}, emReais(total))),
+    el("div", { class: "l" }, el("span", {}, "Frete"), el("span", {}, falta ? "a calcular" : "Grátis")),
+    el("div", { class: "l tot" }, el("span", {}, falta ? "Total sem o frete" : "Total"), el("span", {}, emReais(total))),
+    el("button", { type: "button", class: "forte largo", onclick: () => recado("A loja está em teste: a finalização da compra entra nas próximas etapas.") }, "Finalizar compra"));
+}
+
+function renderCarrinho() {
+  for (const u of fotosDoCarrinho) URL.revokeObjectURL(u);
+  fotosDoCarrinho = [];
+  const itens = itensDoCarrinho();
+  $("#carrinho").replaceChildren(itens.length
+    ? el("div", { class: "duas" },
+      el("div", {}, el("h1", { tabindex: "-1" }, "Seu carrinho"), el("ul", { class: "itens" }, itens.map(linhaDoCarrinho)),
+        el("a", { class: "volta", href: "#modelos" }, "Adicionar outra caneca"),
+        el("p", { class: "tent" }, guardaNoAparelho() ? "O carrinho fica guardado neste aparelho." : "Este navegador não guarda o carrinho: se fechar a página, ele se perde.")),
+      el("aside", { class: "resumo", id: "resumo" }))
+    : el("div", { class: "sec vazio" }, el("h1", { tabindex: "-1" }, "Seu carrinho está vazio"),
+      el("p", {}, "Escolha um modelo e personalize em poucos minutos."), el("a", { class: "bt forte", href: "#modelos" }, "Ver modelos")));
+  if (itens.length) renderResumo();
+  else renderSacola();
 }
 
 // ---------- navegação ----------
 const titulo = document.title;
 function navegar() {
+  $("#recado").hidden = true;
   const destino = location.hash.slice(1);
   const id = destino.startsWith("modelo/") && destino.slice(7);
-  const mudou = $("#personalizar").hidden === Boolean(id);
-  $("#inicio").hidden = Boolean(id);
+  const noCarrinho = destino === "carrinho";
+  const mudou = $("#inicio").hidden;
+  $("#inicio").hidden = Boolean(id) || noCarrinho;
   $("#personalizar").hidden = !id;
+  $("#carrinho").hidden = !noCarrinho;
   if (id) { scrollTo(0, 0); abrirModelo(id); return; }
   fecharModelo();
-  document.title = titulo;
+  document.title = noCarrinho ? "Carrinho | Caneca Fácil" : titulo;
+  if (noCarrinho) {
+    renderCarrinho();
+    scrollTo(0, 0);
+    $("h1", $("#carrinho")).focus({ preventScroll: true });
+    return;
+  }
   if (mudou || !destino) (document.getElementById(destino) || document.body).scrollIntoView();
 }
 
 $("#busca").addEventListener("input", (e) => { busca = e.target.value; renderVitrine(); });
 addEventListener("hashchange", navegar);
-// evita perder uma arte criada ao fechar a página sem querer
-addEventListener("beforeunload", (e) => { if (aberto?.versoes.length || aberto?.ocupado) e.preventDefault(); });
+// evita perder uma arte ao fechar a página sem querer
+addEventListener("beforeunload", (e) => { if (aberto?.ocupado || (aberto?.versoes.length && !guardaNoAparelho())) e.preventDefault(); });
+await abrirCarrinho();
+renderSacola();
 navegar();
 carregarModelos().catch(() => {});

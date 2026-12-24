@@ -79,4 +79,5 @@ Fica em `loja/` e usa as bibliotecas de `site/lib` e `site/vendor`. `npm run loj
 - **Vitrine:** as artes marcadas como modelo no admin. Enquanto não há nenhuma, aparecem os exemplos da função `caneca-loja`.
 - **Personalização:** a função `caneca-loja` monta o pedido no servidor. Limites por dia: 3 por aparelho, 9 por conexão e 60 na loja toda, contados em `caneca_facil_loja_uso`. O IP entra embaralhado. Quando a IA falha, a tentativa volta. A foto do cliente não é guardada.
 - `modelo.js` e `texto.js` da função são cópias de `site/lib`: mudou lá, copie para cá (um teste confere).
-- Falta: carrinho, frete (Melhor Envio), pedidos, login do admin e pagamento.
+- **Carrinho:** as artes criadas e o carrinho ficam só no aparelho do cliente (`loja/carrinho.js`, IndexedDB). Arte fora do carrinho some em 7 dias.
+- Falta: frete (Melhor Envio), pedidos, login do admin e pagamento.

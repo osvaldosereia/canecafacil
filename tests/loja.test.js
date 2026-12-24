@@ -95,3 +95,14 @@ test("pedido inválido, limite e origem de fora não chegam à IA", async () => 
   assert.equal((await pedir(pedido(), "https://outro.example")).status, 403);
   assert.equal(chamadas.length, 0);
 });
+
+test("carrinho: 10 canecas dão R$ 299,00 e frete grátis; rascunho vence, item do carrinho não", async () => {
+  const { resumir, ajustarQtd, venceu, emReais } = await import("../loja/carrinho.js");
+  assert.deepEqual(resumir([{ qtd: 1 }, { qtd: 2 }]), { quantas: 3, total: 8970, falta: 20930, progresso: 0.3 });
+  assert.equal(resumir([{ qtd: 9 }]).falta, 2990);
+  assert.deepEqual(resumir([{ qtd: 10 }]), { quantas: 10, total: 29900, falta: 0, progresso: 1 });
+  assert.match(emReais(29900), /R\$\s299,00/);
+  assert.deepEqual([0, 5, 200, NaN].map(ajustarQtd), [1, 5, 99, 1]);
+  const antiga = { criada: 0 };
+  assert.ok(venceu({ ...antiga, qtd: 0 }, 8 * 864e5) && !venceu({ ...antiga, qtd: 1 }, 8 * 864e5) && !venceu({ ...antiga, qtd: 0 }, 6 * 864e5));
+});
