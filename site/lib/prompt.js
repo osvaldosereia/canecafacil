@@ -9,6 +9,14 @@ const SOLTA = [
   "A continuous strip of plain, empty pure white runs along all four edges, about 5% of the canvas height wide or more. The outer silhouette is organic and irregular, with loose elements and soft fades into the white: never a straight cut, rectangle, frame, border or outline.",
 ].join(" ");
 
+// Como a arte solta, mas a cena pode se apoiar na borda de baixo.
+const BASE = [
+  "ORGANIC EDGES (most important composition rule): the artwork must blend into the white ceramic, as if it had been painted directly on the mug. The canvas is pure white (#FFFFFF) and the white is part of the design. On the LEFT, RIGHT and TOP the art finishes by itself, before the edge, with a beautiful irregular silhouette that suits the style: branches, leaves, flowers, clouds, smoke, light, stars, ribbons, brush strokes, ink or watercolor fading into white. Leave plain empty white along those three edges, at least 4% of the canvas width at the left and right and 5% of the height at the top.",
+  "Never: a rectangle, panel, frame, border line, colored background reaching the left, right or top edge, a straight cut, or an element sliced at those three sides. If the instructions ask for a background color, pattern or scenery, make it a loose organic shape behind the subject that dissolves into the white.",
+  "Only the BOTTOM edge is free: ground, foliage, clothing or a half-length figure may run off it naturally; anything else that does not run off it ends softly in white.",
+  "The finish is deliberate and rich, with details that get lighter and sparser toward the ends, and it links the picture and the text into one harmonious composition. Never a lonely thin line used as a decoration or divider.",
+].join(" ");
+
 const FRASE = "TEXT: you write the phrase. Study the attached image (or the requested theme) and create ONE short original phrase of 3 to 8 words in natural, correct Brazilian Portuguese, with accents, that fits its subject and emotion perfectly. Make it warm, clever and giftable, not a generic cliché. Never copy, translate or reuse words, names or phrases that appear in the image. Letter it large and legible, as part of the design. If the instructions also give an exact text, write it exactly as given too. No other text.";
 
 const RELEITURA = [
@@ -32,10 +40,10 @@ export function montarPromptArte({ comandos = [], extra = "", arte, pixels, insp
   const partes = [
     "Create ONE flat, print-ready artwork for sublimation printing on a white ceramic 350 ml (11 oz) mug.",
     ...(releitura && inspiracoes > 0 ? [RELEITURA] : []),
-    `FORMAT: a single horizontal wrap-around band, ${pixels.largura} x ${pixels.altura} px, printed at ${formatarCm(arte.largura)} x ${formatarCm(arte.altura)} cm. ${solta ? "The design spreads along the whole band but stays loose on white, never reaching the edges." : "The design fills the whole canvas edge to edge: no border, no frame, no margins painted in, no rounded corners."}`,
+    `FORMAT: a single horizontal wrap-around band, ${pixels.largura} x ${pixels.altura} px, printed at ${formatarCm(arte.largura)} x ${formatarCm(arte.altura)} cm. ${solta === "base" ? "The design spreads along the band and dissolves organically into the white at the left, right and top; it may rest on the bottom edge." : solta ? "The design spreads along the whole band but stays loose on white, never reaching the edges." : "The design fills the whole canvas edge to edge: no border, no frame, no margins painted in, no rounded corners."}`,
     "OUTPUT IS ONLY THE ARTWORK: never draw a mug, mockup, hands, table, room, paper sheet, shadows of a product or a preview scene. Never make a collage, contact sheet or several alternative versions.",
     `HOW THE MUG SHOWS IT: the band wraps around the mug. The left half is seen on one side, the right half on the other side, and both short ends meet behind the handle. ${solta ? "Compose it so each half looks complete and attractive on its own; the two short ends are both plain white, so they join naturally." : "Compose it so each half looks complete and attractive on its own, and the left and right ends join smoothly (continuous background, nothing cut in half at the ends)."}`,
-    solta ? SOLTA : "SAFE AREA: keep faces, main subjects and every letter at least 10 mm away from the left and right ends and 6 mm away from the top and bottom edges. Backgrounds and decorative patterns may run to the edges (bleed).",
+    solta === "base" ? BASE : solta ? SOLTA : "SAFE AREA: keep faces, main subjects and every letter at least 10 mm away from the left and right ends and 6 mm away from the top and bottom edges. Backgrounds and decorative patterns may run to the edges (bleed).",
     "PRINT QUALITY: crisp clean shapes, rich but printable colors, strong contrast, no tiny details that disappear when printed, no noise, no watermark, no signature, no UI elements.",
     criarFrase ? FRASE : "TEXT: write only the text explicitly requested in the instructions below, spelled exactly as given (Brazilian Portuguese, with accents). If no text is requested, the art has no text at all.",
   ];

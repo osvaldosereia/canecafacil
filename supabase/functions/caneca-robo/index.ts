@@ -150,7 +150,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     const medidas = { ...PADRAO.arte, ...config.arte };
     const pixels = pixelsDaArte(medidas.largura, medidas.altura);
     const pedidoDaArte = {
-      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia), arte: medidas, pixels, ...(inspiracao ? { inspiracoes: 1, usar: "perto" } : {}) }) + "\n\n" + tamanhoDoTexto(visual) + "\n\n" + ACABAMENTO,
+      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia), arte: medidas, pixels, solta: "base", ...(inspiracao ? { inspiracoes: 1, usar: "perto" } : {}) }) + "\n\n" + tamanhoDoTexto(visual) + "\n\n" + ACABAMENTO,
       size: pixels.tamanho, output_format: "webp", output_compression: 95, background: "opaque", n: 1,
     };
     const r = inspiracao ? await openai("images/edits", await comInspiracao(pedidoDaArte, inspiracao)) : await openai("images/generations", pedidoDaArte);

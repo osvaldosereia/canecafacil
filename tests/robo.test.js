@@ -154,6 +154,10 @@ test("imagem de inspiração: o robô lê, planeja perto dela e a manda em todas
   assert.match(body.get("prompt"), /LETTERS: every letter is one complete, solid shape/);
   assert.match(motivoDaRecusa({ textos: [] }, boa({ letras_falhadas: true, problemas: ["Riscos em Sofia"] })), /Letras com falhas: Riscos em Sofia/);
   assert.match(body.get("prompt"), /no wider than 32%/);
+  assert.match(body.get("prompt"), /ORGANIC EDGES/);
+  assert.doesNotMatch(body.get("prompt"), /fills the whole canvas|WHITE EDGES|may run to the edges/);
+  assert.ok(perguntas.slice(0, 3).every(([{ text }]) => /ACABAMENTO DAS BORDAS/.test(text)));
+  assert.match(motivoDaRecusa({ textos: [] }, boa({ borda_dura: true })), /Laterais ou topo sem acabamento/);
   assert.match(tamanhoDoTexto({ jeito: "letras grandes como protagonistas, com poucos desenhos em volta" }), /lettering leads/);
   assert.match(motivoDaRecusa({ textos: [] }, boa({ texto_exagerado: true })), /Texto grande demais/);
   assert.match(motivoDaRecusa({ textos: [] }, boa({ partes_falhadas: true })), /Partes da arte/);
