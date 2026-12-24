@@ -28,7 +28,7 @@ input,textarea,select{font:16px Figtree,sans-serif;width:100%;min-height:48px;bo
 .capa h1{margin-bottom:16px}.capa p{font-size:19px;max-width:30ch;margin-bottom:26px;font-weight:500}
 .capa .forte{background:var(--tinta);border-color:var(--tinta)}
 .trio{position:relative;height:540px}
-.trio img{position:absolute}
+.trio img{position:absolute;height:auto}
 .trio .a{width:74%;left:16%;top:17%;z-index:2}.trio .b{width:47%;left:-7%;top:4%}.trio .c{width:47%;right:-11%;top:2%}
 .fatos{background:var(--sol)}
 .fatos .dentro{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;padding-block:22px}
