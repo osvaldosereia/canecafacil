@@ -70,6 +70,7 @@ const PRONTOS = {
     ["Desenho + frase", "Desenho de um lado e frase do outro lado"],
     ["Faixa contínua", "Cena contínua dando a volta na caneca, sem emendas aparentes"],
     ["Padrão repetido", "Padrão repetido (estampa corrida) cobrindo toda a arte com os elementos do tema"],
+    ["Bordas sem corte", "Nada encosta no limite da arte: desenhos, letras, manchas e enfeites aparecem inteiros e terminam antes das quatro bordas, com acabamento solto e suave e só branco liso em volta, sem moldura nem linha de contorno"],
     ["Minimalista", "Composição minimalista, poucos elementos e muito respiro"],
     ["Cheia de elementos", "Composição rica, com muitos elementos pequenos do tema ao redor do principal"],
     ["Selo redondo", "Desenho principal dentro de um selo ou emblema redondo"],
@@ -254,6 +255,9 @@ const apelido = (t) => semAcento(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g
 
 export const BIBLIOTECA = Object.entries(PRONTOS).flatMap(([grupo, itens]) =>
   itens.map(([nome, texto]) => ({ id: `p-${apelido(grupo)}-${apelido(nome)}`, nome, texto, grupo })));
+
+/** Marcado, o prompt troca as regras que mandam preencher a arte até a borda (vale também se a equipe editou o comando). */
+export const semCorte = (comandos) => comandos.some((c) => (c.base || c.id) === "p-composicao-bordas-sem-corte");
 
 /** Nomes atuais das categorias prontas (a equipe pode ter renomeado). */
 const nomeDoGrupo = (config, grupo) => config.gruposNomes?.[grupo] ?? grupo;

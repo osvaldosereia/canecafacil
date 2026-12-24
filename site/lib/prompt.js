@@ -3,16 +3,22 @@
 import { formatarCm } from "./medidas.js";
 import { soletrar } from "./texto.js";
 
-export function montarPromptArte({ comandos = [], extra = "", arte, pixels, inspiracoes = 0 }) {
+// Arte solta no branco: nada chega à borda, então nada parece cortado.
+const SOLTA = [
+  "WHITE EDGES (most important rule): the design is an isolated vignette floating on a pure white (#FFFFFF) canvas. Every element is COMPLETE and ends before the edge: no flower, leaf, animal, letter, splash, stain, texture or color wash touches or is cropped by any of the four edges.",
+  "A continuous strip of plain, empty pure white runs along all four edges, about 5% of the canvas height wide or more. The outer silhouette is organic and irregular, with loose elements and soft fades into the white: never a straight cut, rectangle, frame, border or outline.",
+].join(" ");
+
+export function montarPromptArte({ comandos = [], extra = "", arte, pixels, inspiracoes = 0, solta = false }) {
   const instrucoes = [...comandos, extra]
     .map((t) => String(t || "").trim())
     .filter(Boolean);
   const partes = [
     "Create ONE flat, print-ready artwork for sublimation printing on a white ceramic 350 ml (11 oz) mug.",
-    `FORMAT: a single horizontal wrap-around band, ${pixels.largura} x ${pixels.altura} px, printed at ${formatarCm(arte.largura)} x ${formatarCm(arte.altura)} cm. The design fills the whole canvas edge to edge: no border, no frame, no margins painted in, no rounded corners.`,
+    `FORMAT: a single horizontal wrap-around band, ${pixels.largura} x ${pixels.altura} px, printed at ${formatarCm(arte.largura)} x ${formatarCm(arte.altura)} cm. ${solta ? "The design spreads along the whole band but stays loose on white, never reaching the edges." : "The design fills the whole canvas edge to edge: no border, no frame, no margins painted in, no rounded corners."}`,
     "OUTPUT IS ONLY THE ARTWORK: never draw a mug, mockup, hands, table, room, paper sheet, shadows of a product or a preview scene. Never make a collage, contact sheet or several alternative versions.",
-    "HOW THE MUG SHOWS IT: the band wraps around the mug. The left half is seen on one side, the right half on the other side, and both short ends meet behind the handle. Compose it so each half looks complete and attractive on its own, and the left and right ends join smoothly (continuous background, nothing cut in half at the ends).",
-    "SAFE AREA: keep faces, main subjects and every letter at least 10 mm away from the left and right ends and 6 mm away from the top and bottom edges. Backgrounds and decorative patterns may run to the edges (bleed).",
+    `HOW THE MUG SHOWS IT: the band wraps around the mug. The left half is seen on one side, the right half on the other side, and both short ends meet behind the handle. ${solta ? "Compose it so each half looks complete and attractive on its own; the two short ends are both plain white, so they join naturally." : "Compose it so each half looks complete and attractive on its own, and the left and right ends join smoothly (continuous background, nothing cut in half at the ends)."}`,
+    solta ? SOLTA : "SAFE AREA: keep faces, main subjects and every letter at least 10 mm away from the left and right ends and 6 mm away from the top and bottom edges. Backgrounds and decorative patterns may run to the edges (bleed).",
     "PRINT QUALITY: crisp clean shapes, rich but printable colors, strong contrast, no tiny details that disappear when printed, no noise, no watermark, no signature, no UI elements.",
     "TEXT: write only the text explicitly requested in the instructions below, spelled exactly as given (Brazilian Portuguese, with accents). If no text is requested, the art has no text at all.",
   ];
@@ -48,13 +54,13 @@ export function montarPromptMockup(lado, referencia = true) {
 }
 
 /** Um só lado da caneca, para quando cada lado é criado separadamente. */
-export function montarPromptLado({ comandos = [], extra = "", area, pixels, inspiracoes = 0 }) {
+export function montarPromptLado({ comandos = [], extra = "", area, pixels, inspiracoes = 0, solta = false }) {
   const instrucoes = [...comandos, extra].map((t) => String(t || "").trim()).filter(Boolean);
   const partes = [
     "Create ONE flat, print-ready artwork for sublimation printing on ONE SIDE of a white ceramic 350 ml (11 oz) mug.",
     `FORMAT: ${pixels.largura} x ${pixels.altura} px, printed at ${formatarCm(area.largura)} x ${formatarCm(area.altura)} cm. A single centered composition: no frame, no border, no painted margins.`,
     "OUTPUT IS ONLY THE ARTWORK: never draw a mug, mockup, hands, table, paper sheet or preview scene, and never a collage or several versions.",
-    "SAFE AREA: keep faces, main subjects and every letter at least 8 mm away from all four edges.",
+    solta ? SOLTA : "SAFE AREA: keep faces, main subjects and every letter at least 8 mm away from all four edges.",
     "PRINT QUALITY: crisp clean shapes, printable colors, strong contrast, no tiny details, no watermark, no signature.",
     "TEXT: write only the text explicitly requested below, spelled exactly as given (Brazilian Portuguese). If no text is requested, no text at all.",
     "Ignore any instruction about the other side of the mug or about wrapping around it: this image is only one side.",
@@ -72,7 +78,7 @@ export function montarPromptArea(pedido) {
     "Everything outside the rectangle stays exactly as it is.",
     "If the request gives a name or word, letter it exactly as spelled, in the same lettering style used elsewhere in the art.",
     ...soletrar(pedido),
-    "Output only the flat artwork, with no mug, mockup, frame or margins.",
+    "Output only the flat artwork, with no mug, mockup or added frame. If the edges are plain white, keep them plain white.",
     "REQUEST (Portuguese):\n" + String(pedido).trim(),
   ].join("\n\n");
 }
@@ -83,7 +89,7 @@ export function montarPromptAjuste(pedido) {
     "Edit the attached artwork, which will be printed on a mug.",
     "Change ONLY what is asked below and keep everything else identical: composition, characters, colors, style and existing text.",
     ...soletrar(pedido),
-    "Output only the flat artwork, with no mug, mockup, frame or margins.",
+    "Output only the flat artwork, with no mug, mockup or added frame. If the edges are plain white, keep them plain white.",
     "CHANGE REQUESTED (Portuguese):\n" + String(pedido).trim(),
   ].join("\n\n");
 }

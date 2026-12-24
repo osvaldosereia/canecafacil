@@ -4,7 +4,7 @@ import { crc32 } from "node:zlib";
 import { pixelsDaArte, planoFolha, escalaParaCobrir, PADRAO } from "../site/lib/medidas.js";
 import { pngComDpi } from "../site/lib/png.js";
 import { areaDoAlvo, posicaoImagem, camadaVazia } from "../site/lib/composicao.js";
-import { montarPromptArte, montarPromptMockup } from "../site/lib/prompt.js";
+import { montarPromptArte, montarPromptLado, montarPromptMockup } from "../site/lib/prompt.js";
 import { normalizarConfig, configPadrao, filtrarItens } from "../site/lib/acervo.js";
 import { clarearFundo } from "../site/lib/branco.js";
 import { jpgComDpi } from "../site/lib/jpg.js";
@@ -12,7 +12,7 @@ import { areaNaImagem, areaNaTela } from "../site/lib/marca.js";
 import { montarPromptArea } from "../site/lib/prompt.js";
 import { normalizarCampos, normalizarTags, erroNasRespostas, montarPersonalizacao } from "../site/lib/modelo.js";
 import { voltaDaArte } from "../site/lib/giro.js";
-import { BIBLIOTECA, GRUPOS, listarComandos, agruparComandos, ordemDosGrupos, renomearGrupo, excluirGrupo } from "../site/lib/comandos.js";
+import { BIBLIOTECA, GRUPOS, listarComandos, agruparComandos, ordemDosGrupos, renomearGrupo, excluirGrupo, semCorte } from "../site/lib/comandos.js";
 
 test("pixels da arte padrão: 300 DPI, múltiplos de 16, dentro dos limites", () => {
   const px = pixelsDaArte(PADRAO.arte.largura, PADRAO.arte.altura);
@@ -257,4 +257,19 @@ test("categorias de comandos: renomear, juntar com outra, excluir e restaurar", 
   assert.equal(quantos(sem, "Traço"), 0);
   assert.equal(quantos({ ...sem, comandosOcultos: [] }, "Traço"), antes - 1);
   assert.equal(quantos(sem, "Loja"), 1);
+});
+
+test("bordas sem corte: troca as regras que mandam pintar até a borda, também no comando editado", () => {
+  const pronto = BIBLIOTECA.find((c) => c.nome === "Bordas sem corte");
+  assert.ok(semCorte([pronto]) && semCorte([{ id: "c1", base: pronto.id }]) && !semCorte([BIBLIOTECA[0]]));
+  const pixels = pixelsDaArte(230, 95);
+  for (const solta of [true, false]) {
+    const arte = montarPromptArte({ arte: PADRAO.arte, pixels, solta });
+    assert.equal(/edge to edge|\(bleed\)|continuous background/.test(arte), !solta);
+    for (const p of [arte, montarPromptLado({ area: PADRAO.arte, pixels, solta })]) {
+      assert.equal(p.includes("WHITE EDGES"), solta);
+      assert.equal(p.includes("SAFE AREA"), !solta);
+      assert.doesNotMatch(p, /undefined|\$\{/);
+    }
+  }
 });

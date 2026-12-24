@@ -1,7 +1,7 @@
 import { PADRAO, PREDEFINICOES, pixelsDaArte, planoFolha, formatarCm, medidaValida } from "./lib/medidas.js";
 import { montarPromptArte, montarPromptLado, montarPromptAjuste, montarPromptArea, montarPromptMockup } from "./lib/prompt.js";
 import { chamar, urlArquivo } from "./lib/nuvem.js";
-import { MEUS, listarComandos, agruparComandos, ordemDosGrupos, renomearGrupo, excluirGrupo } from "./lib/comandos.js";
+import { MEUS, listarComandos, agruparComandos, ordemDosGrupos, semCorte, renomearGrupo, excluirGrupo } from "./lib/comandos.js";
 import {
   normalizarConfig, filtrarItens, contarPorCategoria, contarTags,
 } from "./lib/acervo.js";
@@ -323,6 +323,7 @@ function pedidoAtual() {
     extra: camada.extra.trim(),
     pixels,
     inspiracoes: camada.inspiracoes.length,
+    solta: semCorte(comandosMarcados()),
   };
   const prompt = projeto.modo === "unica" ? montarPromptArte({ ...dados, arte }) : montarPromptLado({ ...dados, area });
   return { area, pixels, prompt };
