@@ -270,7 +270,7 @@ function girar(a, angulo) {
   for (const b of a.tela.barras) b.value = Math.round(parte * 1000);
 }
 
-const SEGUNDOS_POR_VOLTA = 9;
+const SEGUNDOS_POR_VOLTA = 6;
 
 /** Liga ou desliga o giro sozinho. Qualquer giro feito à mão desliga. */
 function girarSozinha(a, ligar) {
@@ -281,7 +281,7 @@ function girarSozinha(a, ligar) {
   let antes = performance.now();
   const passo = (agora) => {
     if (a !== aberto || !a.sozinha || !a.cena) return;
-    const andou = Math.min(agora - antes, 100); // ao voltar de outra aba, segue de onde parou
+    const andou = Math.min(agora - antes, 250); // ao voltar de outra aba, segue de onde parou
     antes = agora;
     // fora da tela não gasta bateria
     const { top, bottom } = a.cena.canvas.getBoundingClientRect();
