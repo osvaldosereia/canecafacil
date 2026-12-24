@@ -35,3 +35,5 @@ details.cartao { margin-top: .75rem; } details.cartao > summary { cursor: pointe
   .ped-item { grid-template-columns: 1fr; } .ped-item img { max-width: 340px; }
   .ped-pe .empurra { margin-left: 0; width: 100%; } .topo { gap: .5rem; } .marca { font-size: 0; gap: 0; } .abas button { padding-inline: .6rem; }
 }
+.grade-campos .inteiro { grid-column: 1 / -1; }
+@media (max-width: 640px) { .grade-campos.detalhes { grid-template-columns: 1fr; } }

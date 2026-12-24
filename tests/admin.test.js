@@ -125,8 +125,8 @@ test("robô: temas com orientações; mudar o texto refaz só as estratégias qu
   const nova = (m) => pedir({ acao: "robo_ideia_nova", sessao, ...m });
   assert.equal((await nova({ texto: " " })).status, 400);
   chamouRobo = false;
-  const [t] = (await nova({ texto: " Gato mandão ", orientacoes: "Em aquarela.\nFrase curta.", quantas: "99" })).dados.ideias;
-  assert.deepEqual([t.texto, t.orientacoes, t.quantas, t.situacao, chamouRobo], ["Gato mandão", "Em aquarela.\nFrase curta.", 20, "na fila", true]);
+  const [t] = (await nova({ texto: " Gato mandão ", detalhes: { estilo: " aquarela ", troca: "nome", cores: "", xis: "y" }, quantas: "99" })).dados.ideias;
+  assert.deepEqual([t.texto, t.detalhes, t.orientacoes, t.quantas, t.situacao, chamouRobo], ["Gato mandão", { estilo: "aquarela", troca: "nome" }, "Estilo do desenho: aquarela\nO que o cliente troca: o nome", 20, "na fila", true]);
   const guardada = tabelas.caneca_facil_robo_ideias[0];
   const mudar = async (m) => (await pedir({ acao: "robo_ideia", sessao, id: t.id, ...m }));
   const encher = () => { guardada.estrategias = tabelas.caneca_facil_robo_ideias[0].estrategias = [{ id: "e1", nome: "Um" }, { id: "e2", nome: "Dois" }]; };
@@ -134,7 +134,7 @@ test("robô: temas com orientações; mudar o texto refaz só as estratégias qu
   tabelas.caneca_facil_robo.push({ id: "x", pedida: t.id, situacao: "pronta", estrategia: "e1" });
   encher();
   assert.deepEqual([(await mudar({ quantas: 2, ativa: false, texto: "Gato mandão" })).dados.ideias[0].situacao, nomes()], ["pausada", ["Um", "Dois"]]);
-  await mudar({ orientacoes: "Em nanquim." });
+  await mudar({ detalhes: { estilo: "nanquim", troca: "inventada" } });
   assert.deepEqual(nomes(), ["Um"]);
   encher();
   await mudar({ refazer: true });

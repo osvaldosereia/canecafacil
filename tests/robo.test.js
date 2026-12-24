@@ -69,6 +69,9 @@ test("ajustes do admin valem nas perguntas, e o que vier errado vira o padrão",
     assert.ok(texto.includes("cores vivas") && texto.includes("NÃO QUER: preto") && texto.includes("Sempre em aquarela.") && texto.includes("Gato mandão"));
   }
   assert.match(pedidoDasEstrategias({ tema: "x", quantas: 4, opcoes }).texto, /mire em 2 de 4/);
+  const fixa = pedidoDasEstrategias({ tema: "x", quantas: 4, troca: "nome" });
+  assert.deepEqual(fixa.esquema.properties.estrategias.items.properties.troca.enum, ["nome"]);
+  assert.ok(/já decidiu: nome/.test(fixa.texto) && !/mire em/.test(fixa.texto));
   assert.match(motivoDaRecusa({ textos: [] }, boa(), 9), /Nota 8/);
 });
 

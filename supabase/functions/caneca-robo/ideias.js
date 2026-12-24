@@ -67,18 +67,18 @@ const O_QUE_VENDE = `O QUE FAZ UMA CANECA VENDER
 const visualDe = { cores: T, letras: T }; // o estilo e a composição já vêm da estratégia
 
 /** Estrategista: lê o tema e as orientações e traça `quantas` caminhos diferentes. `ja`: os que o tema já tem; `recentes`: visuais das últimas canecas. */
-export function pedidoDasEstrategias({ tema, orientacoes = "", quantas, opcoes = OPCOES_PADRAO, ja = [], recentes = [] }) {
+export function pedidoDasEstrategias({ tema, orientacoes = "", troca = "", quantas, opcoes = OPCOES_PADRAO, ja = [], recentes = [] }) {
   const trocam = Math.round(quantas * opcoes.personalizaveis / 100);
   const escolha = (nomes) => ({ type: "string", enum: nomes });
   return {
-    esquema: objeto({ regras: lista(T), publico: T, analise: T, estrategias: lista(objeto({ nome: T, para_quem: T, caminho: T, frase: T, visual: T, estilo: escolha(ESTILOS.map((e) => e.nome)), jeito: escolha(JEITOS), troca: escolha(Object.keys(TROCAS)) })) }),
+    esquema: objeto({ regras: lista(T), publico: T, analise: T, estrategias: lista(objeto({ nome: T, para_quem: T, caminho: T, frase: T, visual: T, estilo: escolha(ESTILOS.map((e) => e.nome)), jeito: escolha(JEITOS), troca: escolha(TROCAS[troca] ? [troca] : Object.keys(TROCAS)) })) }),
     texto: [
       `Você é o estrategista de produto de uma loja brasileira de canecas para presente. O dono escreveu um tema e quer ${quantas} ${quantas === 1 ? "arte" : "artes"}. Analise o tema e trace ${quantas === 1 ? "a estratégia da arte" : `${quantas} estratégias, uma para cada arte`}.`,
       ...doDono({ assunto: tema, orientacoes, opcoes }), O_QUE_VENDE,
       'PRIMEIRO, ANALISE. "regras": cada ordem do dono, uma por item, com as palavras dele e sem inventar nenhuma; o que vale para todas as artes vale para todas as estratégias. "publico": quem compra este tema, para quem e em que ocasião. "analise": em até 50 palavras e linguagem simples, para o dono conferir, o que você entendeu e em que as artes vão mudar entre si.',
       `DEPOIS, AS ESTRATÉGIAS. São exatamente ${quantas}. Todas cumprem as regras; no que as regras deixam livre, cada uma é uma caneca que venderia para um motivo diferente: mude quem recebe, a ocasião, a emoção, o momento retratado, o tipo de frase, o estilo e as cores. Trocar só a cor ou o sinônimo não é outra estratégia. Se o dono fixou a arrumação ou o estilo, repita-os em todas e varie o resto.`,
       '"nome": 2 a 5 palavras. "para_quem": quem ganha e de quem. "caminho": o que esta arte conta e o que a separa das outras, em até 40 palavras. "frase": o rumo da frase (tom e assunto), ou a frase exata se o dono deu uma, ou "sem texto". "visual": clima, cores e elemento principal, em até 25 palavras. "estilo" e "jeito": o desenho e a arrumação que melhor servem a este caminho, sem repetir entre as estratégias quando as regras permitirem.',
-      `"troca": o que o cliente poderá trocar. A loja prefere artes personalizáveis: mire em ${trocam} de ${quantas}, desde que a troca seja natural no tema e não quebre nenhuma regra do dono; se ele disse o que é ou não personalizável, vale o que ele disse. "foto e nome" só quando a figura principal pode ser o próprio cliente, um parente ou um pet; nunca para trocar um santo ou outra figura do tema. "nome" pode ser uma dedicatória curta junto da frase.`,
+      TROCAS[troca] ? `"troca": o dono já decidiu: ${troca}. As estratégias contam com isso.` : `"troca": o que o cliente poderá trocar. A loja prefere artes personalizáveis: mire em ${trocam} de ${quantas}, desde que a troca seja natural no tema e não quebre nenhuma regra do dono; se ele disse o que é ou não personalizável, vale o que ele disse. "foto e nome" só quando a figura principal pode ser o próprio cliente, um parente ou um pet; nunca para trocar um santo ou outra figura do tema. "nome" pode ser uma dedicatória curta junto da frase.`,
       ja.length > 0 && `ESTRATÉGIAS QUE ESTE TEMA JÁ TEM (as novas vão por outros caminhos):\n${ja.map((e) => `- ${e.nome}: ${e.caminho} (${e.estilo}; ${e.jeito})`).join("\n")}`,
       recentes.length > 0 && `VISUAIS DAS ÚLTIMAS CANECAS DA LOJA (evite repetir):\n${recentes.slice(0, 12).map((s) => `- ${deUmaLinha(s)}`).join("\n")}`,
     ].filter(Boolean).join("\n\n"),

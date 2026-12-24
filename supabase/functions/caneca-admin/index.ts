@@ -1,7 +1,7 @@
 // Admin do Caneca Fácil: login da equipe e pedidos. A equipe é só deste sistema (não usa o auth do Supabase).
 
 import { SITUACOES } from "../../../loja/pedido.js";
-import { MAX_IDEIAS, MAX_ORIENTACOES, MAX_POR_IDEIA, andamento, normalizarOpcoes } from "../../../site/lib/robo.js";
+import { MAX_IDEIAS, MAX_POR_IDEIA, andamento, normalizarDetalhes, normalizarOpcoes, orientacoesDe } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, conexao, contar, env, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente, emailLigado } from "../_comum/email.ts";
 
@@ -183,7 +183,8 @@ const idDaIdeia = (v: unknown) => {
 
 /** Um tema com as suas orientações; o robô analisa e planeja em segundo plano. */
 async function novaIdeia(pedido: Pedido) {
-  const novo = { texto: texto(pedido.texto, 500), orientacoes: texto(pedido.orientacoes, MAX_ORIENTACOES), quantas: quantasArtes(pedido.quantas), ativa: true };
+  const detalhes = normalizarDetalhes(pedido.detalhes);
+  const novo = { texto: texto(pedido.texto, 500), detalhes, orientacoes: orientacoesDe(detalhes), quantas: quantasArtes(pedido.quantas), ativa: true };
   if (novo.texto.length < 3) throw new Erro(400, "Escreva o tema.");
   if ((await banco("caneca_facil_robo_ideias?select=id")).length >= MAX_IDEIAS) throw new Erro(400, `A lista aceita até ${MAX_IDEIAS} temas. Apague os que já terminaram.`);
   await banco("caneca_facil_robo_ideias", novo);
@@ -198,7 +199,10 @@ async function mudarIdeia(pedido: Pedido) {
   const mudancas: Record<string, unknown> = {};
   if (typeof pedido.ativa === "boolean") mudancas.ativa = pedido.ativa;
   if (pedido.quantas !== undefined) mudancas.quantas = quantasArtes(pedido.quantas);
-  if (pedido.orientacoes !== undefined) mudancas.orientacoes = texto(pedido.orientacoes, MAX_ORIENTACOES);
+  if (pedido.detalhes !== undefined) {
+    const detalhes = normalizarDetalhes(pedido.detalhes);
+    Object.assign(mudancas, { detalhes, orientacoes: orientacoesDe(detalhes) });
+  }
   if (pedido.texto !== undefined) {
     mudancas.texto = texto(pedido.texto, 500);
     if (String(mudancas.texto).length < 3) throw new Erro(400, "Escreva o tema.");

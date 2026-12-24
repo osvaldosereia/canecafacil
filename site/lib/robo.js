@@ -27,7 +27,26 @@ export const artesPorDia = ({ intervalo, limite }) => Math.min(limite, Math.floo
 
 export const MAX_POR_IDEIA = 20;
 export const MAX_IDEIAS = 200;
-export const MAX_ORIENTACOES = 2000;
+/** O que a equipe pode dizer de cada tema, tudo opcional: [rótulo, tamanho máximo, exemplo]. */
+export const DETALHES = {
+  falta: ["O que não pode faltar", 240, "Ex.: o barco, a vara e o peixe"],
+  estilo: ["Estilo do desenho", 120, "Ex.: aquarela, cordel, quadrinhos"],
+  cores: ["Cores", 120, "Ex.: azul e laranja de fim de tarde, fundo claro"],
+  frase: ["Frase", 240, "Ex.: engraçada e curta, ou a frase exata"],
+  posicao: ["Posição", 240, "Ex.: desenho do lado esquerdo e frase do lado direito"],
+  troca: ["O que o cliente troca", 40],
+  outras: ["Outras orientações", 700, "Qualquer outra coisa que o robô deva seguir ou evitar"],
+};
+/** As escolhas de "O que o cliente troca"; vazio deixa o robô decidir. */
+export const TROCAS_DO_TEMA = { nada: "Nada, arte pronta", nome: "O nome", "foto e nome": "A foto e o nome", frase: "A frase", "nome e data": "O nome e a data" };
+
+export function normalizarDetalhes(d) {
+  const limpos = Object.fromEntries(Object.entries(DETALHES).map(([c, [, maximo]]) => [c, texto(d?.[c], maximo)]).filter(([, v]) => v));
+  if (!TROCAS_DO_TEMA[limpos.troca]) delete limpos.troca;
+  return limpos;
+}
+/** O texto que a IA lê, uma linha por campo preenchido. */
+export const orientacoesDe = (detalhes) => Object.entries(DETALHES).filter(([c]) => detalhes[c]).map(([c, [rotulo]]) => `${rotulo}: ${c === "troca" ? TROCAS_DO_TEMA[detalhes.troca].toLowerCase() : detalhes[c]}`).join("\n");
 
 /**
  * Como anda cada tema da equipe. `artes`: [{ pedida, situacao, estrategia }]. Artes reprovadas não contam, mas há um limite de tentativas.

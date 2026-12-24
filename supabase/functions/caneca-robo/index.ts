@@ -53,7 +53,7 @@ async function planejarTema(id: string, opcoes: ReturnType<typeof normalizarOpco
   const ler = async () => andamento(await banco(`${TEMAS}&id=eq.${id}`), artes)[0];
   const tema = await ler();
   if (!tema?.planejar) return tema;
-  const { dados } = await perguntar(pedidoDasEstrategias({ tema: tema.texto, orientacoes: tema.orientacoes, quantas: tema.planejar, opcoes, ja: tema.estrategias, recentes: recentes.map((r) => r.sorteio).filter(Boolean) }), { esforco: "high" });
+  const { dados } = await perguntar(pedidoDasEstrategias({ tema: tema.texto, orientacoes: tema.orientacoes, troca: tema.detalhes?.troca, quantas: tema.planejar, opcoes, ja: tema.estrategias, recentes: recentes.map((r) => r.sorteio).filter(Boolean) }), { esforco: "high" });
   const { analise, estrategias } = lerEstrategias(dados, tema.planejar);
   // enquanto a IA pensava, alguém pode ter mudado o tema ou planejado antes
   const agora = await ler();

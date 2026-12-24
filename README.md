@@ -89,7 +89,7 @@ Fica em `loja/` e usa as bibliotecas de `site/lib` e `site/vendor`. `npm run loj
 
 ## Robô de artes
 
-Cria canecas sozinho e deixa cada uma com fotos, vídeo, categoria, título, tags e os campos que o cliente troca. Liga, desliga e se ajusta em `/admin` → Robô, onde a equipe escreve os temas, com as orientações e quantas artes quer de cada um.
+Cria canecas sozinho e deixa cada uma com fotos, vídeo, categoria, título, tags e os campos que o cliente troca. Liga, desliga e se ajusta em `/admin` → Robô, onde a equipe escreve os temas, com campos opcionais de orientação e quantas artes quer de cada um.
 
 1. **Relógio:** o cron `caneca-facil-robo-v1` do Supabase chama a função `caneca-robo` de hora em hora, só com o robô ligado. O intervalo e o limite por dia vêm dos ajustes (`site/lib/robo.js`).
 2. **Tema:** só saem artes dos temas da equipe, alternando entre eles. Sem tema na fila, o robô espera.

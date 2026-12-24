@@ -4,7 +4,7 @@ import { abrirImpressao, ligarImpressao } from "./impressao.js";
 import { aviso, el, icone } from "./ui.js";
 import { normalizarConfig } from "../lib/acervo.js";
 import { baixarJpg } from "../lib/imagem.js";
-import { DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, MAX_POR_IDEIA, MAX_ORIENTACOES, NOTAS, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
+import { DETALHES, DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, MAX_POR_IDEIA, NOTAS, TROCAS_DO_TEMA, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
 import { chamar, urlArquivo } from "../lib/nuvem.js";
 import { emReais } from "../carrinho.js";
 import { SITUACOES, proxima } from "../pedido.js";
@@ -230,10 +230,14 @@ function planoDoTema(i) {
 
 function temasDoRobo(ideias) {
   const campos = (i = {}) => [
-    el("label", { class: "campo" }, "Tema", el("textarea", { name: "texto", rows: 2, maxlength: 500, required: true, placeholder: "Ex.: Pescaria" }, i.texto ?? "")),
-    el("label", { class: "campo" }, "Orientações para as artes", el("textarea", { name: "orientacoes", rows: 5, maxlength: MAX_ORIENTACOES, placeholder: "Diga o que não pode faltar, o estilo, as cores, o tipo de frase, onde fica cada coisa e o que o cliente pode trocar.\nEx.: humor de pescador que conta vantagem. Desenho de um lado e frase do outro. Cores de fim de tarde. O cliente troca o nome." }, i.orientacoes ?? "")),
+    el("label", { class: "campo" }, "Tema", el("textarea", { name: "texto", rows: 2, maxlength: 500, required: true, placeholder: "Ex.: pescador que conta vantagem" }, i.texto ?? "")),
+    el("p", { class: "mini" }, "Só o tema é obrigatório. O que você deixar em branco, o robô decide; o que preencher, ele segue em todas as artes do tema."),
+    el("div", { class: "grade-campos detalhes" }, Object.entries(DETALHES).map(([nome, [rotulo, maxlength, placeholder]]) => el("label", { class: nome === "outras" ? "campo inteiro" : "campo" }, rotulo,
+      nome === "troca" ? el("select", { name: nome }, el("option", { value: "" }, "O robô decide"), Object.entries(TROCAS_DO_TEMA).map(([v, t]) => el("option", { value: v, selected: i.detalhes?.troca === v }, t)))
+        : el("textarea", { name: nome, rows: 2, maxlength, placeholder }, i.detalhes?.[nome] ?? "")))),
     el("label", { class: "campo quantas" }, "Quantas artes", el("input", { name: "quantas", type: "number", min: 1, max: MAX_POR_IDEIA, value: i.quantas ?? 3, required: true, inputmode: "numeric" }))];
   const mandar = (corpo, recado) => async () => { renderRobo(await pedir(corpo)); if (recado) aviso(recado); };
+  const ler = (form) => { const { texto, quantas, ...detalhes } = Object.fromEntries(new FormData(form)); return { texto, quantas, detalhes }; };
   const planos = new Map(); // o pedaço das estratégias de cada tema, como está na tela
   const pensando = new Set();
   const linha = (i) => {
@@ -250,7 +254,7 @@ function temasDoRobo(ideias) {
     const editar = () => {
       caixa.replaceChildren(el("form", { class: "nova-ideia", onsubmit: (e) => {
         e.preventDefault();
-        comBotao(e.submitter, mandar({ acao: "robo_ideia", id: i.id, ...Object.fromEntries(new FormData(e.target)) }, "Tema salvo."));
+        comBotao(e.submitter, mandar({ acao: "robo_ideia", id: i.id, ...ler(e.target) }, "Tema salvo."));
       } }, ...campos(i), el("p", { class: "mini" }, "Se o tema ou as orientações mudarem, o robô refaz as estratégias que ainda não viraram arte."),
       el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar"), el("button", { type: "button", onclick: ver }, "Cancelar"))));
       caixa.querySelector("textarea").focus();
@@ -263,7 +267,7 @@ function temasDoRobo(ideias) {
     el("p", { class: "mini" }, "O robô analisa cada tema, monta uma estratégia diferente para cada arte e cria seguindo as suas orientações, alternando entre os temas. Sem tema na fila, ele espera."),
     pessoa.dono && el("form", { class: "nova-ideia", onsubmit: (e) => {
       e.preventDefault();
-      comBotao(e.submitter, mandar({ acao: "robo_ideia_nova", ...Object.fromEntries(new FormData(e.target)) }, "Tema na fila. As estratégias aparecem em um ou dois minutos."));
+      comBotao(e.submitter, mandar({ acao: "robo_ideia_nova", ...ler(e.target) }, "Tema na fila. As estratégias aparecem em um ou dois minutos."));
     } }, ...campos(), el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Incluir tema"))),
     ...ideias.map(linha));
   // enquanto a IA pensa, troca só o pedaço das estratégias: o que a pessoa está escrevendo fica como está
