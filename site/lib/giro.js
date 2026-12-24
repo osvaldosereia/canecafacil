@@ -121,9 +121,67 @@ function alca(T, material) {
   return new T.Mesh(g, dosDoisLados);
 }
 
-/** `transparente`: sem fundo nem piso, com a caneca ocupando o quadro (para pôr sobre qualquer cor). */
-async function montarCena(T, { arte, largura, altura, lado, base = true, transparente = false, px = LADO }) {
-  let volta;
+/** Números de 0 a 1 sempre na mesma ordem: todas as fotos saem com a mesma mesa. */
+function sorteio(semente) {
+  let a = semente;
+  return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 2 ** 32; };
+}
+
+function mancha(ctx, x, y, raio, cor, forca) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, raio);
+  g.addColorStop(0, `rgba(${cor},${forca})`);
+  g.addColorStop(1, `rgba(${cor},0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(x - raio, y - raio, raio * 2, raio * 2);
+}
+
+/** Parede clara e desfocada, com a luz vindo da esquerda. */
+function parede(T) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 1024;
+  const ctx = c.getContext("2d"), n = sorteio(7);
+  const g = ctx.createLinearGradient(0, 0, 1024, 500);
+  g.addColorStop(0, "#e9ddcd");
+  g.addColorStop(1, "#cdbda9");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 60; i++) mancha(ctx, n() * 1024, n() * 1024, 90 + n() * 220, n() > 0.5 ? "255,246,232" : "158,136,112", 0.07 + n() * 0.07);
+  return new T.CanvasTexture(c);
+}
+
+const MESA = { largura: 1100, fundo: -190, frente: 330 }; // milímetros
+/** Tampo de pedra clara, que some aos poucos no fundo, como fora de foco. */
+function pedra(T) {
+  const c = document.createElement("canvas");
+  c.width = 2048;
+  c.height = Math.round((2048 * (MESA.frente - MESA.fundo)) / MESA.largura);
+  const ctx = c.getContext("2d"), n = sorteio(21), { width: w, height: h } = c;
+  ctx.fillStyle = "#d9ccbb";
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 420; i++) mancha(ctx, n() * w, n() * h, 20 + n() * 130, n() > 0.5 ? "247,239,227" : "160,136,112", 0.1 + n() * 0.17);
+  for (let i = 0; i < 2600; i++) mancha(ctx, n() * w, n() * h, 1.5 + n() * 7, n() > 0.45 ? "250,244,235" : "140,118,97", 0.1 + n() * 0.25);
+  for (let i = 0; i < 16; i++) { // veios
+    let x = n() * w, y = n() * h, rumo = n() * 6.28;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (let k = 0; k < 40; k++) { rumo += (n() - 0.5) * 0.7; x += Math.cos(rumo) * 14; y += Math.sin(rumo) * 9; ctx.lineTo(x, y); }
+    ctx.strokeStyle = n() > 0.4 ? "rgba(250,244,234,.3)" : "rgba(140,118,98,.2)";
+    ctx.lineWidth = 1 + n() * 2.5;
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation = "destination-in";
+  const some = ctx.createLinearGradient(0, 0, 0, h);
+  some.addColorStop(0, "rgba(0,0,0,0)");
+  some.addColorStop(0.12, "rgba(0,0,0,.45)");
+  some.addColorStop(0.24, "#000");
+  ctx.fillStyle = some;
+  ctx.fillRect(0, 0, w, h);
+  return new T.CanvasTexture(c);
+}
+
+/** `mesa`: foto pronta, com tampo de pedra, reflexo e parede. `transparente`: sem fundo nem piso, com a caneca ocupando o quadro (para pôr sobre qualquer cor). */
+async function montarCena(T, { arte, largura, altura, lado, base = true, transparente = false, mesa = false, px = LADO }) {
+  let volta, reflexo;
   const render = new T.WebGLRenderer({ antialias: true, alpha: transparente });
   render.setPixelRatio(1);
   render.setSize(px, px, false);
@@ -134,7 +192,8 @@ async function montarCena(T, { arte, largura, altura, lado, base = true, transpa
   const cena = new T.Scene();
   cena.environment = new T.PMREMGenerator(render).fromScene(estudio(T), 0.015).texture;
   cena.environmentIntensity = 0.8;
-  if (!transparente) cena.background = degrade(T, 1024, 470, 820, [[0, "#e9e7e4"], [0.55, "#d3d0cc"], [1, "#aeaaa6"]]);
+  if (mesa) cena.background = parede(T);
+  else if (!transparente) cena.background = degrade(T, 1024, 470, 820, [[0, "#e9e7e4"], [0.55, "#d3d0cc"], [1, "#aeaaa6"]]);
   if (cena.background) cena.background.colorSpace = T.SRGBColorSpace;
   else render.setClearColor(0, 0);
   const camera = new T.PerspectiveCamera(21, 1, 1, 2000);
@@ -202,6 +261,29 @@ async function montarCena(T, { arte, largura, altura, lado, base = true, transpa
   sombra(54, 0.15, 0.34);
   if (base) sombra(96, -9.8, 0.38);
 
+  if (mesa) {
+    // o reflexo é uma caneca de cabeça para baixo sob o tampo, que some com a distância
+    const espelho = new T.Group();
+    espelho.scale.y = -1;
+    reflexo = giro.clone();
+    reflexo.traverse((peca) => { peca.castShadow = peca.receiveShadow = false; });
+    espelho.add(reflexo);
+    cena.add(espelho);
+    const plano = (y, material, ordem) => {
+      const m = new T.Mesh(new T.PlaneGeometry(MESA.largura, MESA.frente - MESA.fundo), material);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(0, y, (MESA.frente + MESA.fundo) / 2);
+      m.renderOrder = ordem;
+      cena.add(m);
+    };
+    const map = pedra(T);
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = render.capabilities.getMaxAnisotropy();
+    const tampo = (opacity) => new T.MeshBasicMaterial({ map, transparent: true, opacity, depthWrite: false });
+    for (let i = 14; i > 0; i--) plano(-i * 3, tampo(0.13), -i - 1);
+    plano(-0.2, tampo(0.76), -1);
+  }
+
   return {
     canvas: render.domElement,
     /** Troca a arte da mesma caneca: { arte, largura, altura, lado }. */
@@ -220,6 +302,10 @@ async function montarCena(T, { arte, largura, altura, lado, base = true, transpa
     /** Para no lado esquerdo ou direito da arte (ou de frente, se ela é de um lado só). */
     parar(qual) {
       giro.rotation.y = lado === "unica" ? (qual === "esq" ? 1 : -1) * volta.arco / 4 : -volta.centro;
+      if (mesa) {
+        reflexo.rotation.y = giro.rotation.y;
+        camera.setViewOffset(LADO, LADO, qual === "esq" ? -18 : 99, 42, 1000, 1000); // caneca e alça no centro
+      }
       render.render(cena, camera);
     },
     desenhar(fracao) {
@@ -293,16 +379,20 @@ export async function montarCaneca(opcoes) {
   return montarCena(await import("../vendor/giro-libs.js"), { ...opcoes, base: false, transparente: true });
 }
 
-/** Uma imagem PNG da caneca 3D parada em cada lado pedido, como referência para o mockup. */
-export async function fotosDaCaneca({ arte, largura, altura }, lados) {
+/**
+ * Uma imagem da caneca 3D parada em cada lado pedido. Sem `mesa`, é a referência (PNG) da foto com IA;
+ * com `mesa`, é a foto pronta, feita no aparelho e sem custo.
+ */
+export async function fotosDaCaneca({ arte, largura, altura }, lados, { mesa = false } = {}) {
   const libs = await import("../vendor/giro-libs.js");
-  const cena = await montarCena(libs, { arte, largura, altura, lado: "unica", base: false });
+  const cena = await montarCena(libs, { arte, largura, altura, lado: "unica", base: false, mesa, px: mesa ? 1536 : LADO });
+  const formato = mesa ? ["image/webp", 0.92] : ["image/png"];
   try {
     const fotos = [];
     for (const lado of lados) {
       cena.parar(lado);
       // toBlob logo depois de desenhar: a tela 3D é apagada quando o navegador retoma a vez
-      fotos.push(await new Promise((ok, falha) => cena.canvas.toBlob((b) => (b ? ok(b) : falha(new Error("Foto vazia."))), "image/png")));
+      fotos.push(await new Promise((ok, falha) => cena.canvas.toBlob((b) => (b ? ok(b) : falha(new Error("Foto vazia."))), ...formato)));
     }
     return fotos;
   } finally { cena.fechar(); }

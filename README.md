@@ -7,7 +7,7 @@ Publicado em **canecafacil.com.br** pelo GitHub Pages: a loja (`loja/`) na raiz,
 Não há login: abra o site e use.
 
 1. **Criar**: anexe a imagem de inspiração (arrastar, colar com Ctrl+V ou escolher), escreva o que quer e marque os comandos (há uma biblioteca pronta por categoria, com busca; dá para criar, editar e apagar) e clique em **Gerar arte com IA**. No celular a aba tem duas etapas: **Pedido** e **Arte e impressão**.
-2. **Aprovar e gerar mockup**: gera duas fotos quadradas (1536 × 1536), uma de cada lado da caneca, em qualidade `high`. A caneca 3D com a arte exata vai como referência. Cada foto conta como uma imagem no limite diário e pode ser refeita sozinha.
+2. **Aprovar e ver mockup**: faz duas fotos quadradas (1536 × 1536), uma de cada lado, com a caneca 3D. É feito no aparelho, com a arte exata e sem custo. **Com IA (paga)** pede as fotos à OpenAI em qualidade `high`: cada uma é paga, conta no limite diário e pode ser refeita sozinha.
 3. Dê um **título** e uma **categoria** e clique em **Salvar no acervo**. O acervo é o mesmo para toda a equipe.
 4. **Vitrine**: pesquise, filtre por categoria, abra, **imprima**, baixe, edite ou exclua.
 

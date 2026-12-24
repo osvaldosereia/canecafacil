@@ -34,7 +34,8 @@ const estado = {
   marcados: new Set(ler("caneca.marcados", [])),
   grupo: ler("caneca.grupo", null), // categoria de comandos aberta
   gerenciar: false, // mostra os botões de editar e apagar comandos
-  mockup: null, // { esq: { blob, url }, dir: { blob, url } }; só os lados com foto
+  fotos: { "3d": {}, ia: {} }, // de cada tipo: { esq: { blob, url }, dir: { blob, url } }; só os lados com foto
+  tipoFoto: "3d", // o que aparece no mockup; um lado sem foto da IA mostra a 3D
   video: null, // vídeo girando da arte em edição (Blob)
   salvo: true,
   filtro: { busca: "", categoria: "", tag: "", modelos: false },
@@ -435,14 +436,23 @@ function videoNoAcervo(id, caminho) {
   if (!$("#aba-vitrine").hidden) renderVitrine();
 }
 
+const fotoDoLado = (lado) => estado.fotos[estado.tipoFoto][lado] ?? estado.fotos["3d"][lado];
+const temMockup = () => Object.values(estado.fotos).some((f) => f.esq || f.dir);
+
+function guardarFoto(tipo, lado, blob) {
+  if (estado.fotos[tipo][lado]) URL.revokeObjectURL(estado.fotos[tipo][lado].url);
+  estado.fotos[tipo][lado] = { blob, url: URL.createObjectURL(blob) };
+}
+
 function limparMockup() {
-  for (const foto of Object.values(estado.mockup || {})) URL.revokeObjectURL(foto.url);
-  estado.mockup = null;
+  for (const fotos of Object.values(estado.fotos)) for (const foto of Object.values(fotos)) URL.revokeObjectURL(foto.url);
+  estado.fotos = { "3d": {}, ia: {} };
+  estado.tipoFoto = "3d";
 }
 
 /** A arte mudou: o mockup antigo não vale mais. */
 function arteMudou() {
-  if (estado.mockup) { limparMockup(); renderMockup(); }
+  if (temMockup()) { limparMockup(); renderMockup(); }
   trocarVideo(null);
   estado.salvo = false;
 }
@@ -451,22 +461,58 @@ function arteMudou() {
 const ladosComArte = () => ["esq", "dir"].filter((l) => projeto.modo === "unica" || temConteudo(projeto.camadas[l]));
 
 function renderMockup() {
-  const temMockup = Boolean(estado.mockup);
-  $("#mockup-cartao").hidden = !temMockup;
-  $("#mockup-fotos").replaceChildren(...ladosComArte().filter(() => temMockup).map((lado) => {
-    const foto = estado.mockup[lado];
+  const pronto = temMockup();
+  const ia = estado.tipoFoto === "ia";
+  $("#mockup-cartao").hidden = !pronto;
+  $("#foto-3d").classList.toggle("ativo", !ia);
+  $("#foto-ia").classList.toggle("ativo", ia);
+  $("#foto-3d").setAttribute("aria-pressed", String(!ia));
+  $("#foto-ia").setAttribute("aria-pressed", String(ia));
+  $("#foto-recado").textContent = ia
+    ? "Feita pela OpenAI: cada foto é uma imagem paga. A Vitrine guarda as fotos que estão aparecendo."
+    : "Feita neste aparelho, com a arte exata. A realista usa a OpenAI e é paga.";
+  $("#mockup-fotos").replaceChildren(...ladosComArte().filter(() => pronto).map((lado) => {
+    const foto = fotoDoLado(lado);
     const nome = lado === "esq" ? "esquerdo" : "direito";
     return el("figure", {},
       foto ? el("img", { src: foto.url, alt: `Foto do ${NOMES[lado]} da caneca` }) : el("p", { class: "mini" }, `A foto do ${NOMES[lado]} falhou.`),
       foto ? el("button", { type: "button", "aria-label": `Baixar foto do ${NOMES[lado]}`, onclick: () => baixarJpg(foto.blob, `caneca-mockup-${nome}`) }, icone("baixar"), "Baixar") : null,
-      el("button", { type: "button", "aria-label": `Refazer foto do ${NOMES[lado]}`, onclick: () => gerarMockup([lado]) }, "Refazer"));
+      ia ? el("button", { type: "button", "aria-label": `Refazer com IA a foto do ${NOMES[lado]}`, onclick: () => fotografarComIA([lado]) }, "Refazer") : null);
   }));
-  $("#aprovar").textContent = temMockup ? "Ver mockup e salvar" : "Aprovar e gerar mockup";
+  $("#aprovar").textContent = pronto ? "Ver mockup e salvar" : "Aprovar e ver mockup";
 }
 
-async function gerarMockup(lados = ladosComArte()) {
+function mostrarMockup(tipo) {
+  estado.tipoFoto = tipo;
+  renderMockup();
+  renderCategoriasSelect($("#categoria"), $("#categoria").value);
+  $("#titulo").value ||= nomeNoCatalogo(geradaAtual());
+}
+
+/** Fotos da caneca 3D, feitas no aparelho: não usam a OpenAI. */
+async function fotografarEm3D() {
   if (!temArte()) return;
-  const feito = await ocupado(lados.length > 1 ? "Fotografando os dois lados da caneca. Leva cerca de 1 minuto." : "Fotografando a caneca. Leva cerca de 1 minuto.", async () => {
+  const lados = ladosComArte();
+  if (lados.some((l) => !estado.fotos["3d"][l])) {
+    const feito = await ocupado("Fotografando a caneca. Leva alguns segundos.", async () => {
+      try {
+        const fotos = await fotosDaCaneca({ arte: await comporArte(), ...estado.config.arte }, lados, { mesa: true });
+        lados.forEach((lado, i) => guardarFoto("3d", lado, fotos[i]));
+        return "sim";
+      } catch (erro) { console.error(erro); return "sem 3d"; }
+    });
+    if (feito === "sem 3d" && !await perguntar({ titulo: "Este aparelho não fez a foto 3D", texto: "Tente em outro aparelho ou faça as fotos com a OpenAI, que são pagas.", ok: "Fazer com IA" })) return;
+    if (feito === "sem 3d") { await fotografarComIA(); return; }
+    if (!feito) return;
+  }
+  mostrarMockup("3d");
+  mostrar("#mockup-cartao");
+}
+
+/** Fotos realistas da OpenAI (pagas). As já feitas são reaproveitadas ao trocar de tipo. */
+async function fotografarComIA(lados = ladosComArte()) {
+  if (!temArte()) return;
+  const feito = await ocupado(lados.length > 1 ? "Fotografando os dois lados com IA. Leva cerca de 1 minuto." : "Fotografando a caneca com IA. Leva cerca de 1 minuto.", async () => {
     const arte = await comporArte();
     const partes = await metadesDaArte(arte);
     // a caneca 3D mostra à IA onde fica cada parte da arte; sem 3D no aparelho, vai só a arte
@@ -475,32 +521,35 @@ async function gerarMockup(lados = ladosComArte()) {
       const blobs = [bases?.[i], partes[lado === "esq" ? 0 : 1]].filter(Boolean);
       const imagens = await Promise.all(blobs.map(async (b) => ({ base64: await blobParaBase64(b), tipo: "image/png" })));
       const r = await chamar({ acao: "mockup", lado, prompt: montarPromptMockup(lado, Boolean(bases)), imagens });
-      const blob = base64ParaBlob(r.imagem, r.tipo);
-      if (estado.mockup?.[lado]) URL.revokeObjectURL(estado.mockup[lado].url);
-      estado.mockup = { ...estado.mockup, [lado]: { blob, url: URL.createObjectURL(blob) } };
+      guardarFoto("ia", lado, base64ParaBlob(r.imagem, r.tipo));
     }));
     // uma foto que falhou não joga fora a que deu certo
     const falha = pedidos.find((p) => p.status === "rejected")?.reason;
-    if (falha && !estado.mockup) throw falha;
-    renderMockup();
-    renderCategoriasSelect($("#categoria"), $("#categoria").value);
-    $("#titulo").value ||= nomeNoCatalogo(geradaAtual());
+    if (falha && !estado.fotos.ia.esq && !estado.fotos.ia.dir) throw falha;
+    mostrarMockup("ia");
     if (falha) aviso(`Uma das fotos falhou: ${falha.message}`, true);
     return true;
   });
   if (feito) mostrar("#mockup-cartao");
 }
 
+/** Mostra as fotos da IA; só pede (e paga) as que ainda não existem. */
+function verFotosDaIA() {
+  const faltam = ladosComArte().filter((l) => !estado.fotos.ia[l]);
+  if (faltam.length) return fotografarComIA(faltam);
+  mostrarMockup("ia");
+}
+
 async function salvarNoAcervo(evento) {
   evento.preventDefault();
-  if (!temArte() || !estado.mockup) return;
-  if (ladosComArte().some((l) => !estado.mockup[l])) { aviso("Falta a foto de um lado. Toque em Refazer nela.", true); return; }
+  if (!temArte() || !temMockup()) return;
+  if (ladosComArte().some((l) => !fotoDoLado(l))) { aviso("Falta a foto de um lado. Toque em Refazer nela ou use a foto 3D.", true); return; }
   const titulo = $("#titulo").value.trim();
   if (!titulo) return;
   const categoria = $("#categoria").value;
   await ocupado("Salvando no acervo…", async () => {
     const arte = await comporArte();
-    const [foto, outra] = ladosComArte().map((l) => estado.mockup[l].blob);
+    const [foto, outra] = ladosComArte().map((l) => fotoDoLado(l).blob);
     const mini = await miniatura(foto);
     const lados = projeto.modo === "unica" ? ["unica"] : ["esq", "dir"];
     const { item } = await chamar({
@@ -899,8 +948,9 @@ function ligarEventos() {
     salvou: (id, mudancas) => { estado.itens = estado.itens.map((i) => (i.id === id ? { ...i, ...mudancas } : i)); renderVitrine(); },
   });
   $("#video-atual").addEventListener("click", videoAtual);
-  $("#aprovar").addEventListener("click", () => (estado.mockup ? mostrar("#mockup-cartao") : gerarMockup()));
-  $("#refazer-mockup").addEventListener("click", () => gerarMockup());
+  $("#aprovar").addEventListener("click", () => (temMockup() ? mostrar("#mockup-cartao") : fotografarEm3D()));
+  $("#foto-3d").addEventListener("click", fotografarEm3D);
+  $("#foto-ia").addEventListener("click", verFotosDaIA);
   $("#salvar").addEventListener("submit", salvarNoAcervo);
 
   $("#busca").addEventListener("input", (e) => { estado.filtro.busca = e.target.value; renderVitrine(); });

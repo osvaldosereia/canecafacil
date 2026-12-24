@@ -175,6 +175,8 @@ main { max-width: 1320px; margin: 0 auto; padding: 1.25rem var(--lateral) 3rem; 
 .setas button:nth-child(4) { grid-area: 2 / 3; }
 .setas button:nth-child(5) { grid-area: 3 / 2; }
 .mover p { margin-top: .3rem; }
+.tipo-foto { margin-top: .6rem; }
+.tipo-foto .mini { margin-top: .4rem; }
 .mockup-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-top: .8rem; }
 .mockup-fotos { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; align-content: start; }
 .mockup-fotos figure { margin: 0; display: grid; gap: .45rem; align-content: start; }

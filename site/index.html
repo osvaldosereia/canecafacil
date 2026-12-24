@@ -131,7 +131,7 @@
             <p id="rotulo-versoes" class="mini" hidden>Versões: toque para voltar a uma anterior</p>
             <div id="variacoes" class="miniaturas"></div>
             <div class="botoes acoes" id="acoes-arte" hidden>
-              <button type="button" id="aprovar" class="primario">Aprovar e gerar mockup</button>
+              <button type="button" id="aprovar" class="primario">Aprovar e ver mockup</button>
               <button type="button" id="imprimir-atual"><svg class="ic" aria-hidden="true"><use href="#i-imprimir"/></svg>Imprimir</button>
               <button type="button" id="baixar-atual"><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg>Baixar JPG</button>
               <button type="button" id="video-atual"><svg class="ic" aria-hidden="true"><use href="#i-video"/></svg><span>Vídeo girando</span></button>
@@ -214,6 +214,13 @@
 
           <div class="cartao" id="mockup-cartao" hidden>
             <h2>Mockup</h2>
+            <div class="tipo-foto">
+              <div class="segmentos" role="group" aria-label="Tipo de foto">
+                <button type="button" id="foto-3d">Foto 3D grátis</button>
+                <button type="button" id="foto-ia">Com IA (paga)</button>
+              </div>
+              <p class="mini" id="foto-recado"></p>
+            </div>
             <div class="mockup-grade">
               <div id="mockup-fotos" class="mockup-fotos"></div>
               <form id="salvar" class="salvar">
@@ -229,7 +236,6 @@
                 </label>
                 <div class="botoes acoes">
                   <button class="primario">Salvar no acervo</button>
-                  <button type="button" id="refazer-mockup">Refazer as fotos</button>
                 </div>
               </form>
             </div>
