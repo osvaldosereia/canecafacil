@@ -4,6 +4,7 @@ import { abrirImpressao, ligarImpressao } from "./impressao.js";
 import { aviso, el, icone } from "./ui.js";
 import { normalizarConfig } from "../lib/acervo.js";
 import { baixarJpg } from "../lib/imagem.js";
+import { DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, NOTAS, TEMAS, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
 import { chamar, urlArquivo } from "../lib/nuvem.js";
 import { emReais } from "../carrinho.js";
 import { SITUACOES, proxima } from "../pedido.js";
@@ -172,28 +173,65 @@ const SITUACOES_ROBO = { criando: "Criando", gerada: "Fazendo fotos e vídeo", r
 
 async function telaRobo() { renderRobo(await pedir({ acao: "robo" })); }
 
+function ajustesDoRobo({ opcoes }) {
+  const escolha = (nome, opcs) => el("select", { name: nome }, opcs.map(([v, t]) => el("option", { value: v, selected: v === opcoes[nome] }, t)));
+  const numero = (nome, min, max) => el("input", { name: nome, type: "number", min, max, required: true, value: opcoes[nome], inputmode: "numeric" });
+  const texto = (nome, maxlength, placeholder) => el("textarea", { name: nome, maxlength, rows: 3, placeholder }, opcoes[nome]);
+  const custo = el("p", { class: "mini" });
+  const ler = () => {
+    const d = new FormData(form);
+    return normalizarOpcoes({ ...Object.fromEntries(d), temas: d.getAll("temas") });
+  };
+  const contas = () => {
+    const n = artesPorDia(ler());
+    custo.textContent = `Até ${n} ${n === 1 ? "arte" : "artes"} por dia: cerca de US$ ${(n * 30 * DOLARES_POR_ARTE).toFixed(0)} por mês na OpenAI, já com as reprovadas.`;
+  };
+  const form = el("form", { oninput: contas, onsubmit: (e) => {
+    e.preventDefault();
+    if (!new FormData(form).getAll("temas").length) { aviso("Marque pelo menos um tema.", true); return; }
+    comBotao(e.submitter, async () => { renderRobo(await pedir({ acao: "robo_mudar", opcoes: ler() })); aviso("Ajustes salvos. Valem a partir da próxima arte."); });
+  } }, el("fieldset", { disabled: !pessoa.dono },
+    el("div", { class: "grade-campos" },
+      el("label", { class: "campo" }, "Criar uma arte a cada", escolha("intervalo", INTERVALOS.map((h) => [h, h === 1 ? "1 hora" : `${h} horas`]))),
+      el("label", { class: "campo" }, "Máximo por dia", numero("limite", 1, MAX_DIA)),
+      el("label", { class: "campo" }, "Personalizáveis, em cada 100", numero("personalizaveis", 0, 100)),
+      el("label", { class: "campo" }, "Exigência do revisor", escolha("nota", Object.entries(NOTAS).map(([v, t]) => [Number(v), t])))),
+    el("fieldset", { class: "temas" }, el("legend", {}, "Temas"), TEMAS.map((t) => el("label", { class: "marcar" }, el("input", { type: "checkbox", name: "temas", value: t, checked: opcoes.temas.includes(t) }), t))),
+    el("label", { class: "campo" }, "O que você quer ver nas artes", texto("pedido", 1000, "Ex.: frases engraçadas de trabalho, cores vivas, coisas do interior")),
+    el("label", { class: "campo" }, "O que evitar", texto("evitar", 500, "Ex.: fundo escuro, letra cursiva")),
+    custo, el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar ajustes"))));
+  contas();
+  return el("details", { class: "cartao" }, el("summary", {}, "Ajustes do robô"), form);
+}
+
 function renderRobo({ ajustes, itens }) {
   abas("robo");
-  const chave = (nome, rotulo, ajuda) => el("label", { class: "marcar" }, el("input", { type: "checkbox", checked: ajustes[nome], disabled: !pessoa.dono, onchange: async (e) => {
-    const { checked } = e.target;
-    e.target.disabled = true;
-    try { renderRobo(await pedir({ acao: "robo_mudar", [nome]: checked })); aviso("Salvo."); }
-    catch (erro) { e.target.checked = !checked; e.target.disabled = false; aviso(erro.message, true); }
+  const chave = (nome, rotulo, ajuda) => el("label", { class: "marcar" }, el("input", { type: "checkbox", role: "switch", checked: ajustes[nome], disabled: !pessoa.dono, onchange: async (e) => {
+    const { target } = e;
+    const { checked } = target;
+    target.disabled = true;
+    try { renderRobo(await pedir({ acao: "robo_mudar", [nome]: checked })); aviso(nome === "ligado" ? (checked ? "Robô ligado." : "Robô desligado.") : "Salvo."); }
+    catch (erro) { target.checked = !checked; target.disabled = false; aviso(erro.message, true); }
   } }), el("span", {}, el("strong", {}, rotulo), el("span", { class: "mini bloco" }, ajuda)));
   const parada = (i) => i.situacao === "criando" && Date.now() - new Date(i.criado_em) > 15 * 60e3;
   const cartao = (i) => el("article", { class: "cartao robo" },
-    i.arte ? el("img", { src: urlArquivo(`${i.id}/miniatura.webp`), alt: "", loading: "lazy" }) : el("span", { class: "sem-foto" }),
+    ["criando", "falhou"].includes(i.situacao) ? el("span", { class: "sem-foto" }) : el("img", { src: urlArquivo(`${i.id}/${i.arte ? "miniatura" : "arte"}.webp`), alt: "", loading: "lazy" }),
     el("div", {}, el("h3", {}, i.arte?.titulo ?? i.titulo ?? "Nova arte"),
       el("p", { class: "mini" }, [data(i.criado_em), i.arte?.categoria, i.campos?.length ? `cliente troca: ${i.campos.map((c) => c.rotulo.toLowerCase()).join(", ")}` : i.arte && "arte pronta"].filter(Boolean).join(" · ")),
       !i.arte && el("p", { class: "mini" }, SITUACOES_ROBO[parada(i) ? "falhou" : i.situacao] + (i.motivo ? `. ${i.motivo}` : ""))),
-    i.arte && (i.arte.excluida_em ? el("span", { class: "mini" }, "Excluída") : el("button", { type: "button", class: i.arte.modelo ? "" : "primario", onclick: (e) => comBotao(e.currentTarget, async () => {
-      await pedir({ acao: "robo_mostrar", id: i.id, modelo: !i.arte.modelo });
-      await telaRobo();
-    }) }, i.arte.modelo ? "Esconder do site" : "Mostrar no site")));
+    i.arte && (i.arte.excluida_em ? el("span", { class: "mini" }, "Excluída") : el("div", { class: "botoes" },
+      el("a", { class: "botao-arquivo", href: `artes/#arte=${i.id}` }, "Editar"),
+      el("button", { type: "button", class: i.arte.modelo ? "" : "primario", onclick: (e) => comBotao(e.currentTarget, async () => {
+        await pedir({ acao: "robo_mostrar", id: i.id, modelo: !i.arte.modelo });
+        await telaRobo();
+      }) }, i.arte.modelo ? "Esconder do site" : "Mostrar no site"))));
   $("#tela").replaceChildren(
-    el("div", { class: "cabeca" }, el("h1", {}, "Robô de artes"), el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, telaRobo) }, "Atualizar")),
-    el("div", { class: "cartao" }, chave("ligado", "Criar uma arte por hora", "Cada arte gasta créditos da OpenAI. Desligado, nada é criado."),
+    el("div", { class: "cabeca" }, el("h1", {}, "Robô de artes"), el("div", { class: "botoes" },
+      pessoa.dono && el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, async () => { renderRobo(await pedir({ acao: "robo_agora" })); aviso("O robô começou uma arte. Fotos e vídeo podem levar até uma hora."); }) }, "Criar uma agora"),
+      el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, telaRobo) }, "Atualizar"))),
+    el("div", { class: "cartao" }, chave("ligado", "Robô ligado", "Cria artes sozinho, no intervalo dos ajustes. Cada uma gasta créditos da OpenAI."),
       chave("publicar", "Pôr no site sem eu conferir", "Desligado, as novas ficam prontas, mas escondidas do site, até você mostrar.")),
+    ajustesDoRobo(ajustes),
     ...(itens.length ? itens.map(cartao) : [el("p", { class: "mini" }, "As artes do robô aparecem aqui.")]));
 }
 

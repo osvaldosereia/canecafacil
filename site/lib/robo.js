@@ -1,0 +1,29 @@
+// Ajustes do robô de artes. Sem tela: serve para o admin e para as funções.
+
+export const TEMAS = ["Amor e família", "Profissões", "Pets", "Hobbies e paixões", "Infantil", "Fé e espiritualidade", "Festas e brindes", "Datas comemorativas"];
+export const INTERVALOS = [1, 2, 3, 4, 6, 12, 24]; // horas
+export const NOTAS = { 6: "Aceitar mais artes", 7: "Normal", 8: "Só as muito boas" };
+export const MAX_DIA = 24;
+
+export const OPCOES_PADRAO = Object.freeze({ intervalo: 1, limite: MAX_DIA, personalizaveis: 85, nota: 7, temas: TEMAS, pedido: "", evitar: "" });
+
+const inteiro = (v, min, max, padrao) => (Number.isFinite(Number(v)) && v !== "" && v !== null ? Math.round(Math.min(max, Math.max(min, Number(v)))) : padrao);
+const texto = (v, maximo) => (typeof v === "string" ? v.trim().slice(0, maximo) : "");
+
+/** Completa e confere os ajustes; o que vier errado vira o padrão. */
+export function normalizarOpcoes(o) {
+  const p = OPCOES_PADRAO;
+  const temas = TEMAS.filter((t) => Array.isArray(o?.temas) && o.temas.includes(t));
+  return {
+    intervalo: INTERVALOS.includes(Number(o?.intervalo)) ? Number(o.intervalo) : p.intervalo,
+    limite: inteiro(o?.limite, 1, MAX_DIA, p.limite),
+    personalizaveis: inteiro(o?.personalizaveis, 0, 100, p.personalizaveis),
+    nota: NOTAS[o?.nota] ? Number(o.nota) : p.nota,
+    temas: temas.length ? temas : [...TEMAS],
+    pedido: texto(o?.pedido, 1000), evitar: texto(o?.evitar, 500),
+  };
+}
+
+/** Custo de cada arte criada, medido em dezembro de 2026: imagem low, ideia e revisão. */
+export const DOLARES_POR_ARTE = 0.022;
+export const artesPorDia = ({ intervalo, limite }) => Math.min(limite, Math.floor(24 / intervalo));

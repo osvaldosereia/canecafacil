@@ -22,11 +22,14 @@
 .gente { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; border-top: 1px solid var(--linha); padding: .8rem 0; } .gente > :first-child { margin-right: auto; }
 .gente:first-of-type { border: 0; }
 .bloco { display: block; }
+.robo .botoes { margin: 0; }
+.temas { border: 0; padding: 0; margin: 1rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0 1rem; } fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+details.cartao { margin-top: .75rem; } details.cartao > summary { cursor: pointer; font-weight: 600; min-height: var(--toque); align-content: center; }
 .robo { display: grid; grid-template-columns: 96px 1fr auto; gap: 1rem; align-items: center; margin-top: .75rem; }
 .robo img, .sem-foto { width: 96px; aspect-ratio: 1; object-fit: cover; border-radius: var(--raio-p); background: var(--linha); display: block; }
 .link-convite { display: grid; gap: .6rem; margin-top: 1rem; }
 @media (max-width: 720px) {
-  .robo { grid-template-columns: 72px 1fr; } .robo img, .sem-foto { width: 72px; } .robo > button { grid-column: 1 / -1; }
+  .robo { grid-template-columns: 72px 1fr; } .robo img, .sem-foto { width: 72px; } .robo > .botoes { grid-column: 1 / -1; }
   .ped-item { grid-template-columns: 1fr; } .ped-item img { max-width: 340px; }
   .ped-pe .empurra { margin-left: 0; width: 100%; } .topo { gap: .5rem; } .marca { font-size: 0; gap: 0; } .abas button { padding-inline: .6rem; }
 }

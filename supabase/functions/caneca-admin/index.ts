@@ -1,7 +1,8 @@
 // Admin do Caneca Fácil: login da equipe e pedidos. A equipe é só deste sistema (não usa o auth do Supabase).
 
 import { SITUACOES } from "../../../loja/pedido.js";
-import { Erro, atender, banco, conexao, contar, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
+import { normalizarOpcoes } from "../../../site/lib/robo.js";
+import { Erro, atender, banco, conexao, contar, env, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente, emailLigado } from "../_comum/email.ts";
 
 const DIAS_SESSAO = 30;
@@ -155,18 +156,29 @@ async function mudar(pedido: Pedido, pessoa: Pessoa) {
 // ---------- robô que cria artes ----------
 async function robo() {
   const [[ajustes], linhas] = await Promise.all([
-    banco("caneca_facil_robo_ajustes?select=ligado,publicar"),
+    banco("caneca_facil_robo_ajustes?select=ligado,publicar,opcoes"),
     banco("caneca_facil_robo?select=id,criado_em,situacao,motivo,titulo:ideia->>titulo,campos:ideia->campos&order=criado_em.desc&limit=48"),
   ]);
   const prontas = linhas.filter((l: { situacao: string }) => l.situacao === "pronta").map((l: { id: string }) => l.id);
   const artes = prontas.length ? await banco(`caneca_facil_artes?select=id,titulo,categoria,tags,modelo,excluida_em&id=in.(${prontas.join(",")})`) : [];
-  return { ajustes, itens: linhas.map((l: { id: string }) => ({ ...l, arte: artes.find((a: { id: string }) => a.id === l.id) ?? null })) };
+  return { ajustes: { ...ajustes, opcoes: normalizarOpcoes(ajustes?.opcoes) }, itens: linhas.map((l: { id: string }) => ({ ...l, arte: artes.find((a: { id: string }) => a.id === l.id) ?? null })) };
 }
 
 async function mudarRobo(pedido: Pedido) {
-  const mudancas = Object.fromEntries(["ligado", "publicar"].filter((c) => typeof pedido[c] === "boolean").map((c) => [c, pedido[c]]));
+  const mudancas: Record<string, unknown> = Object.fromEntries(["ligado", "publicar"].filter((c) => typeof pedido[c] === "boolean").map((c) => [c, pedido[c]]));
+  if (pedido.opcoes && typeof pedido.opcoes === "object") mudancas.opcoes = normalizarOpcoes(pedido.opcoes);
   if (!Object.keys(mudancas).length) throw new Erro(400, "Nada para mudar.");
   await banco("caneca_facil_robo_ajustes?id=eq.1", mudancas, "PATCH");
+  return robo();
+}
+
+/** Pede uma arte já, mesmo com o robô desligado. Vale o limite do dia. */
+async function roboAgora() {
+  const [ajustes] = await banco("caneca_facil_robo_ajustes?select=chave&id=eq.1");
+  const r = await fetch(env("SUPABASE_URL") + "/functions/v1/caneca-robo", {
+    method: "POST", headers: { "Content-Type": "application/json", Origin: "https://www.canecafacil.com.br", "x-robo": ajustes.chave }, body: JSON.stringify({ acao: "criar", agora: true }),
+  });
+  if (!r.ok) throw new Erro(r.status === 429 ? 429 : 502, (await r.json().catch(() => null))?.erro || "O robô não respondeu. Tente de novo.");
   return robo();
 }
 
@@ -188,6 +200,7 @@ atender({
   mudar: comLogin(mudar),
   robo: comLogin(robo),
   robo_mudar: soDono(mudarRobo),
+  robo_agora: soDono(roboAgora),
   robo_mostrar: comLogin(mostrarDoRobo),
   equipe: soDono(equipe),
   convidar: soDono(convidar),

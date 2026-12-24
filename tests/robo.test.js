@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { camposComLugar, datasPerto, lerIdeia, motivoDaRecusa, pedidoDaIdeia, sortear } from "../supabase/functions/caneca-robo/ideias.js";
+import { normalizarOpcoes } from "../site/lib/robo.js";
 import { montarPersonalizacao } from "../site/lib/modelo.js";
 
 const ID = "11111111-2222-3333-4444-555555555555";
@@ -12,6 +13,7 @@ let vez;
 let publicar;
 let respostas;
 let feitos;
+let recente = [];
 const env = { SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "servico", OPENAI_API_KEY: "falsa" };
 globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { handler = h; } };
 const { publicKey, privateKey } = await webcrypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
@@ -36,6 +38,7 @@ globalThis.fetch = async (url, { method = "GET", body, headers } = {}) => {
   if (url.includes("caneca_facil_ajustes")) return Response.json([{ dados: { categorias: ["Pet", "Famosos"], arte: { largura: 230, altura: 95 } } }]);
   if (url.includes("caneca_facil_robo")) {
     if (method === "PATCH") { Object.assign(linha, JSON.parse(body)); return Response.json([linha]); }
+    if (url.includes("criado_em=gt.")) return Response.json(recente);
     return Response.json(url.includes("situacao=eq.gerada") && linha.situacao === "gerada" ? [linha] : []);
   }
   if (url.includes("caneca_facil_artes")) return Response.json([]);
@@ -64,6 +67,20 @@ test("sorteio: personalizáveis são a maioria, sem repetir tema recente nem dat
   assert.ok(datasPerto(new Date("2027-01-05")).includes("Carnaval") && datasPerto(new Date("2026-12-24")).includes("Ano Novo"));
 });
 
+test("ajustes do admin: temas, proporção e pedidos valem no sorteio e na ideia", () => {
+  const opcoes = normalizarOpcoes({ temas: ["Pets", "Inventado"], personalizaveis: "100", limite: 999, intervalo: 5, nota: "8", pedido: " cores vivas ", evitar: "preto" });
+  assert.deepEqual(opcoes, { intervalo: 1, limite: 24, personalizaveis: 100, nota: 8, temas: ["Pets"], pedido: "cores vivas", evitar: "preto" });
+  assert.equal(normalizarOpcoes(null).temas.length, 8);
+  const s = [];
+  for (let i = 0; i < 60; i++) s.unshift(sortear({ opcoes, recentes: s, hoje: new Date("2026-12-01") }));
+  assert.ok(s.every((x) => x.campos.length && !/Natal|Professora/.test(x.tema)));
+  assert.ok(sortear({ opcoes: { ...opcoes, temas: ["Datas comemorativas"] }, hoje: new Date("2026-12-01") }).tema.match(/Natal|Ano Novo/));
+  assert.equal(sortear({ opcoes: { ...opcoes, personalizaveis: 0 } }).campos.length, 0);
+  const { texto } = pedidoDaIdeia({ sorteio: s[0], categorias: ["Pet"], titulos: [], opcoes });
+  assert.ok(texto.includes("cores vivas") && texto.includes("NÃO QUER: preto") && texto.includes(s[0].pet));
+  assert.match(motivoDaRecusa({ textos: [] }, boa(), 9), /Nota 8/);
+});
+
 test("ideia: cria os campos sorteados, prontos para o cliente", () => {
   const base = { sorteio: sortear({ acaso: () => 0.3 }), categorias: ["Pet"] };
   base.sorteio.campos = ["personagem", "nome"];
@@ -82,17 +99,22 @@ test("revisor: escrita errada, defeito ou nota baixa não passam", () => {
   assert.match(motivoDaRecusa(ideia, boa({ texto_lido: ["O sofa é do Tico"] })), /Texto errado/);
   assert.match(motivoDaRecusa(ideia, boa({ cortado: true })), /cortada/);
   assert.match(motivoDaRecusa(ideia, boa({ marca_ou_famoso: true })), /marca/);
+  assert.match(motivoDaRecusa({ ...ideia, campos: [{ rotulo: "Seu pet" }] }, boa()), /Não apareceu.*Seu pet/);
   assert.match(motivoDaRecusa(ideia, boa({ nota: 6, problemas: ["sem graça"] })), /Nota 6: sem graça/);
 });
 
 test("criar: só o relógio chama, respeita o limite do dia e usa a qualidade low", async () => {
   assert.equal((await pedir({ acao: "criar" }, { "x-robo": "errada" })).status, 403);
   assert.ok(!feitos.some((f) => f.url.includes("openai")));
+  recente = [{ id: "outra" }];
+  assert.equal((await pedir({ acao: "criar" }, { "x-robo": "certa" })).dados.id, null, "espera o intervalo");
+  recente = [];
   vez = null;
   assert.equal((await pedir({ acao: "criar" }, { "x-robo": "certa" })).status, 429);
   vez = ID;
+  const areas = [1, 2].map((campo) => ({ campo, x1: 500, y1: 100, x2: 900, y2: 400 }));
   const todos = ["nome", "personagem", "frase", "data"].map((tipo) => ({ tipo, rotulo: tipo, instrucao: "", atual: "Tico" }));
-  respostas = [ideiaDaIA(todos), boa({ areas: [{ campo: 1, x1: 500, y1: 100, x2: 900, y2: 400 }] })];
+  respostas = [ideiaDaIA(todos), boa({ areas })];
   assert.equal((await pedir({ acao: "criar" }, { "x-robo": "certa" })).status, 200);
   assert.equal(linha.situacao, "gerada", linha.motivo);
   const pedido = JSON.parse(feitos.find((f) => f.url.endsWith("/images/generations")).body);
@@ -100,7 +122,7 @@ test("criar: só o relógio chama, respeita o limite do dia e usa a qualidade lo
   assert.equal(pedido.size, "2720x1120");
   assert.match(pedido.prompt, /O sofá é do Tico/);
   assert.ok(!feitos.some((f) => f.body?.includes?.("Famosos")));
-  respostas = [ideiaDaIA(todos), boa({ nota: 3 })];
+  respostas = [ideiaDaIA(todos), boa({ areas, nota: 3 })];
   await pedir({ acao: "criar" }, { "x-robo": "certa" });
   assert.equal(linha.situacao, "reprovada");
   respostas = [{}];

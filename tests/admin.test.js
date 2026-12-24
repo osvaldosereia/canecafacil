@@ -9,6 +9,7 @@ const PEDIDO = "b".repeat(48);
 const amanha = new Date(Date.now() + 864e5).toISOString();
 const tabelas = {
   caneca_facil_equipe: [{ id: "00000000-0000-4000-8000-000000000001", nome: "Ana", email: "ana@exemplo.com", dono: true, senha: null, convite: resumo(CONVITE), convite_vence: amanha }],
+  caneca_facil_robo_ajustes: [{ id: 1, ligado: false, publicar: false, chave: "segredo", opcoes: {} }], caneca_facil_robo: [],
   caneca_facil_sessoes: [], caneca_facil_ajustes: [],
   caneca_facil_pedidos: [{ id: PEDIDO, numero: 1001, situacao: "novo", historico: [], itens: [{ arte: "x/1-arte.webp", foto: null }], rastreio: "", observacao: "", total: 2990, frete: null, teste: false, emails: [], cliente: { nome: "Zé Silva", email: "ze@exemplo.com" }, endereco: { cidade: "Natal", uf: "RN" } }],
 };
@@ -18,6 +19,7 @@ const filtros = (url) => [...url.searchParams].filter(([k]) => !["select", "orde
   return (l) => (op === "eq" ? String(l[k]) === valor : op === "gt" ? l[k] > valor : l[k] < valor);
 });
 let handler;
+let chamouRobo = false;
 const segredos = { SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "s" };
 const cartas = [];
 globalThis.Deno = { env: { get: (k) => segredos[k] }, serve: (h) => { handler = h; } };
@@ -32,6 +34,7 @@ globalThis.fetch = async (endereco, { method, body }) => {
     if (!cheia) for (const c of chaves) contagem[c] = (contagem[c] || 0) + passo;
     return Response.json(cheia ?? null);
   }
+  if (nome === "caneca-robo") { chamouRobo = true; return Response.json({ id: "x" }); }
   const passa = filtros(url);
   const achadas = tabelas[nome].filter((l) => passa.every((f) => f(l)));
   if (method === "PATCH") achadas.forEach((l) => Object.assign(l, JSON.parse(body)));
@@ -51,7 +54,7 @@ const pedir = async (corpo, origem = "https://www.canecafacil.com.br") => {
 let sessao;
 
 test("sem login nada aparece", async () => {
-  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu"]) {
+  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "robo", "robo_mudar", "robo_agora", "robo_mostrar"]) {
     for (const s of [undefined, "f".repeat(48), "x&vence=gt.0"]) assert.equal((await pedir({ acao, sessao: s, id: PEDIDO })).status, 401, acao);
   }
   assert.equal((await pedir({ acao: "pedidos" }, "https://outro.example")).status, 403);
@@ -102,11 +105,28 @@ test("e-mail: avisa uma vez por situação, só quando a equipe pede, e de novo 
   assert.equal(cartas.length, 2);
 });
 
+test("robô: o dono liga, desliga e muda os ajustes, que são conferidos", async () => {
+  const mudar = async (m) => (await pedir({ acao: "robo_mudar", sessao, ...m }));
+  assert.equal((await mudar({ ligado: true })).dados.ajustes.ligado, true);
+  assert.equal((await mudar({ ligado: false })).dados.ajustes.ligado, false);
+  assert.equal((await mudar({})).status, 400);
+  const { opcoes } = (await mudar({ opcoes: { intervalo: "2", limite: 500, temas: ["Pets"], chave: "x" } })).dados.ajustes;
+  assert.deepEqual([opcoes.intervalo, opcoes.limite, opcoes.temas, opcoes.chave], [2, 24, ["Pets"], undefined]);
+  assert.equal((await pedir({ acao: "robo_agora", sessao })).status, 200);
+  assert.ok(chamouRobo);
+  assert.equal((await pedir({ acao: "robo_mostrar", sessao, id: "x&id=gt.0" })).status, 400);
+  chamouRobo = false;
+});
+
 test("equipe: só o dono convida; quem é removido perde o acesso na hora", async () => {
   const { convite } = (await pedir({ acao: "convidar", sessao, nome: "Beto", email: "beto@exemplo.com" })).dados;
   const beto = (await pedir({ acao: "criar_senha", convite, senha: "senha do beto" })).dados;
   assert.equal((await pedir({ acao: "pedidos", sessao: beto.sessao })).status, 200);
   assert.equal((await pedir({ acao: "convidar", sessao: beto.sessao, nome: "X", email: "x@exemplo.com" })).status, 403);
+  assert.equal((await pedir({ acao: "robo", sessao: beto.sessao })).status, 200);
+  assert.equal((await pedir({ acao: "robo_mudar", sessao: beto.sessao, ligado: true })).status, 403);
+  assert.equal((await pedir({ acao: "robo_agora", sessao: beto.sessao })).status, 403);
+  assert.ok(!tabelas.caneca_facil_robo_ajustes[0].ligado && !chamouRobo);
   assert.equal((await pedir({ acao: "remover", sessao, id: tabelas.caneca_facil_equipe[0].id })).status, 400);
   const r = await pedir({ acao: "remover", sessao, id: beto.pessoa.id });
   assert.equal(r.dados.equipe.length, 1);

@@ -5,13 +5,13 @@
 import { PADRAO, pixelsDaArte } from "../../../site/lib/medidas.js";
 import { montarPromptArte } from "../../../site/lib/prompt.js";
 import { normalizarConfig } from "../../../site/lib/acervo.js";
+import { normalizarOpcoes } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, chaveOpenAI, guardarPublico } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
 import { camposComLugar, categoriasDoRobo, instrucoesDaArte, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDaRevisao, sortear } from "./ideias.js";
 
 const IMAGEM = { model: "gpt-image-2.6-flare", quality: "low" };
 const CABECA = "gpt-6-luna";
-const POR_DIA = 24; // cada arte gasta créditos da OpenAI
 const TENTATIVAS = 4; // de fazer as fotos e o vídeo
 const MAX_BYTES = 8 * 1024 * 1024;
 
@@ -42,7 +42,7 @@ async function perguntar({ texto, esquema }: Pergunta, imagem?: string) {
   return { dados: JSON.parse(saida), uso: r.usage };
 }
 
-async function criarArte(id: string) {
+async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>) {
   const uso: unknown[] = [];
   const anotar = (mudancas: Pedido) => banco(`caneca_facil_robo?id=eq.${id}`, { ...mudancas, uso }, "PATCH");
   try {
@@ -54,11 +54,11 @@ async function criarArte(id: string) {
     const config = normalizarConfig(ajustes?.dados);
     const categorias = categoriasDoRobo(config.categorias);
     if (!categorias.length) categorias.push("Frases");
-    const sorteio = sortear({ recentes: recentes.map((r: Pedido) => r.sorteio) });
+    const sorteio = sortear({ opcoes, recentes: recentes.map((r: Pedido) => r.sorteio) });
     const titulos = [...new Set([...recentes.filter((r: Pedido) => r.titulo).map((r: Pedido) => `${r.titulo}: ${String(r.desenho).slice(0, 90)}`), ...artes.map((a: Pedido) => a.titulo)])] as string[];
     await anotar({ sorteio });
 
-    const criacao = await perguntar(pedidoDaIdeia({ sorteio, categorias, titulos }));
+    const criacao = await perguntar(pedidoDaIdeia({ sorteio, categorias, titulos, opcoes }));
     uso.push({ etapa: "ideia", ...criacao.uso });
     const ideia = lerIdeia(criacao.dados, { sorteio, categorias });
     await anotar({ ideia });
@@ -76,7 +76,7 @@ async function criarArte(id: string) {
 
     const revisao = await perguntar(pedidoDaRevisao(ideia), imagem);
     uso.push({ etapa: "revisão", nota: revisao.dados.nota, problemas: revisao.dados.problemas, ...revisao.uso });
-    const motivo = motivoDaRecusa(ideia, revisao.dados);
+    const motivo = motivoDaRecusa(ideia, revisao.dados, opcoes.nota);
     await anotar({ motivo, situacao: motivo ? "reprovada" : "gerada", ideia: { ...ideia, medidas, campos: camposComLugar(ideia.campos, revisao.dados.areas) } });
   } catch (erro) {
     console.error("[caneca-robo]", id, erro);
@@ -84,12 +84,18 @@ async function criarArte(id: string) {
   }
 }
 
-async function criar(_: Pedido, req: Request) {
-  const [ajustes] = await banco("caneca_facil_robo_ajustes?select=chave&id=eq.1");
+/** O relógio chama toda hora; `agora` é o botão do admin, que não espera o intervalo. */
+async function criar(pedido: Pedido, req: Request) {
+  const [ajustes] = await banco("caneca_facil_robo_ajustes?select=chave,opcoes&id=eq.1");
   if (!ajustes || req.headers.get("x-robo") !== ajustes.chave) throw new Erro(403, "Só o relógio pode chamar.");
-  const id = await banco("rpc/caneca_facil_robo_vez", { p_limite: POR_DIA });
+  const opcoes = normalizarOpcoes(ajustes.opcoes);
+  if (pedido.agora !== true) {
+    const desde = new Date(Date.now() - (opcoes.intervalo * 60 - 15) * 60e3).toISOString();
+    if ((await banco(`caneca_facil_robo?select=id&criado_em=gt.${desde}&limit=1`)).length) return { id: null };
+  }
+  const id = await banco("rpc/caneca_facil_robo_vez", { p_limite: opcoes.limite });
   if (!id) throw new Erro(429, "O limite de hoje acabou.");
-  const trabalho = criarArte(id);
+  const trabalho = criarArte(id, opcoes);
   // a arte leva cerca de um minuto: responde já e continua em segundo plano
   const fundo = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
   if (fundo) fundo.waitUntil(trabalho); else await trabalho;

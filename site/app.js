@@ -1112,9 +1112,14 @@ ligarCatalogo({
   },
 });
 localStorage.removeItem("caneca.token"); // o token antigo do GitHub não é mais usado
-irPara(["criar", "vitrine", "ajustes"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "criar");
+const pedida = /^#arte=([0-9a-z-]{8,40})$/.exec(location.hash)?.[1]; // link do admin para uma arte
+irPara(pedida ? "vitrine" : ["criar", "vitrine", "ajustes"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "criar");
 irPasso("pedido");
 renderAlvo();
 renderTudo();
-carregarDados();
+carregarDados().then(() => {
+  const item = pedida && estado.itens.find((i) => i.id === pedida);
+  if (item) abrirDetalhe(item);
+  else if (pedida) aviso("Esta arte não está mais na Vitrine.", true);
+});
 carregarCatalogo();
