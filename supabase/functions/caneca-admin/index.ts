@@ -1,0 +1,162 @@
+// Admin do Caneca Fácil: login da equipe e pedidos. A equipe é só deste sistema (não usa o auth do Supabase).
+
+import { SITUACOES } from "../../../loja/pedido.js";
+import { Erro, atender, banco, conexao, contar, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
+
+const DIAS_SESSAO = 30;
+const DIAS_CONVITE = 7;
+const VOLTAS = 310_000;
+const TENTATIVAS = { pessoa: 10, conexao: 40, email: 100 }; // senhas erradas por dia
+
+type Pessoa = { id: string; nome: string; email: string; dono: boolean; senha: string | null; convite_vence: string | null };
+type Pedido = Record<string, unknown>;
+const daqui = (dias: number) => new Date(Date.now() + dias * 864e5).toISOString();
+const publica = ({ id, nome, email, dono }: Pessoa) => ({ id, nome, email, dono });
+
+// ---------- senha ----------
+const emTexto = (b: Uint8Array) => btoa(String.fromCharCode(...b));
+const emBytes = (t: string) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+
+async function derivar(senha: string, sal: Uint8Array, voltas: number) {
+  const chave = await crypto.subtle.importKey("raw", new TextEncoder().encode(senha.normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: sal as BufferSource, iterations: voltas }, chave, 256));
+}
+async function embaralhar(senha: string) {
+  const sal = crypto.getRandomValues(new Uint8Array(16));
+  return `${VOLTAS}$${emTexto(sal)}$${emTexto(await derivar(senha, sal, VOLTAS))}`;
+}
+async function senhaConfere(senha: string, guardada: string | null | undefined) {
+  // sem cadastro, faz a mesma conta: o tempo da resposta não diz se o e-mail existe
+  const [voltas, sal, certo] = (guardada || `${VOLTAS}$AAAAAAAAAAAAAAAAAAAAAA==$${btoa("\0".repeat(32))}`).split("$");
+  const [a, b] = [await derivar(senha, emBytes(sal), Number(voltas)), emBytes(certo)];
+  let diferenca = a.length ^ b.length;
+  for (let i = 0; i < a.length; i++) diferenca |= a[i] ^ b[i];
+  return diferenca === 0 && Boolean(guardada);
+}
+
+// ---------- sessão ----------
+async function abrirSessao(pessoa: Pessoa) {
+  const sessao = sortear();
+  await banco(`caneca_facil_sessoes?vence=lt.${new Date().toISOString()}`, undefined, "DELETE");
+  await banco("caneca_facil_sessoes", { chave: await resumo(sessao), pessoa: pessoa.id, vence: daqui(DIAS_SESSAO) });
+  return { sessao, pessoa: publica(pessoa) };
+}
+
+async function quem(pedido: Pedido): Promise<Pessoa> {
+  const sessao = typeof pedido.sessao === "string" && /^[0-9a-f]{48}$/.test(pedido.sessao) ? pedido.sessao : "";
+  const [linha] = sessao
+    ? await banco(`caneca_facil_sessoes?select=pessoa:caneca_facil_equipe(*)&chave=eq.${await resumo(sessao)}&vence=gt.${new Date().toISOString()}`) : [];
+  if (!linha?.pessoa) throw new Erro(401, "Entre de novo.");
+  return linha.pessoa;
+}
+const comLogin = (fn: (pedido: Pedido, pessoa: Pessoa) => Promise<unknown>) => async (pedido: Pedido) => fn(pedido, await quem(pedido));
+const soDono = (fn: (pedido: Pedido, pessoa: Pessoa) => Promise<unknown>) => comLogin((pedido, pessoa) => {
+  if (!pessoa.dono) throw new Erro(403, "Só o dono da loja pode fazer isso.");
+  return fn(pedido, pessoa);
+});
+
+async function entrar(pedido: Pedido, req: Request) {
+  const email = texto(pedido.email, 120).toLowerCase();
+  const senha = typeof pedido.senha === "string" ? pedido.senha.slice(0, 200) : "";
+  if (!email || !senha) throw new Erro(400, "Preencha o e-mail e a senha.");
+  const [ip, e] = [await conexao(req), (await resumo(email)).slice(0, 24)];
+  const limites = { [`ep:${ip}:${e}`]: TENTATIVAS.pessoa, ["ei:" + ip]: TENTATIVAS.conexao, ["ee:" + e]: TENTATIVAS.email };
+  if (await contar(limites)) throw new Erro(429, "Muitas tentativas hoje. Tente amanhã ou peça um link novo ao dono da loja.");
+  const [pessoa] = await banco(`caneca_facil_equipe?select=*&email=eq.${encodeURIComponent(email)}`);
+  if (!await senhaConfere(senha, pessoa?.senha)) throw new Erro(401, "E-mail ou senha não conferem.");
+  await contar(limites, -1); // entrou: não conta como tentativa
+  return abrirSessao(pessoa);
+}
+
+// ---------- convite: a própria pessoa cria a senha ----------
+async function lerConvite(pedido: Pedido): Promise<Pessoa> {
+  const convite = typeof pedido.convite === "string" && /^[0-9a-f]{48}$/.test(pedido.convite) ? pedido.convite : "";
+  const [pessoa] = convite
+    ? await banco(`caneca_facil_equipe?select=*&convite=eq.${await resumo(convite)}&convite_vence=gt.${new Date().toISOString()}`) : [];
+  if (!pessoa) throw new Erro(404, "Este link venceu ou já foi usado. Peça outro ao dono da loja.");
+  return pessoa;
+}
+
+async function criarSenha(pedido: Pedido) {
+  const pessoa = await lerConvite(pedido);
+  const senha = typeof pedido.senha === "string" ? pedido.senha : "";
+  if (senha.length < 8 || senha.length > 200) throw new Erro(400, "A senha precisa ter pelo menos 8 caracteres.");
+  // o filtro pelo convite garante que o link só vale uma vez
+  const feito = await banco(`caneca_facil_equipe?id=eq.${pessoa.id}&convite=eq.${await resumo(String(pedido.convite))}`,
+    { senha: await embaralhar(senha), convite: null, convite_vence: null }, "PATCH");
+  if (!feito.length) throw new Erro(404, "Este link já foi usado.");
+  await banco(`caneca_facil_sessoes?pessoa=eq.${pessoa.id}`, undefined, "DELETE"); // senha nova sai dos outros aparelhos
+  return abrirSessao(pessoa);
+}
+
+async function convidar(pedido: Pedido) {
+  const email = texto(pedido.email, 120).toLowerCase();
+  const nome = texto(pedido.nome, 60);
+  if (!nome) throw new Erro(400, "Escreva o nome.");
+  if (!/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/.test(email)) throw new Erro(400, "Confira o e-mail.");
+  const convite = sortear();
+  const mudanca = { nome, convite: await resumo(convite), convite_vence: daqui(DIAS_CONVITE) };
+  const [existente] = await banco(`caneca_facil_equipe?email=eq.${encodeURIComponent(email)}`, mudanca, "PATCH");
+  if (!existente) await banco("caneca_facil_equipe", { email, ...mudanca });
+  return { convite };
+}
+
+async function equipe() {
+  const linhas: Pessoa[] = await banco("caneca_facil_equipe?select=*&order=criado_em");
+  return { equipe: linhas.map((p) => ({ ...publica(p), ativo: Boolean(p.senha) })) };
+}
+
+async function remover(pedido: Pedido, dono: Pessoa) {
+  if (typeof pedido.id !== "string" || !/^[0-9a-f-]{36}$/.test(pedido.id)) throw new Erro(400, "Pessoa inválida.");
+  if (pedido.id === dono.id) throw new Erro(400, "Você não pode remover o seu próprio acesso.");
+  await banco(`caneca_facil_equipe?id=eq.${pedido.id}`, undefined, "DELETE"); // as sessões saem junto
+  return equipe();
+}
+
+// ---------- pedidos ----------
+type Item = { arte: string; foto: string | null };
+type Linha = { id: string; itens: Item[]; historico: unknown[]; situacao: string };
+
+async function comLinks(linhas: Linha[]) {
+  const links = await linksDasArtes(linhas.flatMap((p) => p.itens.flatMap((i) => [i.arte, i.foto].filter((c): c is string => Boolean(c)))));
+  return linhas.map((p) => ({ ...p, itens: p.itens.map((i) => ({ ...i, arte: links[i.arte] ?? null, foto: i.foto ? links[i.foto] ?? null : null })) }));
+}
+
+async function listar() {
+  const [linhas, [ajustes]] = await Promise.all([
+    banco("caneca_facil_pedidos?select=*&order=criado_em.desc&limit=200"), banco("caneca_facil_ajustes?select=dados&id=eq.1"),
+  ]);
+  return { pedidos: await comLinks(linhas), config: ajustes?.dados ?? null };
+}
+
+async function mudar(pedido: Pedido, pessoa: Pessoa) {
+  if (typeof pedido.id !== "string" || !/^[0-9a-f]{48}$/.test(pedido.id)) throw new Erro(400, "Pedido inválido.");
+  const [atual] = await banco(`caneca_facil_pedidos?select=*&id=eq.${pedido.id}`);
+  if (!atual) throw new Erro(404, "Pedido não encontrado.");
+  const mudancas: Record<string, unknown> = {};
+  if (typeof pedido.rastreio === "string") mudancas.rastreio = texto(pedido.rastreio, 60);
+  if (typeof pedido.observacao === "string") mudancas.observacao = texto(pedido.observacao, 1000);
+  if (pedido.situacao !== undefined && pedido.situacao !== atual.situacao) {
+    if (!Object.hasOwn(SITUACOES, String(pedido.situacao))) throw new Erro(400, "Situação inválida.");
+    mudancas.situacao = pedido.situacao;
+    mudancas.historico = [...atual.historico, { situacao: pedido.situacao, em: new Date().toISOString(), por: pessoa.nome }];
+  }
+  if (!Object.keys(mudancas).length) return { pedido: (await comLinks([atual]))[0] };
+  // só muda se ninguém mudou a situação enquanto isso
+  const linhas = await banco(`caneca_facil_pedidos?id=eq.${pedido.id}&situacao=eq.${atual.situacao}`, mudancas, "PATCH");
+  if (!linhas.length) throw new Erro(409, "Outra pessoa acabou de mudar este pedido. Atualize a lista.");
+  return { pedido: (await comLinks(linhas))[0] };
+}
+
+atender({
+  entrar,
+  convite: async (pedido) => publica(await lerConvite(pedido)),
+  criar_senha: criarSenha,
+  eu: comLogin(async (_, pessoa) => ({ pessoa: publica(pessoa) })),
+  sair: async (pedido) => { await banco(`caneca_facil_sessoes?chave=eq.${await resumo(String(pedido.sessao))}`, undefined, "DELETE"); return {}; },
+  pedidos: comLogin(listar),
+  mudar: comLogin(mudar),
+  equipe: soDono(equipe),
+  convidar: soDono(convidar),
+  remover: soDono(remover),
+});

@@ -1,0 +1,28 @@
+/* Só o que o admin de pedidos tem a mais; o resto vem de site/style.css. */
+.porta { max-width: 400px; margin: 6vh auto; }
+.porta .primario { margin-top: 1.2rem; }
+.erro { color: var(--perigo); font-weight: 600; margin-top: .8rem; }
+.cabeca { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.filtros { display: flex; gap: .4rem; overflow-x: auto; padding: 3px; margin: 0 -3px 1rem; }
+.filtros button { flex: none; border-radius: 99px; }
+.filtros [aria-pressed="true"] { background: var(--texto); border-color: var(--texto); color: #fff; }
+.ped { display: grid; gap: 1rem; }
+.ped-topo { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; }
+.ped-topo h2 { margin-right: auto; }
+.st { border-radius: 99px; padding: .15rem .7rem; font-size: .875rem; font-weight: 600; background: #fdeeb5; }
+.st.pago, .st.produzido { background: #dbeafe; } .st.enviado, .st.entregue { background: #dcfce7; } .st.cancelado { background: #e5e7eb; }
+.ped-item { display: grid; grid-template-columns: 210px 1fr auto; gap: 1rem; align-items: center; border-top: 1px solid var(--linha); padding-top: 1rem; }
+.ped-item img { width: 100%; border-radius: var(--raio-p); border: 1px solid var(--linha); display: block; }
+.ped-item p, .ped dd { overflow-wrap: anywhere; }
+.ped-item .botoes { margin: 0; }
+.ped dl { display: grid; grid-template-columns: auto 1fr; gap: .3rem 1rem; margin: .8rem 0 0; } .ped dt { color: var(--suave); } .ped dd { margin: 0; }
+.ped summary { cursor: pointer; font-weight: 600; min-height: var(--toque); align-content: center; }
+.ped-pe { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; border-top: 1px solid var(--linha); padding-top: 1rem; }
+.ped-pe .campo { margin: 0; } .ped-pe .empurra { margin-left: auto; }
+.gente { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; border-top: 1px solid var(--linha); padding: .8rem 0; } .gente > :first-child { margin-right: auto; }
+.gente:first-of-type { border: 0; }
+.link-convite { display: grid; gap: .6rem; margin-top: 1rem; }
+@media (max-width: 720px) {
+  .ped-item { grid-template-columns: 1fr; } .ped-item img { max-width: 340px; }
+  .ped-pe .empurra { margin-left: 0; width: 100%; } .topo { gap: .5rem; } .marca { font-size: 0; gap: 0; } .abas button { padding-inline: .6rem; }
+}

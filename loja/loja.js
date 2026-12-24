@@ -6,42 +6,15 @@ import { montarCaneca } from "./lib/giro.js";
 import { base64ParaBlob, blobParaBase64, marcarAreas, prepararInspiracao } from "./lib/imagem.js";
 import { pixelsDaArte } from "./lib/medidas.js";
 import { TIPOS, erroNasRespostas, montarPersonalizacao } from "./lib/modelo.js";
-import { chamar, urlArquivo } from "./lib/nuvem.js";
+import { urlArquivo } from "./lib/nuvem.js";
+import { $, aparelho, el, pedir, recado } from "./base.js";
+import { telaFinalizar, telaMeusPedidos, telaPedido } from "./compra.js";
+import { ampliar } from "./ampliar.js";
 import { abrirCarrinho, ajustarQtd, artesDoModelo, emReais, guardaNoAparelho, guardar, itensDoCarrinho, resumir } from "./carrinho.js";
 
 const PRECO = emReais(resumir([{ qtd: 1 }]).total);
 const CORES = ["#ffd25e", "#f7b6c8", "#a9cdfb", "#b9e3a4", "#f5a27a", "#9fd8d2", "#eadcc9"];
 const TENTATIVAS = 3;
-
-const $ = (s, pai = document) => pai.querySelector(s);
-const pedir = (corpo) => chamar(corpo, undefined, "caneca-loja");
-
-function el(tag, props = {}, ...filhos) {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
-    else if (v !== false && v != null) n.setAttribute(k, v === true ? "" : v);
-  }
-  n.append(...filhos.flat().filter((f) => f != null && f !== false));
-  return n;
-}
-
-let tempoRecado;
-function recado(texto) {
-  const r = $("#recado");
-  r.textContent = texto;
-  r.hidden = false;
-  clearTimeout(tempoRecado);
-  tempoRecado = setTimeout(() => { r.hidden = true; }, 3500);
-}
-
-// identifica o aparelho só para contar as tentativas do dia
-let aparelho;
-try { aparelho = localStorage.getItem("caneca-aparelho"); } catch { /* navegação privada */ }
-if (!aparelho) {
-  aparelho = crypto.randomUUID();
-  try { localStorage.setItem("caneca-aparelho", aparelho); } catch { /* vale só nesta visita */ }
-}
 
 const artes = new Map(); // caminho -> Promise<Blob>
 function baixarArte(caminho) {
@@ -146,10 +119,11 @@ function carregarModelos() {
 }
 
 // ---------- personalização ----------
-let aberto = null; // { modelo, respostas, versoes: [{ registro, url }], escolhida, restantes, cena, angulo, tela }
+let aberto = null; // { giro: { inicio, curso }, modelo, respostas, versoes: [{ registro, url }], escolhida, restantes, cena, angulo, tela }
 
 function fecharModelo() {
   if (!aberto) return;
+  aberto.lupa?.close();
   aberto.cena?.fechar();
   for (const v of aberto.versoes) URL.revokeObjectURL(v.url);
   for (const u of aberto.fotos) URL.revokeObjectURL(u);
@@ -213,7 +187,7 @@ async function colocarNoCarrinho(a) {
   if (!a.tela.confere.checked) { recado("Confira os nomes e marque a caixinha antes de continuar."); return; }
   const { registro } = a.escolhida;
   if (a.cena && !registro.foto) {
-    girar(a, a.cena.anguloDe(umLado(a.modelo.medidas) ? 0.5 : 0.25));
+    girar(a, a.giro.inicio);
     registro.foto = await paraBlob(a.cena.canvas).catch(() => null);
   }
   registro.qtd = ajustarQtd(registro.qtd + a.qtd);
@@ -228,7 +202,8 @@ function telaDoModelo(a) {
   t.andamento = el("i");
   t.gerando = el("div", { class: "gerando", hidden: true, role: "status" }, "Criando a sua arte. Leva até um minuto.", el("div", { class: "barra" }, t.andamento));
   t.giro = el("div", { class: "giro" });
-  t.angulo = el("input", { type: "range", min: 0, max: 360, value: 0, "aria-label": "Girar a caneca", oninput: (e) => girar(a, e.target.value * Math.PI / 180) });
+  t.barras = [barraDeGiro(a)];
+  t.lupa = el("button", { type: "button", class: "ver-perto", onclick: () => verDePerto(a, "caneca") }, "Ver de perto");
   t.erro = el("p", { class: "erro", role: "alert", hidden: true });
   t.gerar = el("button", { class: "forte largo", type: "submit" }, "Ver minha caneca");
   t.tentativas = el("p", { class: "tent" });
@@ -247,7 +222,7 @@ function telaDoModelo(a) {
   $("#personalizar").replaceChildren(
     el("a", { class: "volta", href: "#modelos" }, "Voltar aos modelos"),
     el("div", { class: "prod" },
-      el("div", { class: "palco", style: `background:${corDe(modelo)}` }, t.giro, t.angulo, el("div", { class: "arte" }, t.arte), t.gerando),
+      el("div", { class: "palco", style: `background:${corDe(modelo)}` }, t.giro, t.lupa, t.barras[0], el("button", { type: "button", class: "arte", "aria-label": "Ver a arte aberta de perto", onclick: () => verDePerto(a, "arte") }, t.arte), t.gerando),
       el("div", {},
         el("h1", { tabindex: "-1", style: "font-size:clamp(30px,4vw,42px)" }, modelo.titulo),
         el("p", { class: "preco" }, PRECO, " ", el("small", {}, "caneca de cerâmica, 350 ml")),
@@ -260,8 +235,35 @@ function telaDoModelo(a) {
 function girar(a, angulo) {
   const volta = 2 * Math.PI;
   a.angulo = ((angulo % volta) + volta) % volta;
-  a.tela.angulo.value = Math.round(a.angulo * 180 / Math.PI);
   a.cena?.angulo(a.angulo);
+  const andou = (((a.giro.inicio - a.angulo) % volta) + volta) % volta;
+  // atrás da caneca, fora do trecho da barra, ela para na ponta mais perto
+  const parte = andou <= a.giro.curso ? andou / a.giro.curso : andou - a.giro.curso < volta - andou ? 1 : 0;
+  for (const b of a.tela.barras) b.value = Math.round(parte * 1000);
+}
+
+/** Barra que vai do lado esquerdo da arte (começo) até o lado direito (fim). */
+function barraDeGiro(a) {
+  return el("input", { type: "range", min: 0, max: 1000, value: 0, "aria-label": "Girar a caneca",
+    oninput: (e) => girar(a, a.giro.inicio - (e.target.value / 1000) * a.giro.curso) });
+}
+
+function verDePerto(a, aba) {
+  if (a.ocupado) return;
+  const barra = barraDeGiro(a);
+  a.tela.barras.push(barra);
+  a.lupa = ampliar({
+    el, cena: a.cena, url: a.tela.arte.src, barra, aba,
+    girar: (delta) => girar(a, a.angulo + delta),
+    aoFechar: () => {
+      a.lupa = null;
+      a.tela.barras.pop();
+      if (!a.cena) return;
+      a.tela.giro.prepend(a.cena.canvas);
+      a.cena.enquadrar({ largura: 450, altura: 450 });
+    },
+  });
+  girar(a, a.angulo);
 }
 
 function ligarGiro(a) {
@@ -288,11 +290,14 @@ async function vestirCaneca(a, arte, url) {
       cena.canvas.setAttribute("aria-label", "Caneca que gira ao arrastar");
       a.tela.giro.prepend(cena.canvas);
     }
-    girar(a, a.cena.anguloDe(pecas.lado === "unica" ? 0.25 : 0.5));
+    // arte inteira: do lado esquerdo ao direito; de um lado só: uma volta completa
+    const inicio = a.cena.anguloDe(pecas.lado === "unica" ? 0.25 : 0.5);
+    a.giro = { inicio, curso: pecas.lado === "unica" ? inicio - a.cena.anguloDe(0.75) : 2 * Math.PI };
+    girar(a, inicio);
   } catch (erro) {
     if (a !== aberto) return;
     a.sem3d = erro;
-    a.tela.angulo.hidden = true;
+    a.tela.barras[0].hidden = true;
     $(".giro>img", a.tela.giro.parentNode)?.remove();
     a.tela.giro.prepend(el("img", { src: url, alt: "Arte da caneca" }));
   }
@@ -390,7 +395,7 @@ async function abrirModelo(id) {
   if (location.hash !== `#modelo/${id}`) return;
   const modelo = modelos.find((m) => m.id === id);
   if (!modelo) { location.replace("#modelos"); setTimeout(recado, 100, "Este modelo saiu da loja."); return; }
-  const a = (aberto = { modelo, respostas: {}, versoes: [], fotos: [], escolhida: null, restantes: null, cena: null, angulo: 0, qtd: 1, ocupado: false });
+  const a = (aberto = { modelo, respostas: {}, versoes: [], fotos: [], escolhida: null, restantes: null, cena: null, angulo: 0, giro: { inicio: 0, curso: Math.PI }, qtd: 1, ocupado: false });
   document.title = `${modelo.titulo} | Caneca Fácil`;
   telaDoModelo(a);
   renderTentativas(a);
@@ -437,7 +442,7 @@ function renderResumo() {
     el("div", { class: "l" }, el("span", {}, quantas === 1 ? "1 caneca" : `${quantas} canecas`), el("span", {}, emReais(total))),
     el("div", { class: "l" }, el("span", {}, "Frete"), el("span", {}, falta ? "a calcular" : "Grátis")),
     el("div", { class: "l tot" }, el("span", {}, falta ? "Total sem o frete" : "Total"), el("span", {}, emReais(total))),
-    el("button", { type: "button", class: "forte largo", onclick: () => recado("A loja está em teste: a finalização da compra entra nas próximas etapas.") }, "Finalizar compra"));
+    el("a", { class: "bt forte largo", href: "#finalizar" }, "Finalizar compra"));
 }
 
 function renderCarrinho() {
@@ -462,18 +467,24 @@ function navegar() {
   $("#recado").hidden = true;
   const destino = location.hash.slice(1);
   const id = destino.startsWith("modelo/") && destino.slice(7);
-  const noCarrinho = destino === "carrinho";
+  const tela = destino.startsWith("pedido/") ? "pedido" : id ? "personalizar" : { carrinho: "carrinho", finalizar: "finalizar", pedidos: "pedidos" }[destino] || "inicio";
   const mudou = $("#inicio").hidden;
-  $("#inicio").hidden = Boolean(id) || noCarrinho;
-  $("#personalizar").hidden = !id;
-  $("#carrinho").hidden = !noCarrinho;
+  $("#inicio").hidden = tela !== "inicio";
+  $("#personalizar").hidden = tela !== "personalizar";
+  $("#carrinho").hidden = tela !== "carrinho";
+  $("#compra").hidden = !["pedido", "finalizar", "pedidos"].includes(tela);
+  $("#compra").replaceChildren(); // não deixa dados pessoais na página
   if (id) { scrollTo(0, 0); abrirModelo(id); return; }
   fecharModelo();
-  document.title = noCarrinho ? "Carrinho | Caneca Fácil" : titulo;
-  if (noCarrinho) {
-    renderCarrinho();
+  renderSacola();
+  document.title = { carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Meus pedidos" }[tela]?.concat(" | Caneca Fácil") || titulo;
+  if (tela !== "inicio") {
+    if (tela === "carrinho") renderCarrinho();
+    if (tela === "finalizar") telaFinalizar($("#compra"));
+    if (tela === "pedidos") telaMeusPedidos($("#compra"));
+    if (tela === "pedido") telaPedido($("#compra"), destino.slice(7));
     scrollTo(0, 0);
-    $("h1", $("#carrinho")).focus({ preventScroll: true });
+    $("main > :not([hidden]) h1")?.focus({ preventScroll: true });
     return;
   }
   if (mudou || !destino) (document.getElementById(destino) || document.body).scrollIntoView();

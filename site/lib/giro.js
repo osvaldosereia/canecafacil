@@ -208,6 +208,14 @@ async function montarCena(T, { arte, largura, altura, lado, base = true, transpa
     vestir,
     /** Ângulo que deixa de frente um ponto da arte (0 = começo, 1 = fim). */
     anguloDe: (fracao) => volta.arco / 2 - volta.centro - fracao * volta.arco,
+    /** Tamanho da imagem e zoom (só na caneca transparente); `y` desce o enquadramento, em pixels da tela. */
+    enquadrar({ largura: l, altura: a, zoom = 1, y = 0 }) {
+      const nitidez = Math.min(2, globalThis.devicePixelRatio || 1);
+      render.setSize(Math.round(l * nitidez), Math.round(a * nitidez), false);
+      const escala = 910 / zoom / Math.min(l, a); // unidades da cena por pixel da tela
+      camera.setViewOffset(LADO, LADO, 540 - l * escala / 2, 533 - (a / 2 + y) * escala, l * escala, a * escala);
+      render.render(cena, camera);
+    },
     angulo(a) { giro.rotation.y = a; render.render(cena, camera); },
     /** Para no lado esquerdo ou direito da arte (ou de frente, se ela é de um lado só). */
     parar(qual) {

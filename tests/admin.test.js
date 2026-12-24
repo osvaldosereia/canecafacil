@@ -1,0 +1,99 @@
+// A função caneca-admin rodando no Node, com um banco de mentira na memória.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+
+const resumo = (v) => createHash("sha256").update(v).digest("hex");
+const CONVITE = "a".repeat(48);
+const PEDIDO = "b".repeat(48);
+const amanha = new Date(Date.now() + 864e5).toISOString();
+const tabelas = {
+  caneca_facil_equipe: [{ id: "00000000-0000-4000-8000-000000000001", nome: "Ana", email: "ana@exemplo.com", dono: true, senha: null, convite: resumo(CONVITE), convite_vence: amanha }],
+  caneca_facil_sessoes: [], caneca_facil_ajustes: [],
+  caneca_facil_pedidos: [{ id: PEDIDO, numero: 1001, situacao: "novo", historico: [], itens: [{ arte: "x/1-arte.webp", foto: null }], rastreio: "", observacao: "" }],
+};
+const contagem = {};
+const filtros = (url) => [...url.searchParams].filter(([k]) => !["select", "order", "limit"].includes(k)).map(([k, v]) => {
+  const [, op, valor] = /^(eq|gt|lt)\.(.*)$/.exec(v);
+  return (l) => (op === "eq" ? String(l[k]) === valor : op === "gt" ? l[k] > valor : l[k] < valor);
+});
+let handler;
+globalThis.Deno = { env: { get: (k) => ({ SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "s" })[k] }, serve: (h) => { handler = h; } };
+globalThis.fetch = async (endereco, { method, body }) => {
+  const url = new URL(endereco);
+  if (url.pathname.includes("/sign/")) return Response.json(JSON.parse(body).paths.map((path) => ({ path, signedURL: "/s/" + path })));
+  const nome = url.pathname.split("/").at(-1);
+  if (nome === "caneca_facil_loja_contar") {
+    const { p_chaves: chaves, p_limites: limites, p_passo: passo } = JSON.parse(body);
+    const cheia = passo > 0 ? chaves.find((c, i) => (contagem[c] || 0) >= limites[i]) : null;
+    if (!cheia) for (const c of chaves) contagem[c] = (contagem[c] || 0) + passo;
+    return Response.json(cheia ?? null);
+  }
+  const passa = filtros(url);
+  const achadas = tabelas[nome].filter((l) => passa.every((f) => f(l)));
+  if (method === "PATCH") achadas.forEach((l) => Object.assign(l, JSON.parse(body)));
+  if (method === "DELETE") {
+    tabelas[nome] = tabelas[nome].filter((l) => !achadas.includes(l));
+    if (nome.endsWith("equipe")) tabelas.caneca_facil_sessoes = tabelas.caneca_facil_sessoes.filter((s) => !achadas.some((p) => p.id === s.pessoa));
+  }
+  if (method === "POST") { const l = { id: crypto.randomUUID(), dono: false, senha: null, ...JSON.parse(body) }; tabelas[nome].push(l); return Response.json([l]); }
+  if (nome.endsWith("sessoes") && method === "GET") return Response.json(achadas.map((s) => ({ pessoa: tabelas.caneca_facil_equipe.find((p) => p.id === s.pessoa) })));
+  return Response.json(achadas);
+};
+await import("../supabase/functions/caneca-admin/index.ts");
+const pedir = async (corpo, origem = "https://www.canecafacil.com.br") => {
+  const r = await handler(new Request("https://f", { method: "POST", headers: { origin: origem, "cf-connecting-ip": "203.0.113.9" }, body: JSON.stringify(corpo) }));
+  return { status: r.status, dados: await r.json() };
+};
+let sessao;
+
+test("sem login nada aparece", async () => {
+  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu"]) {
+    for (const s of [undefined, "f".repeat(48), "x&vence=gt.0"]) assert.equal((await pedir({ acao, sessao: s, id: PEDIDO })).status, 401, acao);
+  }
+  assert.equal((await pedir({ acao: "pedidos" }, "https://outro.example")).status, 403);
+});
+
+test("convite cria a senha uma vez só, e a senha não fica legível no banco", async () => {
+  assert.equal((await pedir({ acao: "criar_senha", convite: CONVITE, senha: "curta" })).status, 400);
+  const r = await pedir({ acao: "criar_senha", convite: CONVITE, senha: "canecas azuis 9" });
+  assert.equal(r.status, 200);
+  sessao = r.dados.sessao;
+  assert.equal((await pedir({ acao: "criar_senha", convite: CONVITE, senha: "outra senha 1" })).status, 404);
+  assert.ok(!JSON.stringify(tabelas).includes("canecas azuis") && !JSON.stringify(tabelas).includes(sessao));
+});
+
+test("entrar: senha certa, errada e limite de tentativas", async () => {
+  assert.equal((await pedir({ acao: "entrar", email: " ANA@exemplo.com", senha: "canecas azuis 9" })).status, 200);
+  assert.ok(Object.values(contagem).every((n) => n === 0), "senha certa não gasta tentativa");
+  const errada = await pedir({ acao: "entrar", email: "ana@exemplo.com", senha: "errada" });
+  const desconhecida = await pedir({ acao: "entrar", email: "ninguem@exemplo.com", senha: "errada" });
+  assert.deepEqual([errada.status, errada.dados], [desconhecida.status, desconhecida.dados]);
+  for (let i = 0; i < 9; i++) await pedir({ acao: "entrar", email: "ana@exemplo.com", senha: "errada" });
+  assert.equal((await pedir({ acao: "entrar", email: "ana@exemplo.com", senha: "canecas azuis 9" })).status, 429);
+});
+
+test("pedidos: lista com links, muda a situação com histórico e recusa situação inventada", async () => {
+  const { pedidos } = (await pedir({ acao: "pedidos", sessao })).dados;
+  assert.match(pedidos[0].itens[0].arte, /^https:\/\/x\.test\/storage\/v1\/s\//);
+  const r = await pedir({ acao: "mudar", sessao, id: PEDIDO, situacao: "enviado", rastreio: " AB123 " });
+  assert.equal(r.dados.pedido.situacao, "enviado");
+  assert.equal(tabelas.caneca_facil_pedidos[0].rastreio, "AB123");
+  assert.equal(tabelas.caneca_facil_pedidos[0].historico[0].por, "Ana");
+  assert.equal(tabelas.caneca_facil_pedidos[0].itens[0].arte, "x/1-arte.webp"); // o banco guarda o caminho, não o link
+  assert.equal((await pedir({ acao: "mudar", sessao, id: PEDIDO, situacao: "constructor" })).status, 400);
+});
+
+test("equipe: só o dono convida; quem é removido perde o acesso na hora", async () => {
+  const { convite } = (await pedir({ acao: "convidar", sessao, nome: "Beto", email: "beto@exemplo.com" })).dados;
+  const beto = (await pedir({ acao: "criar_senha", convite, senha: "senha do beto" })).dados;
+  assert.equal((await pedir({ acao: "pedidos", sessao: beto.sessao })).status, 200);
+  assert.equal((await pedir({ acao: "convidar", sessao: beto.sessao, nome: "X", email: "x@exemplo.com" })).status, 403);
+  assert.equal((await pedir({ acao: "remover", sessao, id: tabelas.caneca_facil_equipe[0].id })).status, 400);
+  const r = await pedir({ acao: "remover", sessao, id: beto.pessoa.id });
+  assert.equal(r.dados.equipe.length, 1);
+  assert.ok(!("senha" in r.dados.equipe[0]));
+  assert.equal((await pedir({ acao: "pedidos", sessao: beto.sessao })).status, 401);
+  await pedir({ acao: "sair", sessao });
+  assert.equal((await pedir({ acao: "eu", sessao })).status, 401);
+});

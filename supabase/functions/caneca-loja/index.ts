@@ -1,20 +1,17 @@
 // Loja pública do Caneca Fácil: mostra os modelos e personaliza a arte.
 // O pedido para a IA é montado aqui, com os campos que o admin assinalou: o site só manda as respostas e as imagens.
-// modelo.js e texto.js são cópias de site/lib (um teste confere que são iguais).
+// As regras de modelo e de pedido são as mesmas do site, importadas de lá.
 
-import { erroNasRespostas, montarPersonalizacao, normalizarCampos } from "./modelo.js";
+import { erroNasRespostas, montarPersonalizacao, normalizarCampos } from "../../../site/lib/modelo.js";
+import { resumir, ajustarQtd } from "../../../loja/carrinho.js";
+import { MAX_ARTES, conferirDados } from "../../../loja/pedido.js";
+import { Erro, atender, banco, conexao, contar, env, guardarArte, linksDasArtes, sortear, texto } from "../_comum/base.ts";
 
 const MODELO_IA = "gpt-image-2.6-flare";
 const LIMITES = { aparelho: 3, conexao: 9, loja: 60 }; // personalizações por dia
+const LIMITES_PEDIDO = { aparelho: 5, conexao: 15, loja: 100 }; // pedidos por dia
 const MAX_BYTES_IMAGEM = 8 * 1024 * 1024;
 const MAX_PIXELS = 3_000_000;
-const ORIGENS = new Set([
-  "https://canecafacil.com.br",
-  "https://www.canecafacil.com.br",
-  "https://caneca-facil-loja.juniorsereia.workers.dev",
-  "http://localhost:8090",
-]);
-
 const campo = (tipo: string, rotulo: string, atual: string, [x, y, w, h]: number[], instrucao: string, obrigatorio = true) =>
   ({ id: tipo + rotulo.length, tipo, rotulo, atual, instrucao, obrigatorio, area: { x, y, w, h } });
 const FOTO = "Envie uma foto de rosto, de frente e bem iluminada, ou descreva.";
@@ -41,41 +38,6 @@ const EXEMPLOS = [
 
 type Modelo = { id: string; titulo: string; categoria: string; tags: string[]; personalizar: unknown; medidas: { largura: number; altura: number }; arte: string; miniatura: string | null };
 
-class Erro extends Error {
-  status: number;
-  constructor(status: number, mensagem: string) { super(mensagem); this.status = status; }
-}
-
-function responder(origem: string, status: number, corpo: unknown): Response {
-  return new Response(corpo === null ? "ok" : JSON.stringify(corpo), {
-    status,
-    headers: {
-      "Access-Control-Allow-Origin": ORIGENS.has(origem) ? origem : "https://www.canecafacil.com.br",
-      "Access-Control-Allow-Headers": "apikey, content-type",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Vary": "Origin",
-      "Content-Type": "application/json",
-    },
-  });
-}
-
-const env = (nome: string) => Deno.env.get(nome)?.trim() || "";
-
-async function banco(caminho: string, corpo?: unknown) {
-  const chave = env("SUPABASE_SERVICE_ROLE_KEY");
-  const r = await fetch(env("SUPABASE_URL") + "/rest/v1/" + caminho, {
-    method: corpo ? "POST" : "GET",
-    headers: { apikey: chave, Authorization: "Bearer " + chave, "Content-Type": "application/json" },
-    body: corpo ? JSON.stringify(corpo) : undefined,
-  });
-  if (!r.ok) {
-    console.error("[caneca-loja] banco", r.status, caminho.split("?")[0]);
-    throw new Erro(502, "A loja está fora do ar por um instante. Tente de novo.");
-  }
-  const texto = await r.text();
-  return texto ? JSON.parse(texto) : null;
-}
-
 async function lerModelos(): Promise<Modelo[]> {
   const linhas = await banco("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,medidas&modelo=is.true&excluida_em=is.null&order=criado_em.desc&limit=500");
   if (!linhas.length) return EXEMPLOS;
@@ -87,20 +49,12 @@ async function lerModelos(): Promise<Modelo[]> {
 /** O que o cliente precisa ver de cada modelo. */
 const publico = (m: Modelo) => ({ ...m, personalizar: normalizarCampos(m.personalizar) });
 
-async function chavesDeUso(req: Request, aparelho: unknown) {
-  if (typeof aparelho !== "string" || !/^[0-9a-f-]{36}$/.test(aparelho)) throw new Erro(400, "Atualize a página e tente de novo.");
-  // o endereço da conexão entra embaralhado: não guardamos o IP
-  const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "sem-ip";
-  const resumo = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip + env("SUPABASE_SERVICE_ROLE_KEY")));
-  const conexao = [...new Uint8Array(resumo).slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return ["ap:" + aparelho, "ip:" + conexao, "loja"];
+function lerAparelho(v: unknown) {
+  if (typeof v !== "string" || !/^[0-9a-f-]{36}$/.test(v)) throw new Erro(400, "Atualize a página e tente de novo.");
+  return "ap:" + v;
 }
 
-const contar = (chaves: string[], passo: number) => banco("rpc/caneca_facil_loja_contar", {
-  p_chaves: chaves, p_limites: [LIMITES.aparelho, LIMITES.conexao, LIMITES.loja], p_passo: passo,
-});
-
-async function restantes([aparelho]: string[]) {
+async function restantes(aparelho: string) {
   const dia = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const [linha] = await banco(`caneca_facil_loja_uso?select=total&dia=eq.${dia}&chave=eq.${aparelho}`);
   return Math.max(0, LIMITES.aparelho - (linha?.total ?? 0));
@@ -144,7 +98,7 @@ async function desenhar(prompt: string, tamanho: string, imagens: File[]): Promi
     : "Não deu certo desta vez, e a tentativa não foi gasta. Tente de novo.");
 }
 
-async function personalizar(req: Request, pedido: Record<string, unknown>) {
+async function personalizar(pedido: Record<string, unknown>, req: Request) {
   const modelo = (await lerModelos()).find((m) => m.id === pedido.modelo);
   if (!modelo) throw new Erro(404, "Este modelo saiu da loja.");
   const campos = normalizarCampos(modelo.personalizar);
@@ -157,32 +111,86 @@ async function personalizar(req: Request, pedido: Record<string, unknown>) {
   const { prompt, fotos, original } = montarPersonalizacao(campos, respostas);
   const imagens = lerImagens(pedido.imagens, 1 + fotos.length + (original ? 1 : 0));
   const tamanho = lerTamanho(pedido.tamanho);
-  const chaves = await chavesDeUso(req, pedido.aparelho);
-  const cheia = await contar(chaves, 1);
+  const aparelho = lerAparelho(pedido.aparelho);
+  const limites = { [aparelho]: LIMITES.aparelho, ["ip:" + await conexao(req)]: LIMITES.conexao, loja: LIMITES.loja };
+  const cheia = await contar(limites);
   if (cheia) throw new Erro(429, cheia === "loja" ? "A loja chegou ao limite de personalizações de hoje. Volte amanhã." : "Você usou as tentativas de hoje. Amanhã tem mais.");
   try {
     const imagem = await desenhar(prompt, tamanho, imagens);
-    return { imagem, tipo: "image/webp", restantes: await restantes(chaves).catch(() => null) };
+    return { imagem, tipo: "image/webp", restantes: await restantes(aparelho).catch(() => null) };
   } catch (erro) {
-    await contar(chaves, -1).catch(() => {}); // sem arte, a tentativa volta
+    await contar(limites, -1).catch(() => {}); // sem arte, a tentativa volta
     throw erro;
   }
 }
 
-Deno.serve(async (req) => {
-  const origem = req.headers.get("origin") || "";
-  if (req.method === "OPTIONS") return responder(origem, 200, null);
-  if (req.method !== "POST") return responder(origem, 405, { erro: "Use POST." });
-  if (!ORIGENS.has(origem)) return responder(origem, 403, { erro: "Origem não permitida." });
+// ---------- pedidos ----------
+function lerWebp(base64: unknown): Uint8Array {
   try {
-    const pedido = await req.json().catch(() => null) ?? {};
-    if (pedido.acao === "modelos") return responder(origem, 200, { modelos: (await lerModelos()).map(publico) });
-    if (pedido.acao === "restantes") return responder(origem, 200, { restantes: await restantes(await chavesDeUso(req, pedido.aparelho)) });
-    if (pedido.acao === "personalizar") return responder(origem, 200, await personalizar(req, pedido));
-    throw new Erro(400, "Ação desconhecida.");
+    if (typeof base64 !== "string" || base64.length > 5 * 1024 * 1024 * 1.33) throw 0;
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const assinatura = String.fromCharCode(...bytes.slice(0, 4), ...bytes.slice(8, 12));
+    if (assinatura !== "RIFFWEBP") throw 0;
+    return bytes;
+  } catch { throw new Erro(400, "Uma das artes não pôde ser enviada. Tire ela do carrinho e crie de novo."); }
+}
+
+async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
+  const { cliente, endereco, erro } = conferirDados(pedido.dados);
+  if (erro) throw new Erro(400, erro);
+  const lista = Array.isArray(pedido.itens) ? pedido.itens : [];
+  if (!lista.length) throw new Erro(400, "O carrinho está vazio.");
+  if (lista.length > MAX_ARTES) throw new Erro(400, `São no máximo ${MAX_ARTES} artes diferentes por pedido.`);
+  const id = sortear();
+  const arquivos: Array<[string, Uint8Array]> = [];
+  const itens = lista.map((i, n) => {
+    const arte = `${id}/${n + 1}-arte.webp`;
+    arquivos.push([arte, lerWebp(i?.arte)]);
+    const foto = i.foto ? `${id}/${n + 1}-foto.webp` : null;
+    if (foto) arquivos.push([foto, lerWebp(i.foto)]);
+    const { largura, altura } = i.medidas ?? {};
+    const medidas = [largura, altura].every((v) => Number.isFinite(v) && v >= 20 && v <= 400) ? { largura, altura } : { largura: 210, altura: 95 };
+    return {
+      modelo: texto(i.modelo, 40), titulo: texto(i.titulo, 120) || "Caneca", qtd: ajustarQtd(i.qtd), medidas, arte, foto,
+      resumo: (Array.isArray(i.resumo) ? i.resumo : []).slice(0, 12).map((r: unknown) => texto(r, 400)).filter(Boolean),
+    };
+  });
+  const limites = {
+    ["p" + lerAparelho(pedido.aparelho)]: LIMITES_PEDIDO.aparelho, ["pip:" + await conexao(req)]: LIMITES_PEDIDO.conexao, pedidos: LIMITES_PEDIDO.loja,
+  };
+  if (await contar(limites)) throw new Erro(429, "Muitos pedidos hoje. Tente de novo amanhã.");
+  try {
+    await Promise.all(arquivos.map(([caminho, bytes]) => guardarArte(caminho, bytes)));
+    const { total, falta } = resumir(itens);
+    const [linha] = await banco("caneca_facil_pedidos", {
+      id, cliente, endereco, itens, total, frete: falta ? null : 0,
+      historico: [{ situacao: "novo", em: new Date().toISOString() }],
+    });
+    return { id, numero: linha.numero };
   } catch (erro) {
-    if (erro instanceof Erro) return responder(origem, erro.status, { erro: erro.message });
-    console.error("[caneca-loja] erro", erro);
-    return responder(origem, 500, { erro: "Erro inesperado. Tente de novo." });
+    await contar(limites, -1).catch(() => {});
+    throw erro;
   }
+}
+
+/** O que mostra a página do pedido: nada de CPF, contato nem endereço completo. */
+async function acompanhar(pedido: Record<string, unknown>) {
+  if (typeof pedido.id !== "string" || !/^[0-9a-f]{48}$/.test(pedido.id)) throw new Erro(404, "Pedido não encontrado.");
+  const [p] = await banco(`caneca_facil_pedidos?select=*&id=eq.${pedido.id}`);
+  if (!p) throw new Erro(404, "Pedido não encontrado.");
+  const links = await linksDasArtes(p.itens.map((i: { foto: string; arte: string }) => i.foto || i.arte));
+  return {
+    numero: p.numero, situacao: p.situacao, total: p.total, frete: p.frete, rastreio: p.rastreio,
+    historico: p.historico.map(({ situacao, em }: { situacao: string; em: string }) => ({ situacao, em })),
+    nome: p.cliente.nome.split(" ")[0], destino: `${p.endereco.cidade}, ${p.endereco.uf}`,
+    itens: p.itens.map((i: { titulo: string; resumo: string[]; qtd: number; foto: string; arte: string }) => ({ titulo: i.titulo, resumo: i.resumo, qtd: i.qtd, imagem: links[i.foto || i.arte] ?? null })),
+  };
+}
+
+atender({
+  modelos: async () => ({ modelos: (await lerModelos()).map(publico) }),
+  restantes: async (pedido) => ({ restantes: await restantes(lerAparelho(pedido.aparelho)) }),
+  personalizar,
+  pedir: fazerPedido,
+  acompanhar,
 });

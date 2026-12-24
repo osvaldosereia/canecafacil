@@ -17,6 +17,6 @@ export async function chamar(corpo, f = globalThis.fetch.bind(globalThis), funca
     throw new Error("Sem conexão com o servidor. Verifique a internet e tente de novo.");
   }
   const dados = await resposta.json().catch(() => ({}));
-  if (!resposta.ok) throw new Error(dados.erro || `O servidor respondeu ${resposta.status}.`);
+  if (!resposta.ok) throw Object.assign(new Error(dados.erro || `O servidor respondeu ${resposta.status}.`), { status: resposta.status });
   return dados;
 }

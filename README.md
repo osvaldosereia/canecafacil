@@ -78,6 +78,8 @@ Fica em `loja/` e usa as bibliotecas de `site/lib` e `site/vendor`. `npm run loj
 
 - **Vitrine:** as artes marcadas como modelo no admin. Enquanto não há nenhuma, aparecem os exemplos da função `caneca-loja`.
 - **Personalização:** a função `caneca-loja` monta o pedido no servidor. Limites por dia: 3 por aparelho, 9 por conexão e 60 na loja toda, contados em `caneca_facil_loja_uso`. O IP entra embaralhado. Quando a IA falha, a tentativa volta. A foto do cliente não é guardada.
-- `modelo.js` e `texto.js` da função são cópias de `site/lib`: mudou lá, copie para cá (um teste confere).
 - **Carrinho:** as artes criadas e o carrinho ficam só no aparelho do cliente (`loja/carrinho.js`, IndexedDB). Arte fora do carrinho some em 7 dias.
-- Falta: frete (Melhor Envio), pedidos, login do admin e pagamento.
+- **Pedidos:** `caneca-loja` confere os dados, calcula o total e grava em `caneca_facil_pedidos`; as artes vão para o bucket privado `caneca-pedidos`. Quem tem o link `#pedido/<id>` acompanha, sem ver CPF, contato nem endereço completo. As regras ficam em `loja/pedido.js`, usadas no site e no servidor.
+- **Admin de pedidos:** `/admin/` (`loja/admin/` e a função `caneca-admin`). O login é próprio deste sistema: o dono gera um link, a pessoa cria a senha, e a sessão dura 30 dias. A janela de impressão e o visual vêm de `site/` na montagem.
+- **Publicar as funções:** elas importam arquivos do site, então o `index.ts` publicado só importa o arquivo do GitHub, preso a um commit já enviado. Mudou `_comum`, `pedido.js`, `carrinho.js` ou `modelo.js`: publique as duas de novo.
+- Falta: frete (Melhor Envio), pagamento e juntar a ferramenta de artes em `/admin`.

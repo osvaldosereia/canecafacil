@@ -1,0 +1,210 @@
+// Admin da loja: login da equipe, pedidos e quem tem acesso.
+
+import { abrirImpressao, ligarImpressao } from "./impressao.js";
+import { aviso, el, icone } from "./ui.js";
+import { normalizarConfig } from "../lib/acervo.js";
+import { baixarJpg } from "../lib/imagem.js";
+import { chamar } from "../lib/nuvem.js";
+import { emReais } from "../carrinho.js";
+import { SITUACOES, proxima } from "../pedido.js";
+
+const $ = (s) => document.querySelector(s);
+const CHAVE = "caneca-sessao";
+let sessao = localStorage.getItem(CHAVE) || "";
+let pessoa = null;
+let pedidos = [];
+let config;
+let filtro = "";
+
+async function pedir(corpo) {
+  try { return await chamar({ ...corpo, sessao }, undefined, "caneca-admin"); }
+  catch (erro) {
+    if (erro.status === 401 && corpo.acao !== "entrar") { guardarSessao(""); telaEntrar(); }
+    throw erro;
+  }
+}
+function guardarSessao(nova) {
+  sessao = nova;
+  if (nova) localStorage.setItem(CHAVE, nova); else localStorage.removeItem(CHAVE);
+}
+
+/** Roda `fn` com o botão travado; se falhar, avisa. */
+async function comBotao(botao, fn) {
+  botao.disabled = true;
+  try { await fn(); } catch (erro) { aviso(erro.message, true); } finally { botao.disabled = false; }
+}
+
+// ---------- entrar ----------
+function porta({ titulo, texto, campos, botao, enviar }) {
+  $("#abas").hidden = true;
+  const erro = el("p", { class: "erro", role: "alert", hidden: true });
+  const acao = el("button", { class: "primario grande", type: "submit" }, botao);
+  $("#tela").replaceChildren(el("form", { class: "cartao porta", onsubmit: async (e) => {
+    e.preventDefault();
+    erro.hidden = true;
+    acao.disabled = true;
+    try {
+      const r = await enviar(Object.fromEntries(new FormData(e.target)));
+      guardarSessao(r.sessao);
+      ({ pessoa } = r);
+      history.replaceState(null, "", location.pathname);
+      await telaPedidos();
+    } catch (falha) { erro.textContent = falha.message; erro.hidden = false; acao.disabled = false; }
+  } }, el("h1", {}, titulo), texto && el("p", { class: "mini" }, texto), campos, erro, acao));
+  $("#tela input")?.focus();
+}
+const campo = (rotulo, props) => el("label", { class: "campo" }, rotulo, el("input", { required: true, ...props }));
+
+function telaEntrar() {
+  porta({
+    titulo: "Entrar", texto: "Esqueceu a senha? Peça um link novo ao dono da loja.", botao: "Entrar",
+    campos: [campo("E-mail", { name: "email", type: "email", autocomplete: "username" }), campo("Senha", { name: "senha", type: "password", autocomplete: "current-password" })],
+    enviar: (d) => pedir({ acao: "entrar", ...d }),
+  });
+}
+
+async function telaConvite(convite) {
+  try {
+    const quem = await pedir({ acao: "convite", convite });
+    porta({
+      titulo: `Olá, ${quem.nome}`, texto: "Crie a sua senha. Este link só funciona uma vez.", botao: "Criar senha e entrar",
+      campos: [campo("E-mail", { type: "email", value: quem.email, readonly: true, autocomplete: "username" }),
+        campo("Senha nova, com 8 caracteres ou mais", { name: "senha", type: "password", minlength: 8, maxlength: 200, autocomplete: "new-password" }),
+        campo("Repita a senha", { name: "outra", type: "password", autocomplete: "new-password" })],
+      enviar: ({ senha, outra }) => {
+        if (senha !== outra) throw new Error("As duas senhas estão diferentes.");
+        return pedir({ acao: "criar_senha", convite, senha });
+      },
+    });
+    $("#tela [name=senha]").focus();
+  } catch (erro) { telaEntrar(); aviso(erro.message, true); }
+}
+
+function abas(atual) {
+  const aba = (nome, rotulo, fn) => el("button", { type: "button", "aria-selected": String(nome === atual), onclick: () => fn().catch((e) => aviso(e.message, true)) }, rotulo);
+  $("#abas").hidden = false;
+  $("#abas").replaceChildren(...[aba("pedidos", "Pedidos", telaPedidos), pessoa.dono && aba("equipe", "Equipe", telaEquipe),
+    el("button", { type: "button", onclick: () => { chamar({ acao: "sair", sessao }, undefined, "caneca-admin").catch(() => {}); guardarSessao(""); pessoa = null; pedidos = []; telaEntrar(); } }, "Sair")].filter(Boolean));
+}
+
+// ---------- pedidos ----------
+const data = (iso) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const mascara = (v, partes) => partes.reduce((s, [de, ate, sinal]) => s + v.slice(de, ate) + sinal, "");
+const cpf = (v) => mascara(v, [[0, 3, "."], [3, 6, "."], [6, 9, "-"], [9, 11, ""]]);
+const cep = (v) => mascara(v, [[0, 5, "-"], [5, 8, ""]]);
+const endereco = (e) => `${e.rua}, ${e.numero}${e.complemento ? `, ${e.complemento}` : ""}\n${e.bairro}, ${e.cidade}, ${e.uf}\nCEP ${cep(e.cep)}`;
+
+async function telaPedidos() {
+  const r = await pedir({ acao: "pedidos" });
+  pedidos = r.pedidos;
+  config = normalizarConfig(r.config);
+  renderPedidos();
+}
+
+function renderPedidos() {
+  abas("pedidos");
+  const conta = (s) => pedidos.filter((p) => p.situacao === s).length;
+  const achados = pedidos.filter((p) => !filtro || p.situacao === filtro);
+  const atualizar = el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, telaPedidos) }, "Atualizar");
+  $("#tela").replaceChildren(
+    el("div", { class: "cabeca" }, el("h1", {}, "Pedidos"), atualizar),
+    el("div", { class: "filtros", role: "group", "aria-label": "Situação" }, [["", `Todos (${pedidos.length})`], ...Object.entries(SITUACOES).map(([s, { equipe }]) => [s, `${equipe} (${conta(s)})`])]
+      .map(([s, rotulo]) => el("button", { type: "button", "aria-pressed": String(s === filtro), onclick: () => { filtro = s; renderPedidos(); } }, rotulo))),
+    ...(achados.length ? achados.map(cartaoDoPedido) : [el("p", { class: "mini" }, pedidos.length ? "Nenhum pedido nesta situação." : "Os pedidos da loja aparecem aqui.")]));
+}
+
+async function mudar(p, mudancas) {
+  const r = await pedir({ acao: "mudar", id: p.id, ...mudancas });
+  pedidos = pedidos.map((x) => (x.id === p.id ? r.pedido : x));
+  renderPedidos();
+  aviso(`Pedido ${p.numero} atualizado.`);
+}
+
+const carregarArte = (url) => async () => {
+  const r = await fetch(url).catch(() => null);
+  if (!r?.ok) throw new Error("O link da arte venceu. Toque em Atualizar e tente de novo.");
+  return r.blob();
+};
+
+function itemDoPedido(p, i, n) {
+  const nome = `pedido-${p.numero}-${n + 1}`;
+  return el("div", { class: "ped-item" }, el("a", { href: i.arte, target: "_blank", rel: "noopener" }, el("img", { src: i.arte, alt: `Arte: ${i.titulo}`, loading: "lazy" })),
+    el("div", {}, el("h3", {}, `${i.qtd} × ${i.titulo}`), i.resumo.map((r) => el("p", { class: "mini" }, r))),
+    el("div", { class: "botoes" },
+      el("button", { type: "button", class: p.situacao === "pago" ? "primario" : "", onclick: () => {
+        if (!abrirImpressao({ arte: { nome, rotulo: `${p.numero}: ${i.titulo}`, carregar: carregarArte(i.arte) }, medidas: i.medidas, papel: config.papel, espelhar: config.espelhar })) aviso("A arte é maior que o papel. Mude o papel nos Ajustes.", true);
+      } }, icone("imprimir"), "Imprimir"),
+      el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, async () => baixarJpg(await carregarArte(i.arte)(), nome, i.medidas.largura)) }, icone("baixar"), "Baixar")));
+}
+
+function cartaoDoPedido(p) {
+  const { cliente: c, endereco: e } = p;
+  const seguinte = proxima(p.situacao);
+  const rastreio = el("input", { value: p.rastreio, maxlength: 60, placeholder: "Opcional" });
+  const outra = el("select", { onchange: () => comBotao(outra, () => mudar(p, { situacao: outra.value })) },
+    Object.entries(SITUACOES).map(([s, { equipe }]) => el("option", { value: s, selected: s === p.situacao }, equipe)));
+  const comRastreio = p.situacao === "produzido" || p.situacao === "enviado";
+  return el("article", { class: "cartao ped" },
+    el("div", { class: "ped-topo" }, el("h2", {}, `${p.numero}: ${c.nome}`), p.teste && el("span", { class: "mini" }, "Teste"),
+      el("span", { class: "mini" }, data(p.criado_em)), el("span", { class: `st ${p.situacao}` }, SITUACOES[p.situacao].equipe)),
+    p.itens.map((i, n) => itemDoPedido(p, i, n)),
+    el("details", {}, el("summary", {}, "Cliente, endereço e valores"),
+      el("dl", {}, ...[["WhatsApp", el("a", { href: `https://wa.me/55${c.whatsapp}`, target: "_blank", rel: "noopener" }, c.whatsapp)], ["E-mail", c.email], ["CPF", cpf(c.cpf)],
+        ["Endereço", endereco(e)], ["Canecas", emReais(p.total)], ["Frete", p.frete === null ? "a calcular" : p.frete ? emReais(p.frete) : "Grátis"],
+        ["Histórico", p.historico.map((h) => `${SITUACOES[h.situacao].equipe}: ${data(h.em)}${h.por ? `, ${h.por}` : ""}`).join("\n")]]
+        .flatMap(([t, d]) => [el("dt", {}, t), el("dd", { style: "white-space:pre-line" }, d)])),
+      el("div", { class: "botoes" }, el("button", { type: "button", onclick: () => navigator.clipboard.writeText(`${c.nome}\n${endereco(e)}`).then(() => aviso("Endereço copiado."), () => aviso("Não consegui copiar.", true)) }, "Copiar endereço"))),
+    el("div", { class: "ped-pe" },
+      comRastreio && el("label", { class: "campo" }, "Código de rastreio", rastreio),
+      p.situacao === "enviado" && el("button", { type: "button", onclick: (ev) => comBotao(ev.currentTarget, () => mudar(p, { rastreio: rastreio.value })) }, "Salvar rastreio"),
+      seguinte && el("button", { type: "button", class: "primario", onclick: (ev) => comBotao(ev.currentTarget, () => mudar(p, { situacao: seguinte, ...(comRastreio ? { rastreio: rastreio.value } : {}) })) }, SITUACOES[p.situacao].acao),
+      el("label", { class: "campo empurra" }, "Mudar situação", outra)));
+}
+
+// ---------- equipe ----------
+async function telaEquipe(convite) {
+  const { equipe } = await pedir({ acao: "equipe" });
+  renderEquipe(equipe, convite);
+}
+
+function renderEquipe(equipe, convite) {
+  abas("equipe");
+  const convidar = async (d) => {
+    const r = await pedir({ acao: "convidar", ...d });
+    await telaEquipe({ nome: d.nome, link: `${location.origin}${location.pathname}#convite=${r.convite}` });
+  };
+  const linha = (p) => {
+    let certeza = false;
+    return el("div", { class: "gente" }, el("div", {}, el("strong", {}, p.nome), el("p", { class: "mini" }, `${p.email}${p.dono ? ", dono" : ""}${p.ativo ? "" : ", ainda não criou a senha"}`)),
+      el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, () => convidar(p)) }, "Link para nova senha"),
+      p.id !== pessoa.id && el("button", { type: "button", onclick: (e) => {
+        if (!certeza) { certeza = true; e.currentTarget.textContent = "Remover mesmo?"; return; }
+        comBotao(e.currentTarget, async () => renderEquipe((await pedir({ acao: "remover", id: p.id })).equipe));
+      } }, "Remover"));
+  };
+  $("#tela").replaceChildren(...[el("div", { class: "cabeca" }, el("h1", {}, "Equipe")),
+    convite && el("div", { class: "cartao link-convite" }, el("h2", {}, `Link de ${convite.nome}`),
+      el("p", { class: "mini" }, "Mande só para essa pessoa: quem abrir cria a senha dela. Vale 7 dias e funciona uma vez."),
+      el("input", { value: convite.link, readonly: true, "aria-label": "Link do convite", onfocus: (e) => e.target.select() }),
+      el("button", { type: "button", class: "primario", onclick: () => navigator.clipboard.writeText(convite.link).then(() => aviso("Link copiado."), () => aviso("Toque no link e copie.", true)) }, "Copiar link")),
+    el("div", { class: "cartao" }, equipe.map(linha)),
+    el("form", { class: "cartao", onsubmit: (e) => { e.preventDefault(); comBotao(e.submitter, () => convidar(Object.fromEntries(new FormData(e.target)))); } },
+      el("h2", {}, "Convidar alguém"), el("div", { class: "grade-campos" }, campo("Nome", { name: "nome", maxlength: 60 }), campo("E-mail", { name: "email", type: "email", maxlength: 120 })),
+      el("div", { class: "botoes" }, el("button", { class: "primario", type: "submit" }, "Criar link de acesso")))].filter(Boolean));
+}
+
+// ---------- início ----------
+ligarImpressao();
+async function abrir() {
+  const convite = /^#convite=([0-9a-f]{48})$/.exec(location.hash)?.[1];
+  if (convite) return telaConvite(convite);
+  if (!sessao) return telaEntrar();
+  try {
+    ({ pessoa } = await pedir({ acao: "eu" }));
+    await telaPedidos();
+  } catch (erro) {
+    if (sessao) $("#tela").replaceChildren(el("p", {}, erro.message), el("div", { class: "botoes" }, el("button", { type: "button", onclick: abrir }, "Tentar de novo")));
+  }
+}
+addEventListener("hashchange", abrir);
+abrir();

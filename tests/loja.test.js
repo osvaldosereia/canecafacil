@@ -1,12 +1,13 @@
 // A função caneca-loja rodando no Node, com o Supabase e a OpenAI simulados.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 
 const chamadas = [];
 let linhas = [];
 let cheia = null;
 let openai;
+let gravado = null;
+let falhaNoArquivo = false;
 let handler;
 const env = { SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "servico", OPENAI_API_KEY: "chave-falsa" };
 globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { handler = h; } };
@@ -15,6 +16,12 @@ globalThis.fetch = async (url, opcoes = {}) => {
   if (url.includes("openai")) return openai();
   if (url.includes("loja_contar")) return Response.json(JSON.parse(opcoes.body).p_passo > 0 ? cheia : null);
   if (url.includes("loja_uso")) return Response.json([{ total: 1 }]);
+  if (url.includes("/storage/v1/object/sign/")) return Response.json(JSON.parse(opcoes.body).paths.map((path) => ({ path, signedURL: "/object/sign/" + path + "?token=t" })));
+  if (url.includes("/storage/")) return falhaNoArquivo ? new Response("", { status: 500 }) : Response.json({});
+  if (url.includes("caneca_facil_pedidos")) {
+    if (opcoes.method === "POST") { gravado = { ...JSON.parse(opcoes.body), numero: 1001, situacao: "novo", rastreio: "" }; return Response.json([gravado]); }
+    return Response.json(gravado && url.includes(gravado.id) ? [gravado] : []);
+  }
   if (url.includes("caneca_facil_artes")) return Response.json(linhas);
   throw new Error("pedido inesperado: " + url);
 };
@@ -32,13 +39,6 @@ const pedido = (mais = {}) => ({ acao: "personalizar", modelo: DINO, aparelho, r
 const contagens = () => chamadas.filter((c) => c.url.includes("loja_contar")).map((c) => JSON.parse(c.corpo));
 const chamouIA = () => chamadas.some((c) => c.url.includes("openai"));
 test.beforeEach(() => { linhas = []; cheia = null; openai = () => Response.json({ data: [{ b64_json: "QUJD" }] }); });
-
-test("a função leva cópias iguais das bibliotecas do site", () => {
-  for (const nome of ["modelo.js", "texto.js"]) {
-    const ler = (pasta) => readFileSync(new URL(`../${pasta}/${nome}`, import.meta.url), "utf8");
-    assert.equal(ler("supabase/functions/caneca-loja"), ler("site/lib"), nome);
-  }
-});
 
 test("vitrine: exemplos só enquanto não há modelo de verdade, e sem dados internos", async () => {
   const exemplos = (await pedir({ acao: "modelos" })).dados.modelos;
@@ -105,4 +105,44 @@ test("carrinho: 10 canecas dão R$ 299,00 e frete grátis; rascunho vence, item 
   assert.deepEqual([0, 5, 200, NaN].map(ajustarQtd), [1, 5, 99, 1]);
   const antiga = { criada: 0 };
   assert.ok(venceu({ ...antiga, qtd: 0 }, 8 * 864e5) && !venceu({ ...antiga, qtd: 1 }, 8 * 864e5) && !venceu({ ...antiga, qtd: 0 }, 6 * 864e5));
+});
+
+const WEBP = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBP")]).toString("base64");
+const dados = { nome: "Maria da Silva", cpf: "529.982.247-25", whatsapp: "+55 (65) 99999-0000", email: "Maria@Exemplo.com", cep: "01310-100", rua: "Avenida Paulista", numero: "100", bairro: "Bela Vista", cidade: "São Paulo", uf: "sp" };
+const compra = (mais = {}) => ({ acao: "pedir", aparelho, dados, itens: [{ titulo: "Pai", resumo: ["Nome: Zé"], qtd: 2, medidas: { largura: 210, altura: 95 }, arte: WEBP, foto: WEBP }], ...mais });
+
+test("pedido: o servidor calcula o total, guarda as artes e o link não mostra dados pessoais", async () => {
+  const r = await pedir(compra({ total: 1 }));
+  assert.equal(r.status, 200, JSON.stringify(r.dados));
+  assert.match(r.dados.id, /^[0-9a-f]{48}$/);
+  assert.equal(gravado.total, 5980);
+  assert.equal(gravado.frete, null);
+  assert.equal(gravado.cliente.cpf, "52998224725");
+  assert.equal(gravado.cliente.whatsapp, "65999990000");
+  assert.equal(gravado.endereco.uf, "SP");
+  assert.equal(chamadas.filter((c) => c.url.includes("/storage/v1/object/caneca-pedidos/")).length, 2);
+  const visto = await pedir({ acao: "acompanhar", id: r.dados.id });
+  assert.equal(visto.dados.nome, "Maria");
+  assert.match(visto.dados.itens[0].imagem, /1-foto\.webp\?token/);
+  assert.doesNotMatch(JSON.stringify(visto.dados), /52998224725|65999990000|exemplo|Paulista|Silva/i);
+  assert.equal((await pedir({ acao: "acompanhar", id: "f".repeat(48) })).status, 404);
+  assert.equal((await pedir({ acao: "acompanhar", id: "x&select=*" })).status, 404);
+  await pedir(compra({ itens: [{ ...compra().itens[0], qtd: 10 }] }));
+  assert.equal(gravado.frete, 0);
+});
+
+test("pedido com dado errado não grava nem conta; falha ao guardar devolve a contagem", async () => {
+  for (const [mudanca, erro] of [
+    [{ dados: { ...dados, cpf: "111.111.111-11" } }, /CPF/], [{ dados: { ...dados, cep: "013101000" } }, /CEP/], [{ dados: { ...dados, nome: "Maria" } }, /sobrenome/],
+    [{ dados: null }, /nome/], [{ itens: [] }, /vazio/], [{ itens: [{ arte: JPG }] }, /artes/], [{ itens: Array(9).fill({ arte: WEBP }) }, /8 artes/],
+  ]) {
+    const r = await pedir(compra(mudanca));
+    assert.equal(r.status, 400);
+    assert.match(r.dados.erro, erro);
+    assert.equal(chamadas.length, 0);
+  }
+  falhaNoArquivo = true;
+  assert.equal((await pedir(compra())).status, 502);
+  falhaNoArquivo = false;
+  assert.deepEqual(contagens().map((c) => c.p_passo), [1, -1]);
 });
