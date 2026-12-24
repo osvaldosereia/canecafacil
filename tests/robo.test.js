@@ -29,6 +29,7 @@ async function cracha(mais = {}) {
 const WEBP = Buffer.from("RIFF0000WEBPVP8 ").toString("base64");
 const MP4 = Buffer.from("\0\0\0\x18ftypisom").toString("base64");
 
+let ate = null;
 globalThis.fetch = async (url, { method = "GET", body, headers } = {}) => {
   feitos.push({ url, method, body, headers });
   if (url.includes("jwks")) return Response.json({ keys: [jwk] });
@@ -38,7 +39,7 @@ globalThis.fetch = async (url, { method = "GET", body, headers } = {}) => {
   if (url.includes("/storage/")) return Response.json({});
   if (url.includes("robo_vez")) return Response.json(vez);
   if (url.includes("robo_ideias")) { if (method === "PATCH") Object.assign(ideias[0], JSON.parse(body)); return Response.json(ideias); }
-  if (url.includes("robo_ajustes")) return Response.json([{ chave: "certa", publicar }]);
+  if (url.includes("robo_ajustes")) return Response.json([{ chave: "certa", publicar, ligado: true, acelerado_ate: ate }]);
   if (url.includes("caneca_facil_ajustes")) return Response.json([{ dados: { categorias: ["Pet", "Famosos"], arte: { largura: 230, altura: 95 } } }]);
   if (url.includes("caneca_facil_robo")) {
     if (method === "PATCH") { Object.assign(linha, JSON.parse(body)); return Response.json([linha]); }
@@ -153,6 +154,23 @@ test("imagem de inspiração: o robô lê, planeja perto dela e a manda em todas
   assert.match(motivoDaRecusa({ textos: [] }, boa({ inspiracao: "copia" })), /igual demais/);
   assert.equal(motivoDaRecusa({ textos: [] }, boa({ inspiracao: "perto" })), "");
   assert.match(pedidoDasVariacoes({ quantas: 6 }).texto, /exatamente 6\. Todas mantêm o assunto/);
+});
+
+test("ritmo acelerado: a cada 20 minutos até a data, depois volta aos ajustes", async () => {
+  const pedido = async () => {
+    feitos = [];
+    vez = null;
+    await pedir({ acao: "criar" }, { "x-robo": "certa" });
+    const desde = new Date(feitos.find((f) => f.url.includes("criado_em=gt.")).url.match(/gt\.([^&]+)/)[1]);
+    return [Math.round((Date.now() - desde) / 60e3), JSON.parse(feitos.find((f) => f.url.includes("robo_vez")).body).p_limite];
+  };
+  ate = new Date(Date.now() + 60e3).toISOString();
+  assert.deepEqual(await pedido(), [15, 72]);
+  assert.equal((await pedir({ acao: "pendentes", cracha: await cracha() })).dados.esperar, true);
+  ate = new Date(Date.now() - 60e3).toISOString();
+  assert.deepEqual(await pedido(), [45, 24]);
+  assert.equal((await pedir({ acao: "pendentes", cracha: await cracha() })).dados.esperar, false);
+  ate = null;
 });
 
 test("ideia: cria os campos sorteados, prontos para o cliente", () => {

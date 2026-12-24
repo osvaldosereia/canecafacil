@@ -6,7 +6,7 @@
 import { PADRAO, pixelsDaArte } from "../../../site/lib/medidas.js";
 import { montarPromptArte } from "../../../site/lib/prompt.js";
 import { normalizarConfig } from "../../../site/lib/acervo.js";
-import { andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia } from "../../../site/lib/robo.js";
+import { acelerado, andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia, ritmo } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, chaveOpenAI, env, guardarPublico, linksDasArtes } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
 import { camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDaRevisao, pedidoDasEstrategias, pedidoDasPropostas, pedidoDasVariacoes, visualDaIdeia } from "./ideias.js";
@@ -170,7 +170,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
 }
 
 async function comChave(req: Request) {
-  const [ajustes] = await banco("caneca_facil_robo_ajustes?select=chave,opcoes&id=eq.1");
+  const [ajustes] = await banco("caneca_facil_robo_ajustes?select=chave,opcoes,acelerado_ate&id=eq.1");
   if (!ajustes || req.headers.get("x-robo") !== ajustes.chave) throw new Erro(403, "Só o relógio pode chamar.");
   return ajustes;
 }
@@ -185,8 +185,10 @@ async function emSegundoPlano(trabalho: Promise<unknown>) {
 async function criar(pedido: Pedido, req: Request) {
   const ajustes = await comChave(req);
   const opcoes = normalizarOpcoes(ajustes.opcoes);
+  const { minutos, porDia } = ritmo(opcoes, ajustes.acelerado_ate);
   if (pedido.agora !== true) {
-    const desde = new Date(Date.now() - (opcoes.intervalo * 60 - 15) * 60e3).toISOString();
+    // a folga cobre um atraso do relógio, que bate a cada 20 minutos
+    const desde = new Date(Date.now() - (minutos - Math.min(15, minutos / 4)) * 60e3).toISOString();
     if ((await banco(`caneca_facil_robo?select=id&criado_em=gt.${desde}&limit=1`)).length) return { id: null };
   }
   const [ideias, artes] = await Promise.all([banco(TEMAS), banco(ARTES_DOS_TEMAS)]);
@@ -194,7 +196,7 @@ async function criar(pedido: Pedido, req: Request) {
     if (pedido.agora === true) throw new Erro(409, "Não há tema na fila. Inclua um tema ou aumente a quantidade de artes.");
     return { id: null }; // sem tema, o robô espera
   }
-  const id = await banco("rpc/caneca_facil_robo_vez", { p_limite: opcoes.limite });
+  const id = await banco("rpc/caneca_facil_robo_vez", { p_limite: porDia });
   if (!id) throw new Erro(429, "O limite de hoje acabou.");
   await emSegundoPlano(criarArte(id, opcoes));
   return { id };
@@ -208,7 +210,8 @@ const comCracha = (fn: (pedido: Pedido) => Promise<unknown>) => async (pedido: P
 async function pendentes() {
   const linhas = await banco(`caneca_facil_robo?select=id,tentativas,medidas:ideia->medidas&situacao=eq.gerada&tentativas=lt.${TENTATIVAS}&order=criado_em&limit=3`);
   for (const l of linhas) await banco(`caneca_facil_robo?id=eq.${l.id}`, { tentativas: l.tentativas + 1 }, "PATCH");
-  return { itens: linhas.map(({ id, medidas }: Pedido) => ({ id, medidas, arte: `${id}/arte.webp` })) };
+  const [ajustes] = await banco("caneca_facil_robo_ajustes?select=ligado,acelerado_ate&id=eq.1");
+  return { esperar: Boolean(ajustes?.ligado) && acelerado(ajustes.acelerado_ate), itens: linhas.map(({ id, medidas }: Pedido) => ({ id, medidas, arte: `${id}/arte.webp` })) };
 }
 
 function arquivo(b64: unknown, eVideo = false): Uint8Array {

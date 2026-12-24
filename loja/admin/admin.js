@@ -4,7 +4,7 @@ import { abrirImpressao, ligarImpressao } from "./impressao.js";
 import { aviso, el, icone } from "./ui.js";
 import { normalizarConfig } from "../lib/acervo.js";
 import { baixarJpg, blobParaBase64, prepararInspiracao } from "../lib/imagem.js";
-import { DETALHES, DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, MAX_POR_IDEIA, NOTAS, TROCAS_DO_TEMA, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
+import { ACELERADO, DETALHES, DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, MAX_POR_IDEIA, NOTAS, TROCAS_DO_TEMA, acelerado, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
 import { chamar, urlArquivo } from "../lib/nuvem.js";
 import { emReais } from "../carrinho.js";
 import { SITUACOES, proxima } from "../pedido.js";
@@ -364,7 +364,9 @@ function renderRobo({ ajustes, itens, ideias }) {
       pessoa.dono && el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, async () => { renderRobo(await pedir({ acao: "robo_agora" })); aviso("O robô começou uma arte. Fotos e vídeo podem levar até uma hora."); }) }, "Criar uma agora"),
       el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, telaRobo) }, "Atualizar"))),
     el("div", { class: "cartao" }, chave("ligado", "Robô ligado", "Cria as artes dos temas da lista, no intervalo dos ajustes. Cada uma gasta créditos da OpenAI."),
-      chave("publicar", "Pôr no site sem eu conferir", "Desligado, as novas ficam prontas, mas escondidas do site, até você mostrar.")),
+      chave("publicar", "Pôr no site sem eu conferir", "Desligado, as novas ficam prontas, mas escondidas do site, até você mostrar."),
+      acelerado(ajustes.acelerado_ate) && el("div", { class: "acelerado" }, el("p", {}, el("strong", {}, `Ritmo acelerado: uma arte a cada ${ACELERADO.minutos} minutos`), el("span", { class: "mini bloco" }, `Até ${data(ajustes.acelerado_ate)}. Depois volta sozinho ao intervalo dos ajustes.`)),
+        pessoa.dono && botaoComCerteza("Voltar ao normal agora", "Voltar mesmo?", async () => { renderRobo(await pedir({ acao: "robo_mudar", acelerado: false })); aviso("O robô voltou ao intervalo dos ajustes."); }))),
     temasDoRobo(ideias),
     ajustesDoRobo(ajustes),
     ...(itens.length ? itens.map(cartao) : [el("p", { class: "mini" }, "As artes do robô aparecem aqui.")]));

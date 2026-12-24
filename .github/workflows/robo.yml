@@ -1,6 +1,6 @@
 name: Robô de artes
 
-# O relógio do banco cria a arte aos 11 minutos de cada hora; aqui ela ganha as fotos e o vídeo.
+# O relógio do banco cria a arte (de hora em hora, ou a cada 20 minutos no ritmo acelerado); aqui ela ganha as fotos e o vídeo.
 # Se o GitHub atrasar ou pular um horário, a execução seguinte acaba o que ficou.
 on:
   schedule:
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   acabar:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -29,6 +29,11 @@ jobs:
           node-version: 22
       - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
       - run: node robo/acabar.mjs
+        id: acabar
+      - if: always() && steps.acabar.outputs.continuar == 'sim'
+        run: gh workflow run robo.yml -R ${{ github.repository }} --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
       - if: always() && github.event_name == 'schedule'
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/robo.yml/enable"
         env:

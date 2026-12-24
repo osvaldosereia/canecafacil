@@ -1,7 +1,7 @@
 // Acaba as artes que o robô criou: fotos e vídeo da caneca, feitos num navegador sem tela, no GitHub.
 // Teste no computador: node robo/acabar.mjs arte.webp pasta-de-saida
 import { createServer } from "node:http";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { chamar as chamarFuncao, urlArquivo } from "../site/lib/nuvem.js";
 
 const [entrada, saida] = process.argv.slice(2);
@@ -34,9 +34,11 @@ async function abrirPagina() {
   return { fazer: (arte, medidas) => pagina.evaluate(([a, m]) => window.fazer(a, m), [arte.toString("base64"), medidas]), fechar: async () => { await navegador.close(); servidor.close(); } };
 }
 
-const itens = entrada ? [{ id: "teste", medidas: { largura: 230, altura: 95 } }] : (await chamar({ acao: "pendentes" })).itens;
-console.log(itens.length ? `${itens.length} arte(s) para acabar` : "Nada para fazer.");
-if (itens.length) {
+const MINUTOS_DE_ESPERA = 5;
+const HORAS = 4; // no ritmo acelerado a execução fica de plantão; antes de o crachá vencer, passa a vez para outra
+const comeco = Date.now();
+
+async function acabar(itens) {
   const pagina = await abrirPagina();
   try {
     for (const { id, medidas, arte } of itens) {
@@ -54,4 +56,27 @@ if (itens.length) {
       } catch (erro) { console.error(id, erro.message); process.exitCode = 1; } // a próxima execução tenta de novo
     }
   } finally { await pagina.fechar(); }
+}
+
+/** De plantão, uma queda de rede não pode encerrar a execução. */
+async function pendentes(vezes = 5) {
+  try { return await chamar({ acao: "pendentes" }); }
+  catch (erro) {
+    if (vezes <= 1) throw erro;
+    console.log("pendentes:", erro.message);
+    await new Promise((ok) => setTimeout(ok, 60e3));
+    return pendentes(vezes - 1);
+  }
+}
+
+for (;;) {
+  const { itens, esperar } = entrada ? { itens: [{ id: "teste", medidas: { largura: 230, altura: 95 } }] } : await pendentes();
+  console.log(itens.length ? `${itens.length} arte(s) para acabar` : "Nada para fazer.");
+  if (itens.length) await acabar(itens);
+  if (entrada || (!itens.length && !esperar)) break;
+  if (Date.now() - comeco > HORAS * 3600e3) { // ainda há trabalho: a próxima execução continua
+    if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "continuar=sim\n");
+    break;
+  }
+  if (!itens.length) await new Promise((ok) => setTimeout(ok, MINUTOS_DE_ESPERA * 60e3));
 }

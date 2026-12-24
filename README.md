@@ -91,7 +91,7 @@ Fica em `loja/` e usa as bibliotecas de `site/lib` e `site/vendor`. `npm run loj
 
 Cria canecas sozinho e deixa cada uma com fotos, vídeo, categoria, título, tags e os campos que o cliente troca. Liga, desliga e se ajusta em `/admin` → Robô, onde a equipe escreve os temas, com campos opcionais de orientação e quantas artes quer de cada um.
 
-1. **Relógio:** o cron `caneca-facil-robo-v1` do Supabase chama a função `caneca-robo` de hora em hora, só com o robô ligado. O intervalo e o limite por dia vêm dos ajustes (`site/lib/robo.js`).
+1. **Relógio:** o cron `caneca-facil-robo-v1` do Supabase chama a função `caneca-robo` de hora em hora, só com o robô ligado. O intervalo e o limite por dia vêm dos ajustes (`site/lib/robo.js`). O relógio bate a cada 20 minutos (11, 31 e 51) e a função decide se já é hora: enquanto `acelerado_ate` não passa, sai uma arte a cada 20 minutos (até 72 por dia) e a execução do GitHub fica de plantão, passando a vez para outra a cada 4 horas.
 2. **Fila:** só saem artes dos temas da equipe, escritos ou por imagem, uma por vez e alternando entre eles. A imagem de inspiração fica no bucket privado (`robo/`), vai junto em todas as etapas, e o revisor reprova o que ficou longe dela ou igual demais. Sem tema na fila, o robô espera.
 3. **Estrategista:** quando um tema entra ou muda, a IA separa as regras do dono, diz o que entendeu e traça uma estratégia diferente para cada arte: público, caminho, frase, estilo, composição e o que o cliente troca. Aparecem no admin e ficam em `caneca_facil_robo_ideias`.
 4. **Criador:** a IA de texto faz 5 propostas completas dentro da estratégia da vez.

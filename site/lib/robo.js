@@ -21,6 +21,12 @@ export function normalizarOpcoes(o) {
   };
 }
 
+/** Ritmo acelerado, por um tempo: vale até `acelerado_ate`, e depois volta sozinho ao intervalo e ao limite dos ajustes. */
+export const ACELERADO = Object.freeze({ minutos: 20, porDia: 72 });
+export const acelerado = (ate, agora = Date.now()) => Boolean(ate) && new Date(ate).getTime() > agora;
+/** De quantos em quantos minutos sai uma arte e quantas cabem no dia, agora. */
+export const ritmo = (opcoes, ate, agora) => (acelerado(ate, agora) ? ACELERADO : { minutos: opcoes.intervalo * 60, porDia: opcoes.limite });
+
 /** Custo de cada arte criada, medido em dezembro de 2026: imagem low, propostas, escolha e revisão. */
 export const DOLARES_POR_ARTE = 0.028;
 export const artesPorDia = ({ intervalo, limite }) => Math.min(limite, Math.floor(24 / intervalo));
