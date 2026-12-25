@@ -277,13 +277,15 @@ test("bordas sem corte: troca as regras que mandam pintar até a borda, também 
 test("releitura e frase da IA: trocam a regra de seguir a imagem de perto e a de não escrever nada", () => {
   const achar = (nome) => BIBLIOTECA.find((c) => c.nome === nome);
   const regras = regrasDosComandos([achar("Releitura de artista"), achar("Frase criada pela IA")]);
-  assert.deepEqual(regras, { solta: false, releitura: true, criarFrase: true, usar: "" });
+  assert.deepEqual(regras, { solta: false, releitura: true, criarFrase: true, textoLivre: false, usar: "" });
   const base = { arte: PADRAO.arte, area: PADRAO.arte, pixels: pixelsDaArte(230, 95), inspiracoes: 1 };
   for (const montar of [montarPromptArte, montarPromptLado]) {
     assert.match(montar({ ...base, ...regras }), /NOT A COPY[\s\S]*/);
     assert.match(montar({ ...base, ...regras }), /you write the phrase/);
     assert.doesNotMatch(montar({ ...base, ...regras }), /no text at all|closely|undefined/);
     assert.match(montar(base), /no text at all/);
+    assert.match(montar(base), /TYPE SIZE AND BREATHING SPACE/);
+    for (const nome of ["Letras grandes", "Palavra gigante", "Sem texto"]) assert.doesNotMatch(montar({ ...base, ...regrasDosComandos([achar(nome)]) }), /TYPE SIZE/, nome);
     assert.doesNotMatch(montar(base), /NOT A COPY|you write the phrase/);
   }
 });

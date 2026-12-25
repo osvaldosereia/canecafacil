@@ -46,6 +46,16 @@ async function supabase(caminho: string, metodo: string, corpo?: unknown, cabeca
 export const banco = (caminho: string, corpo?: unknown, metodo = corpo === undefined ? "GET" : "POST") =>
   supabase("/rest/v1/" + caminho, metodo, corpo, metodo === "GET" ? {} : { Prefer: "return=representation" });
 
+/** Lê a lista inteira: o banco devolve no máximo mil linhas por vez. O caminho precisa dizer a ordem. */
+export async function bancoTudo(caminho: string) {
+  const tudo = [];
+  for (;;) {
+    const parte = await banco(`${caminho}&limit=1000&offset=${tudo.length}`);
+    tudo.push(...parte);
+    if (parte.length < 1000) return tudo;
+  }
+}
+
 /** Conta uma vez em cada chave (passo -1 devolve). Responde a chave que chegou ao limite, ou null. */
 export const contar = (limites: Record<string, number>, passo = 1): Promise<string | null> =>
   banco("rpc/caneca_facil_loja_contar", { p_chaves: Object.keys(limites), p_limites: Object.values(limites), p_passo: passo });

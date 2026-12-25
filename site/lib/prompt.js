@@ -18,7 +18,19 @@ const BASE = [
   "The finish is deliberate and rich, with details that get lighter and sparser toward the ends, and it links the picture and the text into one harmonious composition. Never a lonely thin line used as a decoration or divider.",
 ].join(" ");
 
-const FRASE = "TEXT: you write the phrase. Study the attached image (or the requested theme) and create ONE short original phrase of 3 to 8 words in natural, correct Brazilian Portuguese, with accents, that fits its subject and emotion perfectly. Make it warm, clever and giftable, not a generic cliché. Never copy, translate or reuse words, names or phrases that appear in the image. Letter it large and legible, as part of the design. If the instructions also give an exact text, write it exactly as given too. No other text.";
+const FRASE = "TEXT: you write the phrase. Study the attached image (or the requested theme) and create ONE short original phrase of 3 to 8 words in natural, correct Brazilian Portuguese, with accents, that fits its subject and emotion perfectly. Make it warm, clever and giftable, not a generic cliché. Never copy, translate or reuse words, names or phrases that appear in the image. Letter it legibly, as part of the design. If the instructions also give an exact text, write it exactly as given too. No other text.";
+
+/**
+ * O dono quer o texto em no máximo 70% de um lado da caneca, com respiro nos quatro lados, nas artes do robô e nas feitas à mão.
+ * O gerador passa do que se pede, então o alvo é menor que o limite. `umLado`: a imagem é só um lado, e não a faixa toda.
+ */
+const tamanhoDoTexto = (umLado) => [
+  "TYPE SIZE AND BREATHING SPACE (strict, applies to every text in the art and overrides the size of any lettering seen in a reference): refined boutique-gift typography, not a poster or a banner. ALL the text is one compact block" + (umLado ? "." : " that lives on ONE half of the canvas only and never crosses the middle."),
+  `Target size: the whole block, from its first to its last letter, fits in an invisible box of ${umLado ? "48% of the canvas width by 36% of the canvas height" : "24% of the canvas width by 36% of the canvas height (about 650 x 400 px on a 2720 x 1120 px canvas)"}. More than 60% of the canvas height is free of letters. Measure it before you paint: if the letters would be taller or wider than this box, make every letter smaller.${umLado ? "" : " It is centered in its half: its center sits at 25% of the canvas width if it is on the left half, or at 75% if it is on the right half, and at mid height."}`,
+  `All four sides of the block (above, below, left, right) keep wide, calm empty space, at least 15% of ${umLado ? "the canvas" : "that half"}: no figure, ornament, splash or canvas edge comes near the letters. Loose ornaments stay small and away from the text. If the text sits on a color patch, the patch extends well beyond the letters on every side.`,
+  "Break the text into short balanced lines; the more lines, the smaller the letters, so the block keeps its size. A short text of one or two words stays small too: never enlarge it to fill the space. A small text with lots of air is correct; the illustration is the hero.",
+  "ONE PLACE ONLY: each text appears once on the whole canvas, unless the instructions ask to repeat it. If it is lettered on an object or balloon of the drawing, it stays there, with clear margins inside that object, and there are no words anywhere else; otherwise the figure and its objects carry no words.",
+].join(" ");
 
 const RELEITURA = [
   "INSPIRATION, NOT A COPY (most important rule): you are the artist and you start from a BLANK canvas. The attached reference is only a small mood note (shown mirrored on purpose, so ignore its text direction). Do NOT edit, extend, redraw or restyle it. Take from it ONLY the theme, the emotion and the general illustration technique.",
@@ -34,7 +46,7 @@ const USAR = {
   colecao: "INSPIRATION: the attached reference is another piece of the same collection. Match its drawing style, palette, lettering style and type of composition, so both look like siblings, but draw a DIFFERENT subject, the one in the instructions. Do not copy its text or figures.",
 };
 
-export function montarPromptArte({ comandos = [], extra = "", arte, pixels, inspiracoes = 0, solta = false, releitura = false, criarFrase = false, usar = "" }) {
+export function montarPromptArte({ comandos = [], extra = "", arte, pixels, inspiracoes = 0, solta = false, releitura = false, criarFrase = false, usar = "", textoLivre = false }) {
   const instrucoes = [...comandos, extra]
     .map((t) => String(t || "").trim())
     .filter(Boolean);
@@ -56,6 +68,7 @@ export function montarPromptArte({ comandos = [], extra = "", arte, pixels, insp
   if (instrucoes.length) {
     partes.push("OWNER INSTRUCTIONS (highest priority, Portuguese):\n" + instrucoes.map((t) => `- ${t}`).join("\n"));
   }
+  if (!textoLivre) partes.push(tamanhoDoTexto(false));
   return partes.join("\n\n");
 }
 
@@ -80,7 +93,7 @@ export function montarPromptMockup(lado, referencia = true) {
 }
 
 /** Um só lado da caneca, para quando cada lado é criado separadamente. */
-export function montarPromptLado({ comandos = [], extra = "", area, pixels, inspiracoes = 0, solta = false, releitura = false, criarFrase = false, usar = "" }) {
+export function montarPromptLado({ comandos = [], extra = "", area, pixels, inspiracoes = 0, solta = false, releitura = false, criarFrase = false, usar = "", textoLivre = false }) {
   const instrucoes = [...comandos, extra].map((t) => String(t || "").trim()).filter(Boolean);
   const partes = [
     "Create ONE flat, print-ready artwork for sublimation printing on ONE SIDE of a white ceramic 350 ml (11 oz) mug.",
@@ -94,6 +107,7 @@ export function montarPromptLado({ comandos = [], extra = "", area, pixels, insp
   ];
   if (inspiracoes > 0 && !releitura) partes.push(USAR[usar] || "INSPIRATION: follow the theme, subject, style and palette of the attached reference, recomposed for this format.");
   if (instrucoes.length) partes.push("OWNER INSTRUCTIONS (highest priority, Portuguese):\n" + instrucoes.map((t) => `- ${t}`).join("\n"));
+  if (!textoLivre) partes.push(tamanhoDoTexto(true));
   return partes.join("\n\n");
 }
 

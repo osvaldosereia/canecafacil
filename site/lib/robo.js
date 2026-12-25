@@ -24,12 +24,12 @@ export const acelerado = (ate, agora = Date.now()) => Boolean(ate) && new Date(a
 /** De quantos em quantos minutos sai uma arte e quantas cabem no dia, agora. */
 export const ritmo = (opcoes, ate, agora) => (acelerado(ate, agora) ? ACELERADO : { minutos: opcoes.intervalo * 60, porDia: opcoes.limite });
 
-/** Custo de cada arte criada, medido em dezembro de 2026: imagem low, propostas e escolha. */
-export const DOLARES_POR_ARTE = 0.028;
+/** Custo de cada arte criada, medido em dezembro de 2026: imagem low com inspiração anexada e a leitura dela. */
+export const DOLARES_POR_ARTE = 0.033;
 export const artesPorDia = ({ intervalo, limite }) => Math.min(limite, Math.floor(24 / intervalo));
 
 export const MAX_POR_IDEIA = 20;
-export const MAX_IDEIAS = 200;
+export const MAX_IDEIAS = 500;
 /** O que a equipe pode dizer de cada tema, tudo opcional: [rótulo, tamanho máximo, exemplo]. */
 export const DETALHES = {
   falta: ["O que não pode faltar", 240, "Ex.: o barco, a vara e o peixe"],

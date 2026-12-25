@@ -2,7 +2,7 @@
 
 import { SITUACOES } from "../../../loja/pedido.js";
 import { MAX_IDEIAS, MAX_POR_IDEIA, andamento, normalizarDetalhes, normalizarOpcoes, orientacoesDe } from "../../../site/lib/robo.js";
-import { Erro, apagarArte, atender, banco, conexao, contar, env, guardarArte, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
+import { Erro, apagarArte, atender, banco, bancoTudo, conexao, contar, env, guardarArte, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente, emailLigado } from "../_comum/email.ts";
 
 const DIAS_SESSAO = 30;
@@ -158,8 +158,8 @@ async function robo() {
   const [[ajustes], linhas, ideias, pedidas] = await Promise.all([
     banco("caneca_facil_robo_ajustes?select=ligado,opcoes,acelerado_ate"),
     banco("caneca_facil_robo?select=id,criado_em,situacao,motivo,titulo:ideia->>titulo,porque:ideia->>porque,estilo:sorteio->>estilo,campos:ideia->campos&order=criado_em.desc&limit=48"),
-    banco("caneca_facil_robo_ideias?select=*&order=criada_em"),
-    banco("caneca_facil_robo?select=pedida,situacao,estrategia:sorteio->estrategia->>id&pedida=not.is.null&order=criado_em.desc&limit=1000"),
+    bancoTudo("caneca_facil_robo_ideias?select=*&order=criada_em,id"),
+    bancoTudo("caneca_facil_robo?select=pedida,situacao,estrategia:sorteio->estrategia->>id&pedida=not.is.null&order=criado_em.desc,id"),
   ]);
   const prontas = linhas.filter((l: { situacao: string }) => l.situacao === "pronta").map((l: { id: string }) => l.id);
   const artes = prontas.length ? await banco(`caneca_facil_artes?select=id,titulo,categoria,tags,modelo,excluida_em&id=in.(${prontas.join(",")})`) : [];
@@ -185,7 +185,7 @@ const idDaIdeia = (v: unknown) => {
 
 /** O limite é só do que ainda vai ser criado: o que já terminou não ocupa lugar. */
 async function cabeMais() {
-  const [ideias, artes] = await Promise.all([banco("caneca_facil_robo_ideias?select=id,quantas,ativa"), banco("caneca_facil_robo?select=pedida,situacao&pedida=not.is.null&order=criado_em.desc&limit=1000")]);
+  const [ideias, artes] = await Promise.all([bancoTudo("caneca_facil_robo_ideias?select=id,quantas,ativa&order=id"), bancoTudo("caneca_facil_robo?select=pedida,situacao&pedida=not.is.null&order=id")]);
   if (andamento(ideias, artes).filter((i: Pedido) => i.situacao !== "completa").length >= MAX_IDEIAS) throw new Erro(400, `A fila está cheia: cabem até ${MAX_IDEIAS} temas esperando. Espere o robô criar alguns ou apague os que não quer mais.`);
 }
 

@@ -43,7 +43,7 @@ globalThis.fetch = async (url, { method = "GET", body, headers } = {}) => {
   if (url.includes("caneca_facil_robo")) {
     if (url.includes("situacao=eq.criando")) return Response.json([]);
     if (method === "PATCH") { Object.assign(linha, JSON.parse(body)); return Response.json([linha]); }
-    if (url.includes("pedida=not.is.null")) return Response.json(pedidas);
+    if (/pedida=(not\.is\.null|eq\.)/.test(url)) return Response.json(pedidas);
     if (url.includes("criado_em=gt.")) return Response.json(recente);
     return Response.json(url.includes("situacao=eq.gerada") && linha.situacao === "gerada" ? [linha] : []);
   }

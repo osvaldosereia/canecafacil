@@ -233,7 +233,7 @@ const SECOES = {
       ["Frase engraçada da IA", "Criar uma frase curta, original e engraçada em português do Brasil, com humor leve sobre a imagem ou o tema, sem ofender ninguém e bem visível na arte"],
       ["Frase emocionante da IA", "Criar uma frase curta, original e emocionante em português do Brasil, sincera e sem clichê, sobre a imagem ou o tema, bem visível na arte"],
       ["Trocadilho da IA", "Criar um trocadilho curto e original em português do Brasil ligado à imagem ou ao tema, fácil de entender, com a parte engraçada destacada nas letras"],
-      ["Só o nome em destaque", "O nome informado na instrução é o grande destaque da arte, em letras grandes decoradas com elementos do tema"],
+      ["Só o nome em destaque", "O nome informado na instrução é o destaque da arte, em letras decoradas com elementos do tema"],
       ["Letras retrô onduladas", "Letras retrô arredondadas e onduladas, no estilo dos anos 70, com contorno e sombra colorida"],
       ["Letras 3D", "Letras com volume 3D, laterais visíveis e luz definida, mantendo a leitura fácil"],
       ["Letras de balão", "Letras infladas como balões metálicos de festa, com brilho e pequenas dobras"],
@@ -242,13 +242,13 @@ const SECOES = {
       ["Letras de carimbo", "Texto com aparência de carimbo, em maiúsculas firmes e leve desgaste, ainda bem legível"],
       ["Letras de faculdade", "Texto em letras universitárias grossas, com contorno duplo, como em um moletom"],
       ["Letras góticas", "Texto em letras góticas decoradas e legíveis, com contraste forte"],
-      ["Letras com flores", "Letras grandes preenchidas ou entrelaçadas por flores e folhas, sem perder a leitura"],
+      ["Letras com flores", "Letras preenchidas ou entrelaçadas por flores e folhas, sem perder a leitura"],
       ["Letras feitas do tema", "Letras construídas com objetos do próprio tema, cada uma fácil de reconhecer"],
       ["Palavra gigante", "A palavra mais importante da frase aparece gigante e as outras pequenas, encaixadas ao redor"],
       ["Texto em formato", "Palavras organizadas formando a silhueta de um elemento do tema, usando só as palavras informadas"],
       ["Frase em faixa", "Frase dentro de uma faixa ou fita desenhada, com pontas dobradas, cruzando o desenho principal"],
       ["Balão de fala", "Frase dentro de um balão de fala de quadrinhos, saindo do personagem"],
-      ["Texto atrás do personagem", "Letras grandes parcialmente atrás do personagem, com todas as palavras ainda fáceis de ler"],
+      ["Texto atrás do personagem", "Letras parcialmente atrás do personagem, com todas as palavras ainda fáceis de ler"],
       ["Texto contornando", "Frase em linha curva que contorna o desenho principal, em uma só direção de leitura"],
       ["Nome e data", "Nome em destaque e data pequena logo abaixo, exatamente como informados na instrução, em composição delicada"],
       ["Receita", "Escrever uma receita simbólica sobre o tema, em português: título, 3 ou 4 ingredientes e modo de preparo em uma linha, com letras legíveis"],
@@ -524,6 +524,8 @@ export function regrasDosComandos(comandos) {
     solta: tem("Bordas sem corte"),
     releitura: tem("Releitura de artista"),
     criarFrase: tem("Frase criada pela IA", "Frase engraçada da IA", "Frase emocionante da IA", "Trocadilho da IA"),
+    // o texto é sempre pequeno e com respiro, menos quando pedem letra grande ou não há texto
+    textoLivre: tem("Letras grandes", "Palavra gigante", "Sem texto"),
     usar: tem("Só o estilo da imagem") ? "estilo" : tem("Só o tema da imagem") ? "tema" : tem("Outra versão para coleção") ? "colecao" : "",
   };
 }

@@ -7,9 +7,9 @@ import { PADRAO, pixelsDaArte } from "../../../site/lib/medidas.js";
 import { montarPromptArte } from "../../../site/lib/prompt.js";
 import { normalizarConfig } from "../../../site/lib/acervo.js";
 import { acelerado, andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia, ritmo } from "../../../site/lib/robo.js";
-import { Erro, atender, banco, chaveOpenAI, env, guardarPublico, linksDasArtes } from "../_comum/base.ts";
+import { Erro, atender, banco, bancoTudo, chaveOpenAI, env, guardarPublico, linksDasArtes } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
-import { ACABAMENTO, comandosDaImagem, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, TAMANHO_DO_TEXTO, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasAreas, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia } from "./ideias.js";
+import { ACABAMENTO, comandosDaImagem, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasAreas, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia } from "./ideias.js";
 
 const IMAGEM = { model: "gpt-image-2.6-flare", quality: "low" };
 const CABECA = "gpt-6-luna";
@@ -45,8 +45,8 @@ async function perguntar({ texto, esquema }: Pergunta, { imagem, inspiracao, out
   return { dados: JSON.parse(saida), uso: r.usage };
 }
 
-const TEMAS = "caneca_facil_robo_ideias?select=*&order=criada_em";
-const ARTES_DOS_TEMAS = "caneca_facil_robo?select=id,pedida,situacao,sorteio,ideia,estrategia:sorteio->estrategia->>id&pedida=not.is.null&order=criado_em.desc&limit=1000";
+const TEMAS = "caneca_facil_robo_ideias?select=*&order=criada_em,id";
+const ARTES_DOS_TEMAS = "caneca_facil_robo?select=pedida,situacao,estrategia:sorteio->estrategia->>id&pedida=not.is.null&order=criado_em.desc,id";
 const RECENTES = "caneca_facil_robo?select=id,situacao,sorteio,titulo:ideia->>titulo,desenho:ideia->>desenho&order=criado_em.desc&limit=80";
 
 /** Link temporário da imagem de inspiração de um tema, para a IA ver. */
@@ -85,7 +85,7 @@ async function planejarTema(id: string, opcoes: ReturnType<typeof normalizarOpco
 async function planejar(_: Pedido, req: Request) {
   const opcoes = normalizarOpcoes((await comChave(req)).opcoes);
   await emSegundoPlano((async () => {
-    const [temas, artes, recentes] = await Promise.all([TEMAS, ARTES_DOS_TEMAS, RECENTES].map((c) => banco(c)));
+    const [temas, artes, recentes] = await Promise.all([bancoTudo(TEMAS), bancoTudo(ARTES_DOS_TEMAS), banco(RECENTES)]);
     const faltam = andamento(temas, artes).filter((t) => t.planejar && ["na fila", "pausada"].includes(t.situacao));
     // em turnos, dentro do tempo da função; o que sobrar é planejado na hora de criar
     const inicio = Date.now();
@@ -112,8 +112,8 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
       banco(RECENTES),
       banco("caneca_facil_ajustes?select=dados&id=eq.1"),
       banco("caneca_facil_artes?select=id,titulo,modelo,excluida_em&order=criado_em.desc&limit=200"),
-      banco(TEMAS),
-      banco(ARTES_DOS_TEMAS),
+      bancoTudo(TEMAS),
+      bancoTudo(ARTES_DOS_TEMAS),
       banco("caneca_facil_pedidos?select=itens&teste=is.false&order=criado_em.desc&limit=100"),
     ]);
     const recentes = todas.filter((r: Pedido) => r.id !== id);
@@ -125,7 +125,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     const estrategia = pedida && proximaEstrategia(pedida);
     if (!estrategia) throw new Error("O tema mudou enquanto o robô pensava.");
     // as que falharam também contam como já tentadas, para não insistir na mesma cena
-    const irmas = pedidas.filter((p: Pedido) => p.pedida === pedida.id);
+    const irmas: Pedido[] = await banco(`caneca_facil_robo?select=id,situacao,ideia&pedida=eq.${pedida.id}&order=criado_em.desc&limit=60`);
     const sorteio = encomendar({ pedida, estrategia, recentes: recentes.map((r: Pedido) => r.sorteio) });
     const titulos = [...new Set([...recentes.filter((r: Pedido) => r.titulo).map((r: Pedido) => `${r.titulo}: ${String(r.desenho).slice(0, 90)}`), ...artes.filter((a: Pedido) => !a.excluida_em).slice(0, 80).map((a: Pedido) => a.titulo)])] as string[];
     await anotar({ sorteio, pedida: pedida.id });
@@ -165,7 +165,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     const medidas = { ...PADRAO.arte, ...config.arte };
     const pixels = pixelsDaArte(medidas.largura, medidas.altura);
     const pedidoDaArte = {
-      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia), arte: medidas, pixels, solta: "base", ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + (ideia.textos.length ? "\n\n" + TAMANHO_DO_TEXTO : "") + "\n\n" + ACABAMENTO,
+      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia), arte: medidas, pixels, solta: "base", textoLivre: !ideia.textos.length, ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + "\n\n" + ACABAMENTO,
       size: pixels.tamanho, output_format: "webp", output_compression: 95, background: "opaque", n: 1,
     };
     const r = inspiracao ? await openai("images/edits", await comInspiracao(pedidoDaArte, inspiracao)) : await openai("images/generations", pedidoDaArte);
@@ -211,7 +211,7 @@ async function criar(pedido: Pedido, req: Request) {
   }
   // o servidor às vezes corta uma criação no meio: sem isto ela ficava "criando" para sempre, e o tema não voltava para a fila
   await banco(`caneca_facil_robo?situacao=eq.criando&criado_em=lt.${new Date(Date.now() - 15 * 60e3).toISOString()}`, { situacao: "falhou", motivo: "Demorou demais e foi interrompida" }, "PATCH");
-  const [ideias, artes] = await Promise.all([banco(TEMAS), banco(ARTES_DOS_TEMAS)]);
+  const [ideias, artes] = await Promise.all([bancoTudo(TEMAS), bancoTudo(ARTES_DOS_TEMAS)]);
   if (!proximaIdeia(ideias, artes)) {
     if (pedido.agora === true) throw new Erro(409, "Não há tema na fila. Inclua um tema ou aumente a quantidade de artes.");
     return { id: null }; // sem tema, o robô espera

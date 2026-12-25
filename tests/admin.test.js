@@ -14,7 +14,7 @@ const tabelas = {
   caneca_facil_pedidos: [{ id: PEDIDO, numero: 1001, situacao: "novo", historico: [], itens: [{ arte: "x/1-arte.webp", foto: null }], rastreio: "", observacao: "", total: 2990, frete: null, teste: false, emails: [], cliente: { nome: "Zé Silva", email: "ze@exemplo.com" }, endereco: { cidade: "Natal", uf: "RN" } }],
 };
 const contagem = {};
-const filtros = (url) => [...url.searchParams].filter(([k]) => !["select", "order", "limit"].includes(k)).map(([k, v]) => {
+const filtros = (url) => [...url.searchParams].filter(([k]) => !["select", "order", "limit", "offset"].includes(k)).map(([k, v]) => {
   if (v === "not.is.null") return (l) => l[k] != null;
   if (v.startsWith("in.(")) return (l) => v.slice(4, -1).split(",").includes(l[k]);
   const [, op, valor] = /^(eq|gt|lt)\.(.*)$/.exec(v);
@@ -162,7 +162,7 @@ test("robô: imagem de inspiração entra na fila, fica no bucket privado e some
   assert.deepEqual([arquivos[1][0], arquivos[1][2].length], ["DELETE", 1]);
   // o que já virou arte não ocupa lugar na fila; o que ainda espera, sim
   const antes = [tabelas.caneca_facil_robo_ideias, tabelas.caneca_facil_robo];
-  tabelas.caneca_facil_robo_ideias = Array.from({ length: 200 }, (_, i) => ({ id: "t" + i, quantas: 1, ativa: true, estrategias: [] }));
+  tabelas.caneca_facil_robo_ideias = Array.from({ length: 500 }, (_, i) => ({ id: "t" + i, quantas: 1, ativa: true, estrategias: [] }));
   const cheia = await pedir({ acao: "robo_imagem", sessao, imagem: jpg });
   assert.ok(cheia.status === 400 && /fila está cheia/.test(cheia.dados.erro));
   tabelas.caneca_facil_robo = [{ id: "a", pedida: "t0", situacao: "pronta" }];
