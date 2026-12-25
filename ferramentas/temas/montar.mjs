@@ -127,14 +127,34 @@ const INSPIRADAS = {
   B: ([titulo, cores, bicho, categoria]) => ({ titulo, cores, estilo: "bicho em linha preta fina sem preenchimento, com folhagens chapadas e coloridas", categoria, tags: ["bichinho", "folhagem", "delicada", "natureza"],
     fiel: { arrumada: true, desenho: `No centro da metade esquerda, ${bicho}, em linha preta sobre o branco, engraçadinho e simples, de pé sobre um chão ondulado de cor chapada. O chão corre pela faixa inteira. Folhas e flores grandes e estilizadas, com risquinhos e bolinhas, ladeiam o bicho sem cobri-lo; no centro da metade direita elas formam um buquê alto e colorido. Fundo branco.` } }),
 };
-const inspiradas = Object.values(linhas("inspiradas").reduce((g, [grupo, ...resto]) => {
-  const { titulo, cores, estilo, categoria, tags, fiel } = INSPIRADAS[grupo](resto);
-  (g[grupo] ??= []).push(tema({ titulo, estilo, resumo: `Cerâmica colorida: ${titulo}`, detalhes: { estilo, cores, frase: fiel.textos?.[0] ?? "sem frase" }, fiel: { cores, estilo, categoria, tags: [...tags, titulo], ...fiel } }));
+/** A segunda leva de fotos: paisagens, flores folclóricas, formas soltas, nomes em guirlanda e frases curtas no meio da estampa. */
+Object.assign(INSPIRADAS, {
+  V: ([titulo, cores, um, outro, chao]) => ({ titulo, cores, estilo: "paisagem simples pintada em cerâmica, formas chapadas com contorno fino, cores vivas e lisas", categoria: "Paisagens", tags: ["paisagem", "natureza", "pintada à mão", "viagem"],
+    fiel: { arrumada: true, desenho: `Paisagem contínua que corre pela faixa inteira: ${chao}. No centro da metade esquerda, a cena principal: ${um}. No centro da metade direita: ${outro}. O céu é o branco da porcelana, com poucas nuvens ou detalhes soltos. Perto das duas pontas, o chão vai baixando e termina em formas inteiras e arredondadas. Nenhuma placa, letra ou número.` } }),
+  N: ([nome, cores, guirlanda, outro, tinta]) => ({ titulo: `Guirlanda ${nome}`, cores, troca: "nome", estilo: "pintura delicada à mão em cerâmica, cores lisas e formas bem acabadas", categoria: "Família", tags: ["personalizada", "com nome", "guirlanda", "presente", "delicada"],
+    fiel: { nome, letreiro: 170, textos: [nome], letras: `cursivas simples e encorpadas, de cor única ${tinta}`, desenho: `No centro da metade esquerda, ${guirlanda}, com bastante branco dentro; no meio dela, só o nome "${nome}", sem encostar nos enfeites. No centro da metade direita, ${outro}, no mesmo estilo e tamanho da guirlanda. Fundo branco.` } }),
+  J: ([titulo, cores, estampa, frase, tinta]) => ({ titulo, cores, estilo: CERAMICA, categoria: "Frases", tags: ["frase", "estampa", "divertida", "moderna"],
+    fiel: { padrao: "faixa", textos: [frase], letras: `maiúsculas altas e estreitas, limpas, de cor única ${tinta}`, desenho: `Estampa: ${estampa}, regular por toda a faixa, sobre branco. No centro da metade esquerda a estampa para e deixa uma janela branca limpa, bem maior que as palavras; dentro dela, só o texto, pequeno, em linhas curtas. Nada da estampa encosta nas letras. A metade direita é só estampa.` } }),
+  U: ([titulo, cores, motivos]) => daFaixa(titulo, cores, `Estampa floral folclórica pintada à mão: ${motivos}. Flores e folhas inteiras, de tamanhos variados, com detalhes simples dentro delas.`, ["flores", "folclórica", "colorida", "pintada à mão"], undefined, "pintura folclórica em cerâmica, cores vivas e lisas, contorno definido"),
+  D: ([titulo, cores, motivos]) => daFaixa(titulo, cores, `Flores enormes de contorno, que nascem da base e ocupam uns dois terços da altura, por toda a faixa: ${motivos}. Alturas alternadas, com o branco da porcelana em cima.`, ["flores", "botânica", "contorno", "artesanal"], undefined, "cerâmica entalhada: contorno azul-escuro uniforme e áreas de cor lisa, com poucos riscos nas pétalas"),
+  A: ([titulo, cores, formas]) => daFaixa(titulo, cores, `Composição abstrata e solta: ${formas}. Formas grandes, com respiro entre elas, sem repetição mecânica.`, ["abstrata", "moderna", "arte", "colorida"], undefined, "arte abstrata moderna de recortes e pincel, cores lisas"),
+  X: (campos) => INSPIRADAS.G(campos),
+  H: (campos) => INSPIRADAS.M(campos),
+  Q: ([titulo, cores, bicho, outro, categoria]) => ({ titulo, cores, estilo: "pintura simpática de bicho em cerâmica, cores vivas e lisas, contorno escuro fino", categoria, tags: ["bicho", "fofa", "pintada à mão", "natureza"],
+    fiel: { arrumada: true, desenho: `No centro da metade esquerda: ${bicho}, com expressão simpática, sem roupa nem acessório além do que foi dito. No centro da metade direita: ${outro}. Um chão baixo e contínuo liga os dois lados, com poucas plantinhas. Fundo branco.` } }),
+  E: ([titulo, cores, um, outro]) => ({ titulo, cores, estilo: "retrô dos anos 70, formas redondas, cores lisas", categoria: "Desenhos Diversos", tags: ["retrô", "anos 70", "divertida", "nostalgia"],
+    fiel: { arrumada: true, desenho: `No centro da metade esquerda: ${um}. No centro da metade direita: ${outro}, do mesmo tamanho. Fundo branco, com poucos enfeites pequenos. Nenhuma marca, letra ou número.` } }),
+});
+const deCeramica = (arquivo, prefixo) => Object.values(linhas(arquivo).reduce((g, [grupo, ...resto]) => {
+  const { titulo, cores, estilo, categoria, tags, fiel, troca } = INSPIRADAS[grupo](resto);
+  (g[grupo] ??= []).push(tema({ titulo, estilo, troca, resumo: `${prefixo}: ${titulo}`, detalhes: { estilo, cores, frase: fiel.textos?.[0] ?? "sem frase" }, fiel: { cores, estilo, categoria, tags: [...tags, titulo], ...fiel } }));
   return g;
 }, {}));
+const inspiradas = deCeramica("inspiradas", "Cerâmica colorida");
+const inspiradas2 = deCeramica("inspiradas2", "Cerâmica à mão");
 
 /** Os grupos se alternam na fila, para a loja receber um pouco de cada a cada dia. */
 const grupos = [catolicas, motivacionais, engracadas, padroes];
 const alternar = (lista) => lista.flatMap((g) => g.map((t, i) => ({ t, lugar: (i + 0.5) / g.length }))).sort((a, b) => a.lugar - b.lugar).map(({ t }) => t);
-// node montar.mjs presentes: só as canecas de presente; inspiradas: as da cerâmica colorida; sem nada, as quatro primeiras coleções
-console.log(JSON.stringify(alternar({ presentes: [presentesProfissoes, presentesPessoas], inspiradas }[process.argv[2]] ?? grupos)));
+// node montar.mjs presentes: só as canecas de presente; inspiradas e inspiradas2: as da cerâmica colorida; sem nada, as quatro primeiras coleções
+console.log(JSON.stringify(alternar({ presentes: [presentesProfissoes, presentesPessoas], inspiradas, inspiradas2 }[process.argv[2]] ?? grupos)));

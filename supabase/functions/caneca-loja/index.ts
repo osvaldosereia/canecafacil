@@ -97,8 +97,8 @@ async function personalizar(pedido: Record<string, unknown>, req: Request) {
   const campos = normalizarCampos(modelo.personalizar);
   if (!campos.length) throw new Erro(400, "Esta caneca é vendida como está. Atualize a página.");
   const respostas = Object.fromEntries(campos.map((c: { id: string }) => {
-    const r = (pedido.respostas as Record<string, { texto?: unknown; foto?: unknown }> | undefined)?.[c.id];
-    return [c.id, { texto: typeof r?.texto === "string" ? r.texto : "", foto: r?.foto === true }];
+    const r = (pedido.respostas as Record<string, { texto?: unknown; foto?: unknown; tirar?: unknown }> | undefined)?.[c.id];
+    return [c.id, { texto: typeof r?.texto === "string" ? r.texto : "", foto: r?.foto === true, tirar: r?.tirar === true }];
   }));
   const problema = erroNasRespostas(campos, respostas);
   if (problema) throw new Erro(400, problema);

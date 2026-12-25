@@ -146,7 +146,7 @@ export function ideiaDaImagem({ fiel, campos, pessoa }, categorias) {
 }
 /** Imagem que é uma frase ou palavra desenhada: anexada, o gerador copia o tamanho das letras. Estas saem só da descrição que a IA já fez dela. */
 export const soLetra = (f) => f.textos.length > 0 && /(^|[^\p{L}])(frases?|palavras?|letras?|lettering|tipogr[\p{L}]*|sauda[\p{L}]*|vers[ií]culos?|cita[\p{L}]*)(?![\p{L}])/iu.test(`${f.assunto} ${f.estilo}`);
-export const comandosDaImagem = (f) => [f.assunto, f.leitura && `${soLetra(f) ? "Elementos da arte" : "O que há na referência"}: ${semLetraGrande(f.leitura, true)}`, `Técnica: ${f.estilo}`, `Cores: ${f.cores}`, f.textos.length > 0 && `Letras: ${semLetraGrande(f.letras)}`].filter(Boolean);
+export const comandosDaImagem = (f) => [f.assunto, f.leitura && `${soLetra(f) ? "Elementos da arte" : "O que há na referência"}: ${semLetraGrande(f.leitura, true)}`, `Técnica: ${f.estilo}`, `Cores: ${f.cores}`, f.textos.length > 0 && `Letras: ${letraLimpa(f.letras)}`].filter(Boolean);
 /** Arruma as estratégias da IA: sem repetidas nem vazias. */
 export function lerEstrategias(r, quantas) {
   const curto = (v, n) => String(v ?? "").trim().slice(0, n);
@@ -248,14 +248,25 @@ export function visualDaIdeia(r, sorteio) {
   const visual = { estilo: sorteio.estilo, jeito: sorteio.jeito, cores: curto(r.cores), letras: curto(r.letras) };
   const { outras, ...resto } = sorteio; // a lista não precisa ficar guardada
   return { ...resto, ...visual, comandos: [
-    sorteio.assunto, ESTILOS.find((c) => c.nome === visual.estilo)?.texto ?? visual.estilo, `Composição: ${semLetraGrande(visual.jeito, true)}`, visual.cores && `Paleta: ${visual.cores}`, visual.letras && `Letras: ${semLetraGrande(visual.letras)}`,
+    sorteio.assunto, ESTILOS.find((c) => c.nome === visual.estilo)?.texto ?? visual.estilo, `Composição: ${semLetraGrande(visual.jeito, true)}`, visual.cores && `Paleta: ${visual.cores}`, visual.letras && `Letras: ${letraLimpa(visual.letras)}`,
   ].filter(Boolean) };
 }
 
 /** A descrição da imagem costuma dizer "letras grandes", e isso vencia o limite de tamanho. */
 const GRANDE = /,?\s*(?:\be\s+)?(?:(?:em|de)\s+)?(?:tamanhos?\s+)?(?:(?:bem|muito|mais)\s+)?\b(?:grandes?|enormes?|gigantes?|imens[ao]s?|pesad[ao]s?|robust[ao]s?)\b/gi;
 export const semLetraGrande = (t, soDoTexto = false) => soDoTexto
-  ? t.replace(/\b(?:textos?|letras?|frases?|palavras?|lettering)\b[^.;]*/gi, (trecho) => trecho.replace(GRANDE, "")) : t.replace(GRANDE, "");
+  ? t.replace(/\b(?:textos?|letras?|frases?|palavras?|lettering)\b[^.;]*/gi, (trecho) => trecho.replace(GRANDE, "").replace(EFEITOS, "")) : t.replace(GRANDE, "");
+
+/** Efeitos que a leitura da imagem descreve nas letras e que, impressos, parecem falha: pincel seco, desgaste, brilho, volume, adesivo. */
+const EFEITOS = /,?\s*(?:\b(?:e|com|em|de)\s+)*(?:(?:um|uma|leves?|levemente|sutil|sutis|bem|efeito|aparência|acabamento|aspecto|traços?|bordas?|formas?|impressão)\s+(?:de\s+|e\s+)?)*\b(?:irregular(?:es)?|text?ur(?:a|as|ad[oa]s?)|gast[oa]s?|desgastad[oa]s?|envelhecid[oa]s?|falhad[oa]s?|rústic[oa]s?|granulad[oa]s?|pincel|pinceladas?|carimbo|giz|aquarelad[oa]s?|volum[ée]tric[oa]s?|volume|tridimensiona(?:l|is)|brilhos?(?:\s+brancos?)?|brilhantes?|reflexos?|sombras?(?:\s+[^,;.]*)?|sombread[oa]s?|degrad[êe]|adesivo(?:\s+recortado)?|recortad[oa]s?|pintinhas(?:\s+brancas)?|ornamentad[oa]s?|ornamentos?(?:\s+florais)?)\b/giu;
+export const letraLimpa = (t) => semLetraGrande(t).replace(EFEITOS, "").replace(/\s+([,;.])/g, "$1").replace(/^[\s,;:]+/, "").trim();
+
+/** Vai no fim do pedido quando a arte tem texto. O dono: falha proposital na letra parece defeito de impressão. */
+export const LETRA_SEM_FALHA = [
+  "PRINT-SAFE LETTERING (strict, the last word on letters, overrides style, reference and description): the letters look like a clean vector font cut from ONE sheet of solid colored vinyl. Every stroke has the same flat color from edge to edge, 100% opaque, at full strength from the first to the last letter. A single paler, faded, washed, transparent, cracked, bitten or unpainted spot in a letter makes the whole art unsellable, because on the mug it looks like a printing defect.",
+  "No distressed, vintage, stamp, chalk, dry-brush, watercolor, glossy, 3D, chrome or sticker effect on letters. No flowers, dots or drawings inside them. No gray or white halo, double contour or drop shadow around them; only a comic style may have one even black outline. No other word, line or drawing passes over or under a letter.",
+  "CONTRAST: letters on white are in a dark or strongly saturated color. If the description asks for white, cream, yellow, pastel or light pink letters and there is no solid dark patch behind them, use a deep version of the same hue instead.",
+].join(" ");
 
 /** O dono quer cada lado da caneca com o seu conteúdo no centro dele. O gerador junta tudo no meio da faixa, que é a frente partida da caneca. */
 export const CENTRO_DE_CADA_LADO = [
@@ -269,7 +280,7 @@ export const CENTRO_DE_CADA_LADO = [
 export const ACABAMENTO = [
   "FLAWLESS FINISH (most important, overrides the style): the file goes straight to the printer, so nothing may look scratched, chipped, worn, stained or unfinished.",
   "LETTERS: every letter is one complete, solid shape filled edge to edge with a single flat opaque color, like clean vector type. Inside the strokes there is nothing at all: no inline or highlight lines, scratches, cracks, gaps, notches, stains, brush marks, grain, gradient, gloss or bits of background showing through. Smooth, closed, continuous outlines. All letters of a word share the same color and finish. The texture of the art style belongs only to the illustration, never to the letters. Keep empty space around the words: no ray, line, leaf or ornament crosses or touches a letter.",
-  "ARTWORK: every figure, object, frame, line and ornament is fully drawn and closed: no missing pieces, broken or interrupted lines, half-erased areas, smudges, stray specks or patchy color. Repeated ornaments are equally complete. Flat areas are even. The organic fade into white at the left, right and top is intended and must look deliberate, never like a printing fault. Prefer few and simple elements, perfectly finished, over many small ones.",
+  "ARTWORK: every figure, object, frame, line and ornament is fully drawn and closed: no missing pieces, broken or interrupted lines, half-erased areas, smudges, stray specks or patchy color. Repeated ornaments are equally complete. Flat areas are even and fully opaque. The finish at the left, right and top is made of complete, crisp shapes that get smaller and sparser, never of worn, scratchy, dry-brush, half-erased or washed-out paint, which looks like a printing fault. In watercolor styles the wash stays soft and continuous, only around the figure and far from the words. Prefer few and simple elements, perfectly finished, over many small ones.",
 ].join("\n");
 
 /** O acabamento da estampa miúda: o outro pede poucos elementos e fala de letras. */
@@ -278,7 +289,7 @@ export const ACABAMENTO_DA_ESTAMPA = "FLAWLESS FINISH: the file goes straight to
 /** O da estampa cheia: aqui os desenhos são grandes e podem ter fundo de cor. */
 export const ACABAMENTO_DA_FAIXA = "FLAWLESS FINISH: the file goes straight to the printer. Every stripe, shape and drawing is complete, closed and filled with one solid, even, opaque color, with clean outlines. No smudges, stains, stray specks, scratches, broken lines, half-drawn shapes, letters, numbers or shadows. Keep the pattern regular from end to end.";
 /** Estampa da fila pronta: true é a miúda, "faixa" é a cheia. `arrumada`: o plano já diz o que vai nos dois lados, sem cenário. */
-export const acabamentoDe = (padrao, arrumada = false) => padrao === "faixa" ? ACABAMENTO_DA_FAIXA : padrao ? ACABAMENTO_DA_ESTAMPA : (arrumada ? CENTRO_DE_CADA_LADO.replace(/ A continuous scene.*$/, "") : CENTRO_DE_CADA_LADO) + "\n\n" + ACABAMENTO;
+export const acabamentoDe = (padrao, arrumada = false, comTexto = false) => padrao === "faixa" ? (comTexto ? ACABAMENTO_DA_FAIXA.replace("letters, numbers or ", "") : ACABAMENTO_DA_FAIXA) : padrao ? ACABAMENTO_DA_ESTAMPA : (arrumada ? CENTRO_DE_CADA_LADO.replace(/ A continuous scene.*$/, "") : CENTRO_DE_CADA_LADO) + "\n\n" + ACABAMENTO;
 
 /** Reparte o texto em linhas parecidas, com a menor linha mais comprida possível. */
 function emLinhas(texto, quantas) {
@@ -319,7 +330,7 @@ export const instrucoesDaArte = ({ desenho, textos }, estampa = false) => [semLe
   textos.length ? `Textos da arte, exatamente assim, uma vez cada, e nenhum outro: ${textos.map((t) => `"${t}"`).join(" e ")}` : "Sem nenhum texto",
   !textos.length && !estampa && FIGURA_SO,
   textos.length && "Tamanho do texto: bloco pequeno e compacto, de um lado só da caneca, com no máximo 70% da largura e da altura desse lado e ampla área vazia nos quatro lados em volta dele",
-  textos.length && "Letras de contorno nítido e preenchimento liso, uniforme e de cor sólida: sem manchas, riscos, falhas, textura, reflexo ou sombra por dentro",
+  textos.length && "Letras de contorno nítido e preenchimento liso, uniforme e de cor sólida e forte: sem manchas, partes claras ou apagadas, riscos, falhas, textura, desgaste, pincel seco, reflexo, sombra ou enfeite por dentro",
   "Personagens e elementos originais, sem marcas, logotipos, famosos ou personagens conhecidos"].filter(Boolean).join(". ");
 
 /** Onde ficou, na arte pronta, cada coisa que o cliente troca. Ninguém julga a arte: quem escolhe o que vai para a loja é o dono. */

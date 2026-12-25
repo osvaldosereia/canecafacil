@@ -321,14 +321,14 @@ test("imagem que é só uma frase desenhada não vai anexada; a de figura com te
   assert.ok(!f("Gato preto com café", "Ilustração cartoon") && !f("Frase", "lettering", []));
 });
 
-test("inspiradas em cerâmica: 200 temas prontos; a estampa cheia e o letreiro têm as próprias regras", async () => {
+for (const leva of ["inspiradas", "inspiradas2"]) test(`${leva} em cerâmica: 200 temas prontos; a estampa cheia e o letreiro têm as próprias regras`, async () => {
   const { execFileSync } = await import("node:child_process");
   const { ideiaDaImagem, comandosDaImagem, instrucoesDaArte, letraNaMedida, acabamentoDe } = await import("../supabase/functions/caneca-robo/ideias.js");
   const { montarPromptArte } = await import("../site/lib/prompt.js");
-  const temas = JSON.parse(execFileSync("node", [new URL("../ferramentas/temas/montar.mjs", import.meta.url).pathname, "inspiradas"], { maxBuffer: 1e8 }));
+  const temas = JSON.parse(execFileSync("node", [new URL("../ferramentas/temas/montar.mjs", import.meta.url).pathname, leva], { maxBuffer: 1e8 }));
   assert.equal(temas.length, 200);
   assert.equal(new Set(temas.map((t) => t.estrategias[0].id)).size, 200);
-  const categorias = ["Desenhos Diversos", "Infantil", "Pet", "Pop Art", "Engraçadas", "Mal Humoradas", "Frases Inspiradoras"];
+  const categorias = ["Desenhos Diversos", "Infantil", "Pet", "Pop Art", "Engraçadas", "Mal Humoradas", "Frases Inspiradoras", "Paisagens", "Família", "Frases"];
   for (const t of temas) {
     const [e] = t.estrategias;
     const ideia = ideiaDaImagem(encomendar({ pedida: { ...t, imagem: "" }, estrategia: e }), categorias);
@@ -338,8 +338,18 @@ test("inspiradas em cerâmica: 200 temas prontos; a estampa cheia e o letreiro t
     if (e.fiel.arrumada) assert.doesNotMatch(instrucoesDaArte(ideia, true) + acabamentoDe(false, true), /FIGURA SÓ|continuous scene/);
     if (e.fiel.letreiro) assert.match(letraNaMedida(ideia.textos, "", false, e.fiel.letreiro), /main drawing of its half/);
     if (e.fiel.padrao !== "faixa") continue;
-    const p = montarPromptArte({ comandos: comandosDaImagem(e.fiel), extra: instrucoesDaArte(ideia, true), arte: { largura: 230, altura: 95 }, pixels: { largura: 2720, altura: 1120 }, solta: "faixa", textoLivre: true }) + acabamentoDe("faixa");
+    const p = montarPromptArte({ comandos: comandosDaImagem(e.fiel), extra: instrucoesDaArte(ideia, true), arte: { largura: 230, altura: 95 }, pixels: { largura: 2720, altura: 1120 }, solta: "faixa", textoLivre: true }) + acabamentoDe("faixa", false, ideia.textos.length > 0);
+    assert.equal(/half-drawn shapes, letters/.test(p), !ideia.textos.length);
     assert.match(p, /BOLD WRAP PATTERN/);
     assert.doesNotMatch(p, /ORGANIC EDGES|SCATTERED MINI|TYPE SIZE|FIGURA SÓ/);
   }
+});
+
+test("letras: o pedido perde os efeitos que parecem falha de impressão e ganha a regra da letra inteira", async () => {
+  const { letraLimpa, comandosDaImagem, LETRA_SEM_FALHA } = await import("../supabase/functions/caneca-robo/ideias.js");
+  for (const t of ["Letras pretas, altas, pesadas e irregulares, com textura gasta", "Letras vermelhas, com aparência de pincel", "Letras brancas e arredondadas, com sombra marrom deslocada.", "LOVE vermelho-escuro, com ornamentos florais", "Letras volumétricas e brilhantes, de adesivo recortado"])
+    assert.doesNotMatch(letraLimpa(t), /textura|gasta|pincel|sombra|deslocad|ornament|brilh|adesivo|irregular|volum/i);
+  assert.equal(letraLimpa("Letras maiúsculas, arredondadas, em azul-marinho"), "Letras maiúsculas, arredondadas, em azul-marinho");
+  assert.match(comandosDaImagem({ assunto: "a", leitura: "", estilo: "e", cores: "c", textos: ["Oi"], letras: "pretas, com textura gasta" }).join(), /Letras: pretas$/);
+  assert.match(LETRA_SEM_FALHA, /printing defect/);
 });

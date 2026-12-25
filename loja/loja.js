@@ -5,7 +5,7 @@ import { filtrarItens } from "./lib/acervo.js";
 import { PX_VITRINE, aquecer3d, fotosDaCena, montarCaneca } from "./lib/giro.js";
 import { base64ParaBlob, blobParaBase64, marcarAreas, prepararInspiracao, travarResto } from "./lib/imagem.js";
 import { ladoDaArte, pixelsDaArte } from "./lib/medidas.js";
-import { TIPOS, aceitaFoto, erroNasRespostas, montarPersonalizacao } from "./lib/modelo.js";
+import { TIPOS, aceitaFoto, podeTirar, erroNasRespostas, montarPersonalizacao } from "./lib/modelo.js";
 import { urlArquivo } from "./lib/nuvem.js";
 import { $, aparelho, el, lembrar, pedir, recado } from "./base.js";
 import { telaFinalizar, telaMeusPedidos, telaPedido } from "./compra.js";
@@ -178,10 +178,14 @@ function campoDoCliente(a, c) {
     placeholder: comFoto ? (c.resposta === "foto" ? "Quer contar algum detalhe? (opcional)" : "Ou descreva aqui") : c.atual ? `No modelo: ${c.atual}` : null,
     oninput: (e) => { r.texto = e.target.value; },
   });
+  const semNome = podeTirar(c) && el("label", { class: "check" }, el("input", { type: "checkbox", onchange: (e) => {
+    r.tirar = entrada.disabled = e.target.checked; // o que já estava escrito volta se a pessoa desmarcar
+    if (r.tirar) mostrarErro(a, "");
+  } }), "Quero a caneca sem nome");
   return el("div", { class: "campo" },
     el("label", { for: id }, c.rotulo + (c.obrigatorio ? "" : " (opcional)")),
     el("small", { id: `${id}-dica` }, c.instrucao),
-    comFoto && campoFoto(a, r, c.rotulo), entrada);
+    comFoto && campoFoto(a, r, c.rotulo), entrada, semNome);
 }
 
 function campoFoto(a, r, rotulo) {
@@ -260,7 +264,7 @@ function telaDoModelo(a) {
   };
   t.confere = el("input", { type: "checkbox" });
   t.pronto = el("div", { class: "ok", hidden: true }, troca && el("h3", {}, "Ficou do seu jeito?"), t.versoes,
-    el("label", { class: "check" }, t.confere, troca ? "Conferi os nomes e aprovo esta arte para impressão." : "Vi a arte e quero a caneca assim."),
+    el("label", { class: "check" }, t.confere, troca ? "Conferi os textos e aprovo esta arte para impressão." : "Vi a arte e quero a caneca assim."),
     el("div", { class: "lin" }, seletor(1, (n) => { a.qtd = n; }, modelo.titulo),
       el("button", { class: "escuro largo", type: "button", onclick: () => colocarNoCarrinho(a) }, "Colocar no carrinho")));
   $("#personalizar").replaceChildren(
@@ -425,7 +429,7 @@ async function gerar(a) {
   a.tela.gerando.hidden = false;
   a.tela.giro.scrollIntoView({ block: "center", behavior: "smooth" });
   const inicio = Date.now();
-  const resumo = personalizar.map((c) => [c.rotulo, a.respostas[c.id].texto.trim() || (a.respostas[c.id].foto ? "foto enviada" : "")])
+  const resumo = personalizar.map((c) => [c.rotulo, a.respostas[c.id].tirar ? "sem nome" : a.respostas[c.id].texto.trim() || (a.respostas[c.id].foto ? "foto enviada" : "")])
     .filter(([, valor]) => valor).map(([rotulo, valor]) => `${rotulo}: ${valor}`);
   const relogio = setInterval(() => { a.tela.andamento.style.width = `${95 * (1 - Math.exp((inicio - Date.now()) / 22000))}%`; }, 300);
   try {
@@ -434,7 +438,7 @@ async function gerar(a) {
     const blobs = [await marcarAreas(arte, marcas), ...enviadas, ...(original ? [await marcarAreas(arte, [])] : [])];
     const r = await pedir({
       acao: "personalizar", modelo: id, aparelho,
-      respostas: Object.fromEntries(Object.entries(a.respostas).map(([k, v]) => [k, { texto: v.texto, foto: Boolean(v.foto) }])),
+      respostas: Object.fromEntries(Object.entries(a.respostas).map(([k, v]) => [k, { texto: v.tirar ? "" : v.texto, foto: Boolean(v.foto), tirar: Boolean(v.tirar) }])),
       imagens: await Promise.all(blobs.map(blobParaBase64)),
       tamanho: pixelsDaArte(medidas.largura, medidas.altura).tamanho,
     });

@@ -55,7 +55,9 @@ export function normalizarTags(entrada) {
     .slice(0, 15);
 }
 
-const respondido = (r) => Boolean(r && (texto(r.texto, 300) || r.foto));
+/** O nome é o único que o cliente pode tirar da arte em vez de trocar. */
+export const podeTirar = (campo) => campo.tipo === "nome";
+const respondido = (r) => Boolean(r && (texto(r.texto, 300) || r.foto || r.tirar));
 
 /** Primeiro problema nas respostas do cliente ({ [id]: { texto, foto } }), ou "". */
 export function erroNasRespostas(campos, respostas) {
@@ -87,6 +89,16 @@ export function montarPersonalizacao(campos, respostas) {
     const novo = texto(respostas[c.id].texto, TIPOS[c.tipo].maximo);
     const hoje = c.atual ? ` (currently "${c.atual}")` : "";
     const partes = [];
+    const tirar = Boolean(respostas[c.id].tirar && podeTirar(c));
+    if (tirar) {
+      let onde = "";
+      if (c.area) {
+        const [nomeCor, cor] = CORES[marcas.length % CORES.length];
+        marcas.push({ area: c.area, cor });
+        onde = `the flat ${nomeCor} rectangle is a marker covering it, ${lugar(c.area)}. Paint that area again, leaving no trace of the marker. `;
+      }
+      return `${c.rotulo}${hoje}: REMOVE this name. ${onde}The customer wants the art WITHOUT any name: write no name, word, initial or line in its place. Continue the surrounding background there, so it looks as if the name had never existed. If other words, drawings or ornaments of the original were also under this area, restore them exactly as they were. If the removal leaves a hole between two other texts, put one tiny simple ornament already used in the art in the middle of it; otherwise leave it clean.`;
+    }
     if (letras && c.area) {
       const [nomeCor, cor] = CORES[marcas.length % CORES.length];
       marcas.push({ area: c.area, cor });

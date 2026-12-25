@@ -39,3 +39,14 @@ test("trava: só vale quando todas as trocas são texto em lugar marcado", () =>
   assert.equal(travar({ n: { texto: "Zé" }, p: { foto: true } }), null);
   assert.equal(travar({ n: { texto: "Zé" }, f: { texto: "Oi" } }), null);
 });
+
+test("sem nome: o cliente tira o nome, a área é refeita sem letras e o resto fica travado", async () => {
+  const { erroNasRespostas } = await import("../site/lib/modelo.js");
+  const campos = normalizarCampos([{ id: "n", tipo: "nome", atual: "Sofia", area: AREA }, { id: "f", tipo: "frase", obrigatorio: false }]);
+  assert.equal(erroNasRespostas(campos, { n: { texto: "", tirar: true } }), "");
+  const r = montarPersonalizacao(campos, { n: { texto: "Zé", tirar: true } });
+  assert.deepEqual([r.travar, r.marcas.length], [[AREA], 1]);
+  assert.match(r.prompt, /currently "Sofia"\): REMOVE this name.*WITHOUT any name/);
+  assert.doesNotMatch(r.prompt, /Zé/);
+  assert.match(montarPersonalizacao(campos, { f: { texto: "Oi", tirar: true } }).prompt, /"Oi"/, "só o nome pode ser tirado");
+});

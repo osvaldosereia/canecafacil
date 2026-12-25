@@ -9,7 +9,7 @@ import { normalizarConfig } from "../../../site/lib/acervo.js";
 import { acelerado, andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia, ritmo } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, env, guardarPublico, linksDasArtes } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
-import { acabamentoDe, letraNaMedida, comandosDaImagem, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasAreas, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia, soLetra } from "./ideias.js";
+import { acabamentoDe, letraNaMedida, comandosDaImagem, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasAreas, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia, soLetra, LETRA_SEM_FALHA } from "./ideias.js";
 
 const IMAGEM = { model: "gpt-image-2.6-flare", quality: "low" };
 const CABECA = "gpt-6-luna";
@@ -170,7 +170,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     const padrao = sorteio.fiel?.padrao || false; // true: miúda; "faixa": cheia
     const estampa = Boolean(padrao);
     const pedidoDaArte = {
-      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia, estampa || sorteio.fiel?.arrumada === true), arte: medidas, pixels, solta: padrao === "faixa" ? "faixa" : estampa ? "padrao" : "base", textoLivre: !ideia.textos.length || Boolean(sorteio.fiel?.letreiro), ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + "\n\n" + letraNaMedida(ideia.textos, ideia.campos.find((c: Pedido) => c.tipo === "nome")?.atual as string, Boolean(inspiracao), sorteio.fiel?.letreiro) + "\n\n" + acabamentoDe(padrao, sorteio.fiel?.arrumada === true),
+      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia, estampa || sorteio.fiel?.arrumada === true), arte: medidas, pixels, solta: padrao === "faixa" ? "faixa" : estampa ? "padrao" : "base", textoLivre: !ideia.textos.length || Boolean(sorteio.fiel?.letreiro), ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + "\n\n" + letraNaMedida(ideia.textos, ideia.campos.find((c: Pedido) => c.tipo === "nome")?.atual as string, Boolean(inspiracao), sorteio.fiel?.letreiro) + "\n\n" + acabamentoDe(padrao, sorteio.fiel?.arrumada === true, ideia.textos.length > 0) + (ideia.textos.length ? "\n\n" + LETRA_SEM_FALHA : ""),
       size: pixels.tamanho, output_format: "webp", output_compression: 95, background: "opaque", n: 1,
     };
     const r = inspiracao ? await openai("images/edits", await comInspiracao(pedidoDaArte, inspiracao)) : await openai("images/generations", pedidoDaArte);

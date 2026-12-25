@@ -122,7 +122,7 @@ nav{display:none}.capa .dentro{grid-template-columns:1fr;padding-top:34px}.trio{
 .pedido .item{grid-template-columns:100px 1fr}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.campo{display:grid;gap:8px}.campo>small{color:var(--suave);font-size:14px;margin-top:-5px}
+.campo{display:grid;gap:8px}.campo input:disabled{opacity:.45}.campo>small{color:var(--suave);font-size:14px;margin-top:-5px}
 .erro{color:#a61b1b;font-weight:600;font-size:15px}
 .versoes{display:flex;gap:10px;overflow-x:auto;padding:4px}
 .versoes button{flex:none;width:132px;padding:6px;display:grid;gap:5px;font-size:14px;min-height:0}.versoes img{border-radius:6px;width:100%}

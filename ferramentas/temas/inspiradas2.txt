@@ -1,0 +1,200 @@
+V|Onda gigante e sol|azul-royal, azul-claro, amarelo, preto|uma onda grande quebrando, com espuma em curvas|sol redondo com quatro gaivotas acima de ondas menores|faixa de ondas
+V|Montanhas ao entardecer|lilás, roxo, laranja, azul-escuro|montanhas em camadas com o sol se pondo atrás|grupo de pinheiros em silhueta diante de um morro|serra em camadas
+V|Noite de lua crescente|azul-marinho, azul-acinzentado, creme, dourado|lua crescente dourada entre estrelas sobre dunas|constelação de estrelas acima de ondas claras|dunas onduladas
+V|Balão sobre a vila|azul-claro, vermelho, terracota, verde|balão listrado de vermelho e branco entre nuvens|vila de casinhas de telhado vermelho com ciprestes|colinas aradas
+V|Rio entre morros|verde, azul, cinza, branco|rio sinuoso descendo de montanhas cinza|bosque de árvores redondas numa colina|vale verde
+V|Vinhedo na colina|verde em três tons, vermelho, azul-claro|colina de vinhedo em listras com uma casinha no alto|dois ciprestes e um poço de pedra|colinas listradas
+V|Deserto de cactos|terracota, verde, amarelo, rosa|cacto de braços com flor rosa diante do sol|pedras altas do deserto e dois cactos pequenos|areia ondulada
+V|Farol e gaivotas|vermelho, azul, branco, amarelo|farol listrado sobre uma pedra|barquinho a vela com sol|mar de ondas curtas
+V|Lagoa das garças|verde-água, branco, laranja, verde-escuro|garça branca de pé na água|taboas e vitórias-régias floridas|lagoa calma
+V|Fazenda de girassóis|amarelo, vermelho, verde, azul-claro|celeiro vermelho com cerca|girassóis altos de miolo marrom|campo florido
+V|Praia dos coqueiros|turquesa, areia, verde, coral|dois coqueiros inclinados com rede|guarda-sol listrado e uma prancha|areia e mar
+V|Bosque de outono|laranja, marrom, mostarda, vinho|árvores de copa redonda em cores de outono|raposinha deitada sob uma árvore|chão de folhas
+V|Aurora e pinheiros|verde-água, roxo, azul-marinho, branco|aurora boreal em faixas onduladas sobre um lago|cabana acesa entre pinheiros|neve
+V|Cidade de casinhas|rosa, amarelo, azul, verde, terracota|quatro casinhas estreitas coloridas com janelas|igrejinha azul com duas palmeiras|rua de pedra
+V|Ipê na serra|amarelo, verde, azul-claro, marrom|ipê amarelo florido e florezinhas caindo|morros verdes com um caminho de terra|campo
+V|Fundo do mar|azul-petróleo, coral, amarelo, verde-água|tartaruga marinha nadando|corais, algas e dois peixes amarelos|areia do fundo
+V|Cachoeira escondida|azul, verde-escuro, cinza, pink|cachoeira entre pedras arredondadas|samambaias e uma orquídea pink|mata
+V|Sol de meia-lua boho|mostarda, terracota, creme, verde-sálvia|meio sol de raios pintados|dois morros lisos com uma folha comprida|linha de terra ondulada
+V|Vulcão e nuvens|vermelho-tijolo, laranja, cinza, azul|vulcão estilizado com fumaça em caracol|lago com pedras e plantas|encosta
+V|Cerejeira no lago|rosa, marrom, azul-claro, vermelho|galho de cerejeira em flor|pontezinha vermelha sobre a água|lago com ondinhas
+V|Dunas e camelos|areia, terracota, azul-petróleo, dourado|dois camelos caminhando|tenda listrada com palmeira|dunas
+V|Campo de lavanda|roxo, verde, amarelo, branco|fileiras de lavanda até o horizonte|bicicleta com cesto de flores|campo
+V|Horta da janela|verde, terracota, amarelo, azul-claro|vasos de ervas numa prateleira|regador e um vaso de tomates|prateleira de madeira
+V|Trem na montanha|vermelho, verde, cinza, amarelo|trenzinho a vapor saindo de um túnel|ponte de arcos com nuvens|montanhas
+V|Jangada nordestina|azul-turquesa, branco, laranja, areia|jangada de vela branca|dunas claras com um cajueiro|mar
+V|Araucárias na névoa|verde-escuro, azul-acinzentado, laranja, branco|duas araucárias altas|sol baixo entre morros|campo com névoa
+N|Laura|rosa, verde, coral|coroa de flores rosa e folhas pequenas, aberta no alto|buquê das mesmas flores com um laço|preto
+N|Beatriz|lilás, verde-sálvia, amarelo|coroa de lavandas e margaridas|ramalhete de lavandas amarrado|roxo-escuro
+N|Miguel|azul, verde-oliva, mostarda|coroa de folhas de oliveira|barquinho a vela no mesmo estilo|azul-marinho
+N|Helena|pêssego, terracota, verde|coroa de peônias pêssego|xícara cheia de peônias|marrom-escuro
+N|Pedro|verde-escuro, marrom, laranja|coroa de folhas de samambaia|raposinha sentada|verde bem escuro
+N|Clara|amarelo, branco, verde|coroa de margaridas|vaso de margaridas|verde bem escuro
+N|Isabela|vermelho, rosa, verde|coroa de morangos e florzinhas|cesta de morangos|vinho
+N|Gustavo|azul-petróleo, cinza, laranja|moldura redonda de montanhas e pinheiros|barraca de acampamento sob estrelas|azul-petróleo escuro
+N|Lorena|turquesa, coral, areia|coroa de conchas e algas|estrela-do-mar com três conchas|azul-petróleo escuro
+N|Rafael|mostarda, azul-marinho, verde|coroa de folhas de carvalho|coruja num galho|azul-marinho
+N|Manuela|pink, laranja, verde|coroa de hibiscos|beija-flor num hibisco|vinho
+N|Arthur|vermelho, azul, amarelo|moldura redonda de estrelas e planetas|foguete com rastro de estrelas|azul-marinho
+N|Luiza|lavanda, azul-claro, prata|coroa de borboletas e raminhos|borboleta de asas abertas|roxo-escuro
+N|Vicente|verde, terracota, creme|coroa de cactos e suculentas|vaso de cacto florido|marrom-escuro
+N|Alice|rosa, vermelho, branco|coroa de corações e raminhos|coelho segurando um coração|vinho
+N|Otávio|marrom, creme, verde|coroa de grãos e folhas de café|coador de café com xícara|marrom-escuro
+N|Marina|azul-royal, turquesa, amarelo|coroa de ondas e peixinhos|baleia soltando água|azul-marinho
+N|Daniela|laranja, verde, amarelo|coroa de laranjas e folhas|fatia de laranja com flor de laranjeira|verde bem escuro
+N|Tomás|cinza, amarelo, verde-água|coroa de nuvens e estrelas|elefantinho com balão|cinza bem escuro
+N|Cecília|dourado, vinho, rosa|coroa de rosas e folhas|rosa aberta com dois botões|vinho
+J|Uh lalá|mostarda, azul|listras verticais finas pintadas à mão|Uh lalá.|azul-marinho
+J|Bom dia pra quem|laranja, azul-petróleo|ondas verticais finas|Bom dia pra quem?|azul-petróleo escuro
+J|Café por favor|marrom, bege|grãos de café espalhados|Café, por favor.|marrom-escuro
+J|Olá sol|amarelo, laranja|raios de sol compridos que saem do centro|Olá, sol.|vermelho-tijolo escuro
+J|Psiu|rosa, vermelho|corações pequenos em fileiras desencontradas|Psiu.|vinho
+J|Só mais um gole|azul-claro, azul-marinho|gotas pintadas à mão|Só mais um gole.|azul-marinho
+J|Devagar|verde-sálvia, verde-escuro|folhas em pé, lado a lado|Devagar.|verde bem escuro
+J|Que delícia|vermelho, verde|cerejas espalhadas|Que delícia.|vinho
+J|Aqui tem amor|coral, rosa|bolinhas de dois tamanhos|Aqui tem amor.|vinho
+J|Hora da pausa|lilás, roxo|traços curtos em várias direções|Hora da pausa.|roxo-escuro
+J|Hoje é domingo|azul-royal, branco|listras horizontais largas de pincel|Hoje é domingo.|azul-marinho
+J|Eita vida boa|turquesa, laranja|escamas em arco|Eita, vida boa.|azul-petróleo escuro
+J|Com açúcar|pink, amarelo|confeitos coloridos|Com açúcar.|roxo-escuro
+J|Respira|azul-acinzentado, areia|ondas horizontais calmas|Respira.|azul-marinho
+U|Folclore azul-noite|azul-noite, vermelho, rosa, verde, amarelo|flores estilizadas vermelhas e rosas, folhas riscadas, arabescos e pontinhos sobre azul-noite
+U|Jardim mexicano|pêssego, vinho, verde-limão, azul|flores de pétalas pontudas vinho, folhas grandes de nervuras e pontinhos sobre pêssego
+U|Penas e flechas|verde-menta, mostarda, vinho, verde-escuro|penas verticais riscadas em mostarda e vinho entre folhas finas sobre verde-menta
+U|Zigue-zague andino|vermelho, laranja, verde, creme, vinho|andares de triângulos, zigue-zagues, pontos e losangos em seis faixas horizontais
+U|Flores vermelhas de haste|vermelho, verde, preto, amarelo|flores vermelhas de miolo preto em hastes com folhas largas, em pé, sobre branco
+U|Lírios laranja|laranja, pink, verde, azul|flores em leque laranja e pink de hastes finas, em pé, sobre branco
+U|Cosmos azuis|azul, vermelho, laranja, verde|flores de pétalas finas azuis e laranja com folhas compridas nascendo da base, sobre branco
+U|Flor única turquesa|turquesa, rosa, preto, branco|flores rosa bem grandes, de cinco pétalas, sobre turquesa
+U|Margaridas e bolas|amarelo-ouro, azul-marinho, vermelho, branco|margaridas amarelas e vermelhas alternadas com bolas azul-marinho sobre branco
+U|Margaridas no lilás|lilás, branco, amarelo, verde|margaridas brancas grandes de hastes verdes sobre lilás
+U|Rosinhas de botão|vermelho, rosa, verde-escuro|botões de rosa pequenos com haste e folha, em fileiras desencontradas, sobre branco
+U|Rosas e onça|vermelho-escuro, caramelo, preto, verde|rosas vermelhas grandes intercaladas com manchas de onça, sobre creme claro
+U|Colunas de tulipas|vermelho, amarelo, azul, rosa, verde-escuro|tulipas pequenas empilhadas em colunas separadas por linhas finas verticais, sobre branco
+U|Frutinhas de bosque|vermelho, amarelo, rosa, verde|frutinhas redondas em cachos com raminhos leves, bem espalhadas, sobre branco
+U|Mirtilos pintados|azul, turquesa, lilás, verde-escuro|mirtilos redondos e folhinhas escuras, bem espalhados, sobre branco
+U|Anêmonas de galho|turquesa, coral, amarelo, preto|anêmonas de miolo preto ao longo de galhos verticais verdes, sobre branco
+U|Buquês soltos|laranja, amarelo, azul, vermelho|pequenos buquês diferentes entre si, com folhas azuis, bem espaçados, sobre branco
+U|Hibiscos coral|coral, amarelo, verde|hibiscos abertos em tamanhos diferentes, sobre branco
+U|Margaridas boho|rosa-queimado, verde-sálvia, mostarda|margaridas rosa e verde-sálvia com folhas soltas, sobre branco
+U|Flores anos 70|laranja, mostarda, verde-oliva, marrom|flores redondas de cinco pétalas em três cores, sobre branco
+U|Prado azul e branco|azul-royal, azul-claro, branco|flores silvestres azuis altas nascendo da base, sobre branco
+U|Matrioscas e flores|vermelho, azul, amarelo, verde|bonecas russas e tulipas folclóricas alternadas, sobre branco
+U|Galinhas do sítio|vermelho, amarelo, azul, preto|galinhas pintadas de bolinhas e flores folclóricas alternadas, sobre branco
+U|Bordado húngaro|vermelho, pink, verde, roxo|corações, tulipas e folhas folclóricas espelhadas, sobre branco
+U|Chita brasileira|vermelho, pink, amarelo, verde, azul|flores enormes de chita com folhas verdes, sobre amarelo
+U|Papoulas de pincel|vermelho-alaranjado, preto, verde|papoulas de pinceladas largas e hastes curvas, sobre branco
+D|Dália e folha azul|laranja, azul-claro, verde-menta, azul-petróleo|meias-flores laranja nascendo da base, flores azul-claro atrás e folhas verde-menta entre elas
+D|Rosa em arco|rosa, laranja, azul-claro, verde|meias-flores rosa de centro em arcos, com flores azuis dos lados e folhas pontudas
+D|Pavão floral|azul-petróleo, verde, dourado, roxo|formas de pena de pavão nascendo da base entre flores roxas
+D|Lótus do jardim|rosa, coral, verde-escuro, creme|lótus abertos na base com folhas redondas e botões altos
+D|Mandalas ao meio|terracota, amarelo, turquesa, vinho|meias-mandalas grandes apoiadas na base, com pontinhos em cima
+D|Girassol vitral|amarelo-ouro, laranja, marrom, verde|meios girassóis de pétalas largas com folhas de nervura marcada
+D|Magnólias|creme, rosa-claro, marrom, verde-escuro|magnólias grandes em galhos marrons que sobem da base
+D|Bromélias|vermelho, verde-limão, roxo, verde-escuro|bromélias abertas em leque nascendo da base
+D|Protea e eucalipto|pêssego, vinho, verde-sálvia|proteas grandes com ramos de eucalipto redondo
+D|Tulipas de vitral|vermelho, laranja, verde, azul-claro|tulipas grandes divididas em gomos, de folhas cruzadas
+D|Orquídeas listradas|lilás, pink, verde, amarelo|orquídeas grandes de pétalas riscadas, com folhas compridas
+D|Flor de maracujá|roxo, branco, verde, amarelo|flores de maracujá com coroa de filetes e gavinhas
+A|Sol rosa e colina|rosa, azul-petróleo, preto, branco|círculos rosa grandes, colinas azul-petróleo na base e grupos de pontinhos pretos, sobre branco
+A|Meia-lua laranja|laranja, azul-royal, branco|meias-luas laranja pendendo do alto e ondas azul-royal na base, sobre branco
+A|Gota amarela|amarelo-ouro, preto, branco|formas de gota amarelas grandes e pontinhos pretos soltos, sobre branco
+A|Algas e sol azul|azul-acinzentado, laranja, branco|algas recortadas azul-acinzentadas entrelaçadas e círculos laranja, sobre branco
+A|Algas no laranja|laranja, branco|algas e plantas recortadas brancas com círculos brancos, sobre laranja
+A|Algas no verde|verde-escuro, rosa, creme|algas recortadas creme e círculos rosa, sobre verde-escuro
+A|Pedras pastel|rosa-queimado, verde-escuro, azul-claro, areia|manchas ovais grandes em quatro cores com grupos de pontinhos pretos, sobre branco
+A|Folha sobre lua|verde-escuro, pêssego, verde-sálvia, preto|ramos verde-escuros sobre círculos pêssego e manchas verde-sálvia, com pontinhos, sobre branco
+A|Linha que passeia|azul-marinho, mostarda, areia|linha contínua azul-marinho que faz curvas e vira folha, com círculos mostarda, sobre branco
+A|Redemoinhos de barro|terracota, rosa-queimado, branco|curvas em redemoinho terracota e rosa-queimado, sobre branco
+A|Campos vistos do alto|verde-acinzentado, rosa, mostarda, pêssego|campos lisos de cor separados por linhas brancas curvas
+A|Montanhas de papel|verde-sálvia, mostarda, pêssego, preto|triângulos altos sobrepostos em três cores, separados por linhas pretas finas
+A|Pássaros de recorte|azul-royal, vermelho, branco|pássaros simples recortados voando entre folhas, sobre branco
+A|Danças de forma|vermelho, amarelo, azul, verde|formas humanas muito simples dançando, como recortes de papel, sobre branco
+A|Vasos e formas|terracota, preto, creme, azul|vasos antigos de silhuetas diferentes, lisos e listrados, alternados, sobre branco
+A|Arcos empilhados|coral, vinho, rosa, mostarda|arcos e semicírculos empilhados como blocos de brincar, sobre branco
+A|Confete de formas|pink, azul, amarelo, preto|triângulos, molas, círculos e tracinhos coloridos bem distribuídos, à moda dos anos 80, sobre branco
+A|Rabiscos felizes|roxo, laranja, turquesa, vermelho|espirais, estrelas de cinco riscos e arcos grandes, como pintura de criança, sobre branco
+A|Olhos e estrelas|azul-marinho, dourado, branco|olhos místicos estilizados, estrelas e luas alternados, sobre branco
+A|Mãos e flores|terracota, rosa, verde-oliva|mãos estilizadas segurando flores, viradas para lados diferentes, sobre branco
+A|Peixes geométricos|coral, azul-petróleo, amarelo|peixes feitos de semicírculos e triângulos, em fileiras desencontradas, sobre branco
+A|Folhas de duas metades|verde-escuro, verde-claro, laranja|folhas ovais grandes, cada metade de uma cor, em várias direções, sobre branco
+A|Luas em fases|azul-marinho, creme, mostarda|fases da lua em sequência com raminhos entre elas, sobre branco
+A|Sol e nuvem gráficos|amarelo, azul-claro, laranja, branco|sóis de raios grossos e nuvens de arcos alternados, sobre branco
+A|Bichos de recorte|preto, laranja, verde, pink|onças e folhas recortadas bem encaixadas, sobre branco
+A|Cobra no jardim|verde, vermelho, amarelo, preto|cobra estampada que ondula por toda a faixa entre flores, sobre branco
+A|Ondas de tinta|azul-petróleo, turquesa, pêssego|faixas orgânicas largas que se abraçam em curvas, sobre branco
+A|Mosaico de seixos|vermelho, amarelo, azul, verde|formas arredondadas grandes com um ponto de outra cor no centro, sobre branco
+X|Vichy verde|verde-sálvia, verde-escuro, branco|xadrez vichy de listras largas cruzadas, com o cruzamento mais escuro
+X|Vichy cereja|vermelho, rosa, branco|xadrez vichy de listras largas cruzadas, com o cruzamento mais escuro
+X|Ondas terracota|terracota, rosa-queimado, verde-sálvia, branco|ondas horizontais largas em três cores
+X|Ondas de verão|laranja, turquesa, branco|ondas horizontais finas e grossas alternadas
+X|Ondas em pé|verde-sálvia, rosa-queimado, mostarda, azul-claro|ondas verticais largas em quatro cores suaves
+X|Marinheiro de pincel|azul-royal, branco|listras horizontais de pincel com espessuras que variam
+X|Losangos amarelos|amarelo-ouro, branco|losangos soltos de tamanhos diferentes em fileiras inclinadas
+X|Triângulos de bandeirola|mostarda, branco|fileiras de triângulos de cabeça para baixo como bandeirolas
+X|Bolas de outono|terracota, mostarda, verde-oliva, branco|bolas médias em três cores bem espaçadas
+X|Bolas confete|rosa, laranja, verde-limão, lilás, amarelo|bolinhas médias coloridas em fileiras desencontradas
+X|Faixas retrô diagonais|laranja, marrom, caramelo, branco|faixas onduladas diagonais paralelas em três cores
+X|Colagem de blocos|coral, amarelo, azul, pêssego, azul-marinho|listras largas verticais, blocos lisos e um bloco de bolinhas, montados como colagem
+X|Blocos e confete|turquesa, amarelo, coral, azul-marinho|blocos de cor na base e bolinhas coloridas de tamanhos diferentes em cima
+X|Faixas e pontinhos|turquesa, rosa, azul, amarelo|pontinhos em cima e quatro faixas horizontais de pincel embaixo
+X|Três andares malucos|laranja, roxo, vermelho, amarelo, preto|três faixas horizontais: círculos contornados em cima, quadrados no meio, caracóis embaixo
+X|Riscas e preto|preto, vermelho, creme|riscas verticais finas pretas com uma barra vermelha embaixo
+X|Losangos com pontos|azul-royal, amarelo, vermelho|malha de losangos de contorno azul, alguns amarelos, com pontos vermelhos dentro
+X|Tijolinhos|laranja, preto, creme|retângulos laranja soltos em fileiras desencontradas sobre creme claro
+X|Grade de janelas|azul, amarelo, vermelho, branco|quadrados de cantos arredondados, cada um com um quadrado menor de outra cor dentro
+X|Círculos alvo|roxo, laranja, rosa, turquesa|círculos concêntricos médios de três cores em fileiras desencontradas
+X|Meio a meio|rosa, vermelho, branco|círculos cortados ao meio, uma metade cheia e outra listrada
+X|Cruzinhas suecas|azul-marinho, amarelo, branco|cruzinhas e pontos em fileiras regulares
+X|Trança de cesto|caramelo, creme, marrom|trançado largo de tiras, como cesto de palha
+X|Escada colorida|vermelho, laranja, amarelo, verde, azul|blocos em degraus que sobem e descem pela faixa
+X|Pétalas em grade|verde-escuro, rosa, creme|grade de quatro pétalas que formam círculos entrelaçados
+X|Listra de bala|pink, branco, vermelho|listras diagonais de três larguras
+X|Arco-íris inteiro|mostarda, laranja, terracota, marrom|arco-íris grandes de quatro faixas lado a lado, com sóis pequenos entre eles
+X|Raios de sol|amarelo-ouro, laranja, branco|meios sóis na base com raios compridos pintados à mão, repetidos por toda a faixa
+X|Azulejo de barro|terracota, azul, creme|azulejos quadrados com estrelas de oito pontas alternadas com cruzes
+X|Pinceladas cruzadas|azul-petróleo, coral, mostarda|pinceladas curtas e largas em X e em traço, em fileiras
+H|Limões grandes|amarelo, verde|limões sicilianos inteiros com folhas, virados para lados diferentes
+H|Ramo de limoeiro|amarelo, verde-escuro, marrom|galho comprido de limoeiro que corre pela faixa com limões pendurados
+H|Laranjeira|laranja, verde-escuro, marrom|galhos finos com laranjas e folhas que correm pela faixa
+H|Abacaxis|amarelo, verde|abacaxis em fileiras desencontradas
+H|Melancias e sementes|vermelho, verde, preto|fatias e metades de melancia com sementes soltas entre elas
+H|Morangos no rosa|vermelho, verde, branco, rosa|morangos grandes e florzinhas brancas sobre rosa-claro
+H|Flamingos e palmas|rosa, verde, preto|flamingos em pé alternados com folhas de palmeira
+H|Corações coloridos|vermelho, azul, roxo, amarelo, verde|corações de tamanhos diferentes em cores vivas
+H|Corações tinto e rosa|vermelho, vinho, rosa, pêssego|corações de vários tamanhos em tons de vermelho
+H|Coraçõezinhos pretos|preto, terracota|corações pequenos pretos em fileiras com uma barra terracota na base
+H|Margaridas com barra|branco, amarelo, verde, areia|margaridas altas de contorno fino nascendo de uma barra verde na base
+H|Lavandas com barra|azul-lavanda, verde, azul-acinzentado|lavandas em pé nascendo de uma barra azul-acinzentada na base
+H|Flores rosa com barra|rosa, verde, rosa-queimado|florzinhas rosa em hastes nascendo de uma barra rosa-queimado na base
+H|Ramos verdes em pé|verde-escuro, verde-sálvia|ramos altos de folhas ovais em pé, lado a lado
+H|Ramo simétrico|verde-escuro, creme|ramos grandes simétricos de muitas folhinhas
+H|Maçãs e uvas|vermelho, roxo, verde|maçãs com folha e cachos de uva alternados
+H|Bananas|amarelo, marrom, verde|bananas soltas e em pencas viradas para lados diferentes
+H|Romãs|vermelho, vinho, verde, creme|romãs inteiras e abertas com folhas
+H|Figos|roxo, rosa, verde|figos inteiros e cortados com folhas
+H|Pimentas|vermelho, amarelo, verde|pimentas em várias direções
+H|Conchas e estrelas|coral, areia, azul-claro|conchas, estrelas-do-mar e búzios
+H|Beija-flores|verde, pink, azul|beija-flores voando entre flores tubulares
+H|Joaninhas e trevos|vermelho, preto, verde|joaninhas andando entre trevos
+H|Borboletas|azul, laranja, preto, amarelo|borboletas de asas abertas em tamanhos diferentes
+Q|Panda na grama|preto, branco, azul-turquesa, verde|panda deitado de barriga para cima|bambus altos e uma borboleta|Infantil
+Q|Girafas curiosas|amarelo, marrom, branco, verde|girafa mãe e filhote de pescoço esticado, olhando de frente|acácia de copa larga|Infantil
+Q|Galinhas-d'angola|turquesa, amarelo, vermelho, preto|duas galinhas-d'angola de bolinhas|girassol com milho|Infantil
+Q|Cervo florido|marrom, verde, rosa, creme|cervo de galhada cheia de flores|cogumelos e samambaias|Desenhos Diversos
+Q|Gata na janela|cinza, azul, amarelo, terracota|gata cinza sentada de costas com o rabo enrolado|vaso de flores e novelo|Pet
+Q|Polvo leitor|roxo, turquesa, coral, amarelo|polvo segurando livros e xícara|baú com conchas|Infantil
+Q|Porquinho de cachecol|rosa, vermelho, verde, branco|porquinho de cachecol listrado|macieira pequena com maçãs|Infantil
+Q|Onça-pintada|caramelo, preto, verde, pink|onça-pintada deitada, tranquila|folhagem tropical com flores pink|Desenhos Diversos
+Q|Arara-azul|azul, amarelo, verde, vermelho|arara-azul pousada num galho|helicônias vermelhas|Desenhos Diversos
+Q|Salsicha no jardim|caramelo, verde, amarelo, azul|cachorro salsicha comprido cheirando uma flor|canteiro de margaridas com borboleta|Pet
+Q|Pinguins de gorro|azul-marinho, branco, laranja, vermelho|dois pinguins de gorro abraçados|iglu com bandeirinhas|Infantil
+Q|Jabuti florido|verde, marrom, rosa, amarelo|jabuti com casco de flores desenhadas|pedras com cactos em flor|Infantil
+Q|Preguiça pendurada|marrom, verde, creme, laranja|preguiça sorrindo pendurada num galho|papagaio num ramo de folhas|Infantil
+Q|Peixe-boi|cinza-azulado, turquesa, verde, coral|peixe-boi nadando de barriga clara|plantas aquáticas e peixinhos coral|Infantil
+E|Sol sorridente|amarelo, laranja, terracota|sol redondo sorridente de raios grossos|nuvem de quatro arcos com chuva de corações
+E|Flor sorridente|laranja, mostarda, verde-oliva|flor de pétalas redondas com carinha feliz|três cogumelos em arco
+E|Vitrola|vermelho, marrom, creme, mostarda|toca-discos portátil aberto com um disco|dois discos com faixas onduladas saindo deles
+E|Kombi na estrada|turquesa, creme, laranja, marrom|perua antiga arredondada de duas cores com prancha no teto|sol em arcos concêntricos com palmeira
+E|Patins|pink, amarelo, turquesa, branco|patins de quatro rodas com cadarço|globo de discoteca com estrelas
+E|Telefone de disco|vermelho, laranja, creme, marrom|telefone antigo de disco com fio enrolado|flores redondas dos anos 70 num vaso
