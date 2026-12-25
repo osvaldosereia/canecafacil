@@ -4,7 +4,7 @@ import { abrirImpressao, ligarImpressao } from "./impressao.js";
 import { aviso, el, icone } from "./ui.js";
 import { normalizarConfig } from "../lib/acervo.js";
 import { baixarJpg, blobParaBase64, prepararInspiracao } from "../lib/imagem.js";
-import { ACELERADO, DETALHES, DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, MAX_POR_IDEIA, NOTAS, TROCAS_DO_TEMA, acelerado, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
+import { ACELERADO, DETALHES, DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, MAX_POR_IDEIA, TROCAS_DO_TEMA, acelerado, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
 import { chamar, urlArquivo } from "../lib/nuvem.js";
 import { emReais } from "../carrinho.js";
 import { SITUACOES, proxima } from "../pedido.js";
@@ -169,7 +169,7 @@ function cartaoDoPedido(p) {
 }
 
 // ---------- robô que cria artes ----------
-const SITUACOES_ROBO = { criando: "Criando", gerada: "Fazendo fotos e vídeo", reprovada: "Reprovada pelo revisor", falhou: "Não deu certo", pronta: "Pronta" };
+const SITUACOES_ROBO = { criando: "Criando", gerada: "Fazendo fotos e vídeo", reprovada: "Recusada antes", falhou: "Não deu certo", pronta: "Pronta" };
 
 async function telaRobo() { renderRobo(await pedir({ acao: "robo" })); }
 
@@ -198,7 +198,7 @@ function ajustesDoRobo({ opcoes }) {
   };
   const contas = () => {
     const n = artesPorDia(ler());
-    custo.textContent = `Até ${n} ${n === 1 ? "arte" : "artes"} por dia: cerca de US$ ${(n * 30 * DOLARES_POR_ARTE).toFixed(0)} por mês na OpenAI, já com as reprovadas.`;
+    custo.textContent = `Até ${n} ${n === 1 ? "arte" : "artes"} por dia: cerca de US$ ${(n * 30 * DOLARES_POR_ARTE).toFixed(0)} por mês na OpenAI.`;
   };
   const form = el("form", { oninput: contas, onsubmit: (e) => {
     e.preventDefault();
@@ -206,8 +206,7 @@ function ajustesDoRobo({ opcoes }) {
   } }, el("fieldset", { disabled: !pessoa.dono },
     el("div", { class: "grade-campos" },
       el("label", { class: "campo" }, "Criar uma arte a cada", escolha("intervalo", INTERVALOS.map((h) => [h, h === 1 ? "1 hora" : `${h} horas`]))),
-      el("label", { class: "campo" }, "Máximo por dia", numero("limite", 1, MAX_DIA)),
-      el("label", { class: "campo" }, "Exigência do revisor", escolha("nota", Object.entries(NOTAS).map(([v, t]) => [Number(v), t])))),
+      el("label", { class: "campo" }, "Máximo por dia", numero("limite", 1, MAX_DIA))),
     el("label", { class: "campo" }, "O que você quer ver em todas as artes", texto("pedido", 1000, "Ex.: frases engraçadas de trabalho, cores vivas, coisas do interior")),
     el("label", { class: "campo" }, "O que evitar em todas", texto("evitar", 500, "Ex.: fundo escuro, letra cursiva")),
     custo, el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar ajustes"))));
@@ -215,7 +214,7 @@ function ajustesDoRobo({ opcoes }) {
   return parte("ajustes", false, "Ajustes do robô", form);
 }
 
-const NO_TEMA = { "na fila": "na fila", completa: "completo", pausada: "pausado", esgotada: "parou: muitas foram reprovadas. Mude as orientações ou aumente a quantidade" };
+const NO_TEMA = { "na fila": "na fila", completa: "completo", pausada: "pausado", esgotada: "parou: muitas não deram certo. Mude as orientações ou aumente a quantidade" };
 const TROCA = { nome: "cliente troca o nome", "foto e nome": "cliente manda foto e nome", frase: "cliente troca a frase", "nome e data": "cliente troca nome e data" };
 
 /** O que o robô entendeu do tema e a estratégia de cada arte. */
@@ -367,7 +366,6 @@ function renderRobo({ ajustes, itens, ideias }) {
       pessoa.dono && el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, async () => { renderRobo(await pedir({ acao: "robo_agora" })); aviso("O robô começou uma arte. Fotos e vídeo podem levar até uma hora."); }) }, "Criar uma agora"),
       el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, telaRobo) }, "Atualizar"))),
     el("div", { class: "cartao" }, chave("ligado", "Robô ligado", "Cria as artes dos temas da lista, no intervalo dos ajustes. Cada uma gasta créditos da OpenAI."),
-      chave("publicar", "Pôr no site sem eu conferir", "Desligado, as novas ficam prontas, mas escondidas do site, até você mostrar."),
       acelerado(ajustes.acelerado_ate) && el("div", { class: "acelerado" }, el("p", {}, el("strong", {}, `Ritmo acelerado: uma arte a cada ${ACELERADO.minutos} minutos`), el("span", { class: "mini bloco" }, `Até ${data(ajustes.acelerado_ate)}. Depois volta sozinho ao intervalo dos ajustes.`)),
         pessoa.dono && botaoComCerteza("Voltar ao normal agora", "Voltar mesmo?", async () => { renderRobo(await pedir({ acao: "robo_mudar", acelerado: false })); aviso("O robô voltou ao intervalo dos ajustes."); }))),
     temasDoRobo(ideias),

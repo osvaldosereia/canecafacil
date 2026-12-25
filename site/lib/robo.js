@@ -1,10 +1,9 @@
 // Ajustes do robô de artes. Sem tela: serve para o admin e para as funções.
 
 export const INTERVALOS = [1, 2, 3, 4, 6, 12, 24]; // horas
-export const NOTAS = { 6: "Aceitar mais artes", 7: "Normal", 8: "Só as muito boas" };
 export const MAX_DIA = 24;
 
-export const OPCOES_PADRAO = Object.freeze({ intervalo: 1, limite: MAX_DIA, nota: 7, pedido: "", evitar: "" });
+export const OPCOES_PADRAO = Object.freeze({ intervalo: 1, limite: MAX_DIA, pedido: "", evitar: "" });
 
 const inteiro = (v, min, max, padrao) => (Number.isFinite(Number(v)) && v !== "" && v !== null ? Math.round(Math.min(max, Math.max(min, Number(v)))) : padrao);
 const texto = (v, maximo) => (typeof v === "string" ? v.trim().slice(0, maximo) : "");
@@ -15,7 +14,6 @@ export function normalizarOpcoes(o) {
   return {
     intervalo: INTERVALOS.includes(Number(o?.intervalo)) ? Number(o.intervalo) : p.intervalo,
     limite: inteiro(o?.limite, 1, MAX_DIA, p.limite),
-    nota: NOTAS[o?.nota] ? Number(o.nota) : p.nota,
     pedido: texto(o?.pedido, 1000), evitar: texto(o?.evitar, 500),
   };
 }
@@ -26,7 +24,7 @@ export const acelerado = (ate, agora = Date.now()) => Boolean(ate) && new Date(a
 /** De quantos em quantos minutos sai uma arte e quantas cabem no dia, agora. */
 export const ritmo = (opcoes, ate, agora) => (acelerado(ate, agora) ? ACELERADO : { minutos: opcoes.intervalo * 60, porDia: opcoes.limite });
 
-/** Custo de cada arte criada, medido em dezembro de 2026: imagem low, propostas, escolha e revisão. */
+/** Custo de cada arte criada, medido em dezembro de 2026: imagem low, propostas e escolha. */
 export const DOLARES_POR_ARTE = 0.028;
 export const artesPorDia = ({ intervalo, limite }) => Math.min(limite, Math.floor(24 / intervalo));
 
@@ -54,7 +52,7 @@ export function normalizarDetalhes(d) {
 export const orientacoesDe = (detalhes) => Object.entries(DETALHES).filter(([c]) => detalhes[c]).map(([c, [rotulo]]) => `${rotulo}: ${c === "troca" ? TROCAS_DO_TEMA[detalhes.troca].toLowerCase() : detalhes[c]}`).join("\n");
 
 /**
- * Como anda cada tema da equipe. `artes`: [{ pedida, situacao, estrategia }]. Artes reprovadas não contam, mas há um limite de tentativas.
+ * Como anda cada tema da equipe. `artes`: [{ pedida, situacao, estrategia }]. As que falharam não contam, mas há um limite de tentativas.
  * `estrategias`: ganha `feita` e `tentadas`; `planejar`: quantas estratégias ainda faltam pensar.
  */
 export function andamento(ideias, artes) {

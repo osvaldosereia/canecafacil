@@ -1,7 +1,7 @@
 // A cabeça do robô, como uma pequena agência. Sem rede: dá para testar.
 // A equipe escreve o tema e as orientações. O estrategista analisa e traça um caminho diferente para cada arte pedida, com o que o cliente
 // vai trocar; o criador faz propostas completas dentro do caminho da vez;
-// o diretor de arte compara com a vitrine, escolhe e fecha uma; o revisor confere a arte pronta.
+// o diretor de arte compara com a vitrine, escolhe e fecha uma.
 
 import { BIBLIOTECA } from "../../../site/lib/comandos.js";
 import { OPCOES_PADRAO } from "../../../site/lib/robo.js";
@@ -271,58 +271,18 @@ export const instrucoesDaArte = ({ desenho, textos }) => [desenho,
   textos.length && "Letras de contorno nítido e preenchimento liso, uniforme e de cor sólida: sem manchas, riscos, falhas, textura, reflexo ou sombra por dentro",
   "Personagens e elementos originais, sem marcas, logotipos, famosos ou personagens conhecidos"].filter(Boolean).join(". ");
 
-/** `naVitrine`: quantas artes da loja vão junto, depois da nova, para comparar. `sorteio`: traz o tema e as orientações, para conferir. */
-export function pedidoDaRevisao(ideia, naVitrine = 0, sorteio = {}) {
-  const caixa = objeto({ campo: { type: "integer" }, x1: { type: "integer" }, y1: { type: "integer" }, x2: { type: "integer" }, y2: { type: "integer" } });
-  const sim = { type: "boolean" };
+/** Onde ficou, na arte pronta, cada coisa que o cliente troca. Ninguém julga a arte: quem escolhe o que vai para a loja é o dono. */
+export function pedidoDasAreas(campos) {
+  const n = { type: "integer" };
   return {
-    esquema: objeto({ texto_lido: lista(T), problemas: lista(T), cortado: sim, marca_ou_famoso: sim, defeito_no_desenho: sim, letras_falhadas: sim, partes_falhadas: sim, texto_exagerado: sim, borda: { type: "string", enum: ["solta", "encosta", "cortada"] }, e_so_a_arte: sim, nota: { type: "integer" }, interesse: { type: "integer" }, areas: lista(caixa), parecida: sim, desobedeceu: T, ...(sorteio.imagem ? { inspiracao: { type: "string", enum: ["perto", "longe", "copia"] } } : {}) }),
-    texto: [
-      "Você é o revisor exigente de uma gráfica. A PRIMEIRA imagem é a arte plana que será impressa em volta de uma caneca. Só passa o que um cliente pagaria para ter.",
-      '1. "texto_lido": antes de tudo, copie cada texto da imagem letra por letra, como está DESENHADO, com os erros que tiver. Não corrija.',
-      '2. "cortado": algum texto ou rosto principal está cortado pela borda, ou um personagem perdeu uma parte de um jeito que parece erro? Retrato da cintura para cima, roupa, chão e folhagem que saem pela borda de baixo são normais. "borda": a arte precisa se misturar com o branco da caneca nas laterais e no topo; a borda de baixo não conta. Escolha: "solta" se ela termina antes da borda, com contorno irregular; "encosta" se a ponta de algo (água, chão, nuvem, folha, halo, mancha de cor, cabelo) só chega à borda ou some nela, ou se é o close que o dono pediu; "cortada" só se há moldura ou linha em volta, painel ou fundo de cor de ponta a ponta com quina reta, ou figura principal ou letra fatiada. Na dúvida entre as duas últimas, é "encosta". "defeito_no_desenho": há membros a mais ou faltando, rosto deformado, ou partes borradas? "letras_falhadas": olhe de perto, letra por letra, começando pelas maiores. Há risco, filete claro, rachadura, mancha, pedaço comido, falha na cor ou textura por dentro de alguma letra, como tinta que não pegou? Vale mesmo que pareça combinar com o estilo e mesmo que dê para ler. Contorno ou sombra por fora da letra não conta. "partes_falhadas": alguma moldura, linha, enfeite, figura ou fundo está interrompido, meio apagado, manchado ou inacabado, parecendo erro de impressão? O traço próprio do estilo (hachura de gravura, pincelada de aquarela), quando é regular, não conta, nem o desenho que se desfaz de propósito no branco das laterais e do topo. "texto_exagerado": ' + (deLetra(sorteio)
-        ? "responda false, porque aqui as letras são a própria arte."
-        : "o texto parece de cartaz, e não de caneca de loja fina? É true só se o bloco de texto passa claramente da metade da largura da arte, enche o seu lado quase até as bordas ou pesa mais que o desenho. Um bloco com bom respiro em volta está certo, mesmo que não seja pequeno.") + ' "marca_ou_famoso": aparece marca, logotipo, time, personagem conhecido ou pessoa famosa? Santo ou figura religiosa tradicional não conta. "e_so_a_arte": é só a arte plana, sem desenho de caneca-produto, moldura de papel ou fundo de estúdio?',
-      `3. "nota" de 0 a 10: beleza, clareza da ideia e vontade de comprar. 7 é boa para vender. "interesse" de 0 a 10: numa página com cem canecas, o olho para nesta? 5 é correta mas comum, igual a tantas; 8 chama e dá vontade de mostrar a alguém. Não seja gentil. Os textos são conferidos à parte: não desconte por frase diferente da descrição. A ideia era: ${ideia.titulo}. ${ideia.desenho}`,
-      '4. "problemas": os defeitos que viu, em frases curtas. Vazio se não há.',
-      ideia.campos.length
-        ? `5. "areas": a caixa que cobre por inteiro cada item abaixo, sem pegar os vizinhos, em milésimos da imagem (0 a 1000; x da esquerda para a direita, y de cima para baixo). Não ponha o que não achar.\n${ideia.campos.map((c, i) => `campo ${i + 1}: ${TIPOS[c.tipo].letras ? `o texto "${c.atual}"` : `a pessoa ou o bicho principal da arte, mesmo que não seja bem assim: ${c.atual}`}`).join("\n")}`
-        : '5. "areas": vazio.',
-      naVitrine > 0
-        ? '6. "parecida": as outras imagens são canecas que a loja já tem e servem só para esta pergunta. Um cliente diria que a primeira é quase igual a alguma delas, por ter a mesma cena, a mesma frase ou o mesmo desenho, composição e cores juntos? Só o assunto ou só o estilo em comum não conta.' + (sorteio.imagem ? " Canecas feitas da mesma inspiração dividem assunto, estilo e cores: só conta se for praticamente o mesmo desenho. A segunda imagem, a de inspiração, não entra nesta pergunta." : "")
-        : '6. "parecida": false.',
-      sorteio.imagem ? '7. "desobedeceu": vazio. "inspiracao": a SEGUNDA imagem é a de inspiração, e o dono quer a arte bem próxima dela. "perto" se dá para reconhecer nela o assunto, a técnica e o clima, com um desenho novo (o texto igual é de propósito e não conta); "longe" se quem viu a inspiração não a reconheceria; "copia" se é praticamente o mesmo desenho, com a mesma pose, os mesmos detalhes e a mesma arrumação.' : `7. "desobedeceu": o dono da loja pediu: "${[sorteio.assunto, sorteio.orientacoes].filter(Boolean).join(". ")}". Se a arte contraria claramente uma ordem que dá para ver na imagem (o que aparece, de que lado, estilo, cor, frase), diga qual, em poucas palavras. Vazio se cumpriu, se é questão de gosto ou se a ordem fala do conjunto de artes e não desta.`,
-    ].join("\n\n"),
+    esquema: objeto({ areas: lista(objeto({ campo: n, x1: n, y1: n, x2: n, y2: n })) }),
+    texto: `A imagem é uma arte de caneca. Dê em "areas" a caixa que cobre por inteiro cada item abaixo, sem pegar os vizinhos, em milésimos da imagem (0 a 1000; x da esquerda para a direita, y de cima para baixo). Não ponha o que não achar.\n${campos.map((c, i) => `campo ${i + 1}: ${TIPOS[c.tipo].letras ? `o texto "${c.atual}"` : `a pessoa ou o bicho principal da arte, mesmo que não seja bem assim: ${c.atual}`}`).join("\n")}`,
   };
 }
 
 const caixaBoa = (a) => a.x2 - a.x1 >= 20 && a.y2 - a.y1 >= 20;
 
-/** Por que a arte não serve, ou "" se passou. A escrita é conferida aqui, e não pela opinião da IA. */
-export function motivoDaRecusa(ideia, r, notaMinima = OPCOES_PADRAO.nota) {
-  const lido = ` ${letras((r.texto_lido ?? []).join(" "))} `;
-  const errado = ideia.textos.find((t) => letras(t).split(" ").some((p) => !lido.includes(` ${p} `)));
-  if (errado) return `Texto errado: era "${errado}" e saiu "${(r.texto_lido ?? []).join(" / ")}"`;
-  if (!r.e_so_a_arte) return "Não é só a arte plana";
-  if (r.marca_ou_famoso) return "Parece ter marca, personagem ou pessoa conhecida";
-  if (r.desobedeceu?.trim()) return `Não seguiu a orientação: ${r.desobedeceu.trim().slice(0, 200)}`;
-  if (r.inspiracao === "longe") return "Ficou longe da imagem de inspiração";
-  if (r.inspiracao === "copia") return "Ficou igual demais à imagem de inspiração";
-  if (r.parecida) return "Parecida demais com outra caneca da loja";
-  if (r.cortado) return "Tem parte importante cortada";
-  if (r.letras_falhadas) return "Letras com falhas" + (r.problemas?.[0] ? `: ${r.problemas[0]}` : "");
-  if (r.partes_falhadas) return "Partes da arte com falhas" + (r.problemas?.[0] ? `: ${r.problemas[0]}` : "");
-  if (r.borda === "cortada") return "Laterais ou topo sem acabamento: a arte precisa se misturar com o branco da caneca";
-  if (r.texto_exagerado) return "Texto grande demais para a arte";
-  if (r.defeito_no_desenho) return "Defeito no desenho" + (r.problemas?.[0] ? `: ${r.problemas[0]}` : "");
-  // personagem sem lugar marcado ainda dá para trocar: a arte inteira vai junto da foto
-  const falta = (ideia.campos ?? []).find((c, i) => TIPOS[c.tipo]?.letras && !(r.areas ?? []).some((a) => a.campo === i + 1 && caixaBoa(a)));
-  if (falta) return `Não apareceu na arte o que o cliente troca: ${falta.rotulo}`;
-  if (r.interesse < notaMinima - 1) return "Correta, mas comum demais" + (r.problemas?.[0] ? `: ${r.problemas[0]}` : "");
-  return r.nota >= notaMinima ? "" : `Nota ${r.nota}` + (r.problemas?.[0] ? `: ${r.problemas[0]}` : "");
-}
-
-/** Põe nos campos o lugar que o revisor achou, com uma folga em volta. */
+/** Põe nos campos o lugar que a IA achou, com uma folga em volta. */
 export function camposComLugar(campos, areas = []) {
   const entre = (v) => Math.min(1, Math.max(0, v));
   return campos.map((c, i) => {

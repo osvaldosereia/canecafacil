@@ -156,7 +156,7 @@ async function mudar(pedido: Pedido, pessoa: Pessoa) {
 // ---------- robô que cria artes ----------
 async function robo() {
   const [[ajustes], linhas, ideias, pedidas] = await Promise.all([
-    banco("caneca_facil_robo_ajustes?select=ligado,publicar,opcoes,acelerado_ate"),
+    banco("caneca_facil_robo_ajustes?select=ligado,opcoes,acelerado_ate"),
     banco("caneca_facil_robo?select=id,criado_em,situacao,motivo,titulo:ideia->>titulo,porque:ideia->>porque,estilo:sorteio->>estilo,campos:ideia->campos&order=criado_em.desc&limit=48"),
     banco("caneca_facil_robo_ideias?select=*&order=criada_em"),
     banco("caneca_facil_robo?select=pedida,situacao,estrategia:sorteio->estrategia->>id&pedida=not.is.null&order=criado_em.desc&limit=1000"),
@@ -169,7 +169,7 @@ async function robo() {
 }
 
 async function mudarRobo(pedido: Pedido) {
-  const mudancas: Record<string, unknown> = Object.fromEntries(["ligado", "publicar"].filter((c) => typeof pedido[c] === "boolean").map((c) => [c, pedido[c]]));
+  const mudancas: Record<string, unknown> = typeof pedido.ligado === "boolean" ? { ligado: pedido.ligado } : {};
   if (pedido.opcoes && typeof pedido.opcoes === "object") mudancas.opcoes = normalizarOpcoes(pedido.opcoes);
   if (pedido.acelerado === false) mudancas.acelerado_ate = null;
   if (!Object.keys(mudancas).length) throw new Erro(400, "Nada para mudar.");

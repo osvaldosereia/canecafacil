@@ -1,6 +1,6 @@
 // Robô de artes: de hora em hora cria uma caneca sozinho. Fica à parte das outras funções: se parar, o site segue normal.
 // 0. planejar: a IA analisa cada tema da equipe e traça uma estratégia para cada arte pedida.
-// 1. criar: o relógio do banco chama; pega a próxima estratégia; a IA propõe, escolhe a melhor proposta, desenha e revisa (ideias.js).
+// 1. criar: o relógio do banco chama; pega a próxima estratégia; a IA propõe, escolhe a melhor proposta, desenha (ideias.js). Toda arte entra escondida: quem põe na loja é o dono, no admin.
 // 2. pendentes e concluir: o robô do GitHub (robo/acabar.mjs) faz as fotos e o vídeo da caneca e guarda tudo.
 
 import { PADRAO, pixelsDaArte } from "../../../site/lib/medidas.js";
@@ -9,7 +9,7 @@ import { normalizarConfig } from "../../../site/lib/acervo.js";
 import { acelerado, andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia, ritmo } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, chaveOpenAI, env, guardarPublico, linksDasArtes } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
-import { ACABAMENTO, LETRA_DA_IMAGEM, comandosDaImagem, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, tamanhoDoTexto, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, motivoDaRecusa, pedidoDaIdeia, pedidoDaRevisao, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia } from "./ideias.js";
+import { ACABAMENTO, LETRA_DA_IMAGEM, comandosDaImagem, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, tamanhoDoTexto, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasAreas, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia } from "./ideias.js";
 
 const IMAGEM = { model: "gpt-image-2.6-flare", quality: "low" };
 const CABECA = "gpt-6-luna";
@@ -108,13 +108,12 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
   const uso: unknown[] = [];
   const anotar = (mudancas: Pedido) => banco(`caneca_facil_robo?id=eq.${id}`, { ...mudancas, uso }, "PATCH");
   try {
-    const [todas, [ajustes], artes, ideias, pedidas, [robo], pedidos] = await Promise.all([
+    const [todas, [ajustes], artes, ideias, pedidas, pedidos] = await Promise.all([
       banco(RECENTES),
       banco("caneca_facil_ajustes?select=dados&id=eq.1"),
       banco("caneca_facil_artes?select=id,titulo,modelo,excluida_em&order=criado_em.desc&limit=200"),
       banco(TEMAS),
       banco(ARTES_DOS_TEMAS),
-      banco("caneca_facil_robo_ajustes?select=publicar&id=eq.1"),
       banco("caneca_facil_pedidos?select=itens&teste=is.false&order=criado_em.desc&limit=100"),
     ]);
     const recentes = todas.filter((r: Pedido) => r.id !== id);
@@ -125,18 +124,18 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     if (!proximaEstrategia(pedida)) pedida = await planejarTema(pedida.id, opcoes, pedidas, recentes);
     const estrategia = pedida && proximaEstrategia(pedida);
     if (!estrategia) throw new Error("O tema mudou enquanto o robô pensava.");
-    // as reprovadas também contam como já tentadas, para não insistir na mesma cena
+    // as que falharam também contam como já tentadas, para não insistir na mesma cena
     const irmas = pedidas.filter((p: Pedido) => p.pedida === pedida.id);
     const sorteio = encomendar({ pedida, estrategia, recentes: recentes.map((r: Pedido) => r.sorteio) });
     const titulos = [...new Set([...recentes.filter((r: Pedido) => r.titulo).map((r: Pedido) => `${r.titulo}: ${String(r.desenho).slice(0, 90)}`), ...artes.filter((a: Pedido) => !a.excluida_em).slice(0, 80).map((a: Pedido) => a.titulo)])] as string[];
     await anotar({ sorteio, pedida: pedida.id });
 
-    // o gosto da loja: o que vendeu e o que o dono mostrou ou jogou fora. Com o robô publicando sozinho, estar no site não quer dizer nada.
+    // o gosto da loja: o que vendeu e o que o dono mostrou ou jogou fora.
     const doRobo = new Set(recentes.map((r: Pedido) => r.id));
     const vendidos = pedidos.flatMap((p: { itens: Pedido[] }) => (p.itens ?? []).map((i) => i.titulo));
     const nomesDe = (filtro: (a: Pedido) => unknown) => artes.filter((a: Pedido) => doRobo.has(a.id) && filtro(a)).map((a: Pedido) => a.titulo).slice(0, 15);
     const gosto = {
-      sim: [...new Set([...vendidos, ...(robo?.publicar ? [] : nomesDe((a) => a.modelo && !a.excluida_em))])].filter(Boolean).slice(0, 20),
+      sim: [...new Set([...vendidos, ...nomesDe((a) => a.modelo && !a.excluida_em)])].filter(Boolean).slice(0, 20),
       nao: nomesDe((a) => a.excluida_em),
     };
     const boas = (l: Pedido[]) => l.filter((i) => i.situacao === "pronta" || i.situacao === "gerada");
@@ -175,11 +174,13 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     if (!imagem) throw new Error("A OpenAI não devolveu a imagem");
     await guardarPublico(`${id}/arte.webp`, emBytes(imagem));
 
-    const revisao = await perguntar(pedidoDaRevisao(ideia, vitrine.length, inspiracao ? { ...sorteio, jeito: "letras como na imagem" } : sorteio), { imagem, inspiracao, outras: vitrine });
-    if (inspiracao) revisao.dados.desobedeceu = "";
-    uso.push({ etapa: "revisão", nota: revisao.dados.nota, interesse: revisao.dados.interesse, problemas: revisao.dados.problemas, ...revisao.uso });
-    const motivo = motivoDaRecusa(ideia, revisao.dados, opcoes.nota);
-    await anotar({ motivo, situacao: motivo ? "reprovada" : "gerada", ideia: { ...ideia, medidas, campos: camposComLugar(ideia.campos, revisao.dados.areas) } });
+    let areas = [];
+    if (ideia.campos.length) try { // sem o lugar, a personalização ainda funciona: a arte não se perde por isso
+      const achou = await perguntar(pedidoDasAreas(ideia.campos), { imagem });
+      uso.push({ etapa: "áreas", ...achou.uso });
+      areas = achou.dados.areas;
+    } catch (erro) { console.error("[caneca-robo] áreas", id, erro); }
+    await anotar({ situacao: "gerada", ideia: { ...ideia, medidas, campos: camposComLugar(ideia.campos, areas) } });
   } catch (erro) {
     console.error("[caneca-robo]", id, erro);
     await anotar({ situacao: "falhou", motivo: erro instanceof Error ? erro.message.slice(0, 200) : "Erro inesperado" }).catch(() => {});
@@ -255,11 +256,11 @@ async function concluir(pedido: Pedido) {
   ];
   for (const e of enviar) await guardarPublico(...e);
   const { ideia, sorteio } = linha;
-  const [[ajustes], [jaExiste]] = await Promise.all([banco("caneca_facil_robo_ajustes?select=publicar&id=eq.1"), banco(`caneca_facil_artes?select=id&id=eq.${id}`)]);
+  const [jaExiste] = await banco(`caneca_facil_artes?select=id&id=eq.${id}`);
   if (!jaExiste) {
     await banco("caneca_facil_artes", {
       id, titulo: ideia.titulo, categoria: ideia.categoria, tags: ideia.tags, medidas: ideia.medidas, comandos: sorteio.comandos, extra: instrucoesDaArte(ideia),
-      personalizar: ideia.campos, mockup_dir: Boolean(pedido.mockup_dir), video, fotos_loja: caminhos, modelo: ajustes?.publicar === true,
+      personalizar: ideia.campos, mockup_dir: Boolean(pedido.mockup_dir), video, fotos_loja: caminhos, modelo: false,
     });
   }
   await banco(`caneca_facil_robo?id=eq.${id}`, { situacao: "pronta" }, "PATCH");
