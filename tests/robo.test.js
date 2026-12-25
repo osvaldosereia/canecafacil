@@ -213,6 +213,7 @@ test("criar: só o relógio chama, respeita o limite do dia e usa a qualidade lo
   assert.equal(pedido.quality, "low");
   assert.equal(pedido.size, "2720x1120");
   assert.match(pedido.prompt, /O sofá é do Tico/);
+  assert.match(pedido.prompt, /TWO CENTERED SIDES.*continuous scene follows the same rule/);
   assert.ok(!feitos.some((f) => f.body?.includes?.("Famosos")));
   assert.equal(linha.ideia.campos[0].area.y, 0.07);
   respostas = [propostas, ideiaDaIA(todos)];

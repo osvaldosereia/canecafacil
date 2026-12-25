@@ -96,6 +96,7 @@ Cria canecas sozinho e deixa cada uma com fotos, vídeo, categoria, título, tag
 2. **Fila:** só saem artes dos temas da equipe, escritos ou por imagem, uma por vez e alternando entre eles. A imagem de inspiração fica no bucket privado (`robo/`), vai junto em todas as etapas.
    **Texto:** o robô não inventa frases. Imagem com frase: a mesma, palavra por palavra; sem frase: arte sem texto; tema escrito: a frase dada ou um texto consagrado do tema. Nome só entra se a imagem já tem ou se a equipe pedir. O desenho pedido é sempre novo, em outra pose.
    **Tamanho do texto:** no máximo 70% de um lado da caneca, com área vazia nos quatro lados; vale para o robô e para as artes feitas à mão (`tamanhoDoTexto` em `site/lib/prompt.js`). Os comandos "Letras grandes" e "Palavra gigante" desligam a regra.
+   **Dois lados centralizados:** a figura e o texto ficam cada um no centro da sua metade da faixa, e o meio fica livre, mesmo em cenário contínuo.
    **Sem texto e com uma figura só:** a figura fica na esquerda, uma vez, e o cenário continua até o fim da direita. **Fundo que não é branco:** termina perto da alça com contorno trabalhado, nunca em corte reto.
    **Presentes:** `node ferramentas/temas/montar.mjs presentes` monta 295 canecas com título, nome e frase, em que o cliente troca a foto e o nome.
    **Fila pronta:** `ferramentas/temas/*.txt` guarda temas já com desenho, frase, estilo e cores; `montar.mjs` os transforma em temas da fila com o plano completo, e o robô só desenha. As estampas miúdas (`padrao`) têm regras próprias no prompt.

@@ -9,7 +9,7 @@ import { normalizarConfig } from "../../../site/lib/acervo.js";
 import { acelerado, andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia, ritmo } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, env, guardarPublico, linksDasArtes } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
-import { ACABAMENTO, ACABAMENTO_DA_ESTAMPA, letraNaMedida, comandosDaImagem, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasAreas, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia, soLetra } from "./ideias.js";
+import { ACABAMENTO, ACABAMENTO_DA_ESTAMPA, letraNaMedida, comandosDaImagem, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasAreas, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia, soLetra, CENTRO_DE_CADA_LADO } from "./ideias.js";
 
 const IMAGEM = { model: "gpt-image-2.6-flare", quality: "low" };
 const CABECA = "gpt-6-luna";
@@ -169,7 +169,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     const pixels = pixelsDaArte(medidas.largura, medidas.altura);
     const estampa = sorteio.fiel?.padrao === true;
     const pedidoDaArte = {
-      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia, estampa), arte: medidas, pixels, solta: estampa ? "padrao" : "base", textoLivre: !ideia.textos.length, ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + "\n\n" + letraNaMedida(ideia.textos, ideia.campos.find((c: Pedido) => c.tipo === "nome")?.atual as string, Boolean(inspiracao)) + "\n\n" + (estampa ? ACABAMENTO_DA_ESTAMPA : ACABAMENTO),
+      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia, estampa), arte: medidas, pixels, solta: estampa ? "padrao" : "base", textoLivre: !ideia.textos.length, ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + "\n\n" + letraNaMedida(ideia.textos, ideia.campos.find((c: Pedido) => c.tipo === "nome")?.atual as string, Boolean(inspiracao)) + "\n\n" + (estampa ? ACABAMENTO_DA_ESTAMPA : CENTRO_DE_CADA_LADO + "\n\n" + ACABAMENTO),
       size: pixels.tamanho, output_format: "webp", output_compression: 95, background: "opaque", n: 1,
     };
     const r = inspiracao ? await openai("images/edits", await comInspiracao(pedidoDaArte, inspiracao)) : await openai("images/generations", pedidoDaArte);
