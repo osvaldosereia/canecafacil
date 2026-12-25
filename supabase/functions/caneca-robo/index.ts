@@ -227,8 +227,9 @@ const comCracha = (fn: (pedido: Pedido) => Promise<unknown>) => async (pedido: P
 async function pendentes() {
   const linhas = await banco(`caneca_facil_robo?select=id,tentativas,medidas:ideia->medidas&situacao=eq.gerada&tentativas=lt.${TENTATIVAS}&order=criado_em&limit=3`);
   for (const l of linhas) await banco(`caneca_facil_robo?id=eq.${l.id}`, { tentativas: l.tentativas + 1 }, "PATCH");
-  const [ajustes] = await banco("caneca_facil_robo_ajustes?select=ligado,acelerado_ate&id=eq.1");
-  return { esperar: Boolean(ajustes?.ligado) && acelerado(ajustes.acelerado_ate), itens: linhas.map(({ id, medidas }: Pedido) => ({ id, medidas, arte: `${id}/arte.webp` })) };
+  const [ajustes] = await banco("caneca_facil_robo_ajustes?select=acelerado_ate&id=eq.1");
+  // o plantão não depende de o robô estar ligado: uma pausa curta o derrubava, e ninguém o chamava de volta
+  return { esperar: acelerado(ajustes?.acelerado_ate), itens: linhas.map(({ id, medidas }: Pedido) => ({ id, medidas, arte: `${id}/arte.webp` })) };
 }
 
 function arquivo(b64: unknown, eVideo = false): Uint8Array {

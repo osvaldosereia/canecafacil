@@ -169,7 +169,8 @@ test("imagem do dono: copia a frase que já existe, não inventa nenhuma e pede 
 test("revisor: motivos de recusa do acabamento", () => {
   const motivo = (r) => motivoDaRecusa({ textos: [] }, boa(r));
   assert.match(motivo({ letras_falhadas: true, problemas: ["Riscos em Sofia"] }), /Letras com falhas: Riscos em Sofia/);
-  assert.match(motivo({ borda_dura: true }), /Laterais ou topo sem acabamento/);
+  assert.match(motivo({ borda: "cortada" }), /Laterais ou topo sem acabamento/);
+  assert.equal(motivo({ borda: "encosta" }), "");
   assert.match(motivo({ texto_exagerado: true }), /Texto grande demais/);
   assert.match(motivo({ partes_falhadas: true }), /Partes da arte/);
   assert.match(motivo({ inspiracao: "longe" }), /longe da imagem/);
