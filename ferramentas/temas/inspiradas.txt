@@ -72,9 +72,9 @@ F|Tulipas em bloco|vermelho, rosa, roxo, verde|tulipas grandes em pé e de cabe�
 F|Cactos floridos|verde-escuro, verde-menta, pink, laranja|cactos de vários formatos com flores no topo, bem encaixados, sobre branco
 F|Ipês do cerrado|amarelo, roxo, marrom, verde|flores de ipê amarelas e roxas grandes com galhos marrons simples sobre branco
 F|Lírios noturnos|azul-marinho, creme, rosa, verde|lírios creme e rosa grandes com folhas compridas sobre azul-marinho
-G|Xadrez coral|coral, branco|xadrez de quadrados médios, coral e branco, levemente irregulares
+G|Xadrez coral|coral, branco|xadrez de exatamente 13 colunas por 5 fileiras de quadrados iguais, coral e branco, com contorno levemente irregular
 G|Xadrez ondulado|verde-sálvia, creme|xadrez de quadrados ondulados, como se dançassem
-G|Xadrez de duas cores|azul-marinho, rosa, branco|xadrez em que os quadrados azul-marinho e rosa se alternam sobre branco
+G|Xadrez de duas cores|azul-marinho, rosa, branco|xadrez de exatamente 13 colunas por 5 fileiras de quadrados iguais, em que azul-marinho e rosa se alternam sobre branco
 G|Quadrados soltos|vermelho, creme|quadrados creme grandes, espaçados em fileiras desencontradas, sobre vermelho
 G|Ondas amarelas|amarelo-manteiga, branco|ondas verticais largas e regulares amarelas sobre branco
 G|Ondas do mar|azul-royal, branco|ondas horizontais finas em azul-royal, em grupos de quatro, sobre branco
