@@ -335,6 +335,7 @@ test("inspiradas em cerâmica: 200 temas prontos; a estampa cheia e o letreiro t
     assert.ok(ideia.categoria && ideia.titulo && ideia.desenho.length < 1500, t.texto);
     assert.doesNotMatch(JSON.stringify(t) + comandosDaImagem(e.fiel).join(), /undefined/);
     assert.deepEqual(ideia.textos, e.fiel.textos);
+    if (e.fiel.arrumada) assert.doesNotMatch(instrucoesDaArte(ideia, true) + acabamentoDe(false, true), /FIGURA SÓ|continuous scene/);
     if (e.fiel.letreiro) assert.match(letraNaMedida(ideia.textos, "", false, e.fiel.letreiro), /main drawing of its half/);
     if (e.fiel.padrao !== "faixa") continue;
     const p = montarPromptArte({ comandos: comandosDaImagem(e.fiel), extra: instrucoesDaArte(ideia, true), arte: { largura: 230, altura: 95 }, pixels: { largura: 2720, altura: 1120 }, solta: "faixa", textoLivre: true }) + acabamentoDe("faixa");

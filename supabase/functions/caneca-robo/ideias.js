@@ -277,8 +277,8 @@ export const ACABAMENTO_DA_ESTAMPA = "FLAWLESS FINISH: the file goes straight to
 
 /** O da estampa cheia: aqui os desenhos são grandes e podem ter fundo de cor. */
 export const ACABAMENTO_DA_FAIXA = "FLAWLESS FINISH: the file goes straight to the printer. Every stripe, shape and drawing is complete, closed and filled with one solid, even, opaque color, with clean outlines. No smudges, stains, stray specks, scratches, broken lines, half-drawn shapes, letters, numbers or shadows. Keep the pattern regular from end to end.";
-/** Estampa da fila pronta: true é a miúda, "faixa" é a cheia. */
-export const acabamentoDe = (padrao) => padrao === "faixa" ? ACABAMENTO_DA_FAIXA : padrao ? ACABAMENTO_DA_ESTAMPA : CENTRO_DE_CADA_LADO + "\n\n" + ACABAMENTO;
+/** Estampa da fila pronta: true é a miúda, "faixa" é a cheia. `arrumada`: o plano já diz o que vai nos dois lados, sem cenário. */
+export const acabamentoDe = (padrao, arrumada = false) => padrao === "faixa" ? ACABAMENTO_DA_FAIXA : padrao ? ACABAMENTO_DA_ESTAMPA : (arrumada ? CENTRO_DE_CADA_LADO.replace(/ A continuous scene.*$/, "") : CENTRO_DE_CADA_LADO) + "\n\n" + ACABAMENTO;
 
 /** Reparte o texto em linhas parecidas, com a menor linha mais comprida possível. */
 function emLinhas(texto, quantas) {

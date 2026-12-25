@@ -152,7 +152,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     if (sorteio.fiel) {
       ideia = ideiaDaImagem(sorteio, categorias);
       const { outras: _o, fiel, ...resto } = sorteio;
-      visual = { ...resto, padrao: fiel.padrao || false, cores: fiel.cores, letras: fiel.letras, comandos: comandosDaImagem(fiel) };
+      visual = { ...resto, padrao: fiel.padrao || false, arrumada: fiel.arrumada === true, cores: fiel.cores, letras: fiel.letras, comandos: comandosDaImagem(fiel) };
     } else {
       const criador = await perguntar(pedidoDasPropostas({ ...doDono, titulos, recentes }));
       uso.push({ etapa: "propostas", ...criador.uso });
@@ -170,7 +170,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     const padrao = sorteio.fiel?.padrao || false; // true: miúda; "faixa": cheia
     const estampa = Boolean(padrao);
     const pedidoDaArte = {
-      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia, estampa), arte: medidas, pixels, solta: padrao === "faixa" ? "faixa" : estampa ? "padrao" : "base", textoLivre: !ideia.textos.length || Boolean(sorteio.fiel?.letreiro), ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + "\n\n" + letraNaMedida(ideia.textos, ideia.campos.find((c: Pedido) => c.tipo === "nome")?.atual as string, Boolean(inspiracao), sorteio.fiel?.letreiro) + "\n\n" + acabamentoDe(padrao),
+      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia, estampa || sorteio.fiel?.arrumada === true), arte: medidas, pixels, solta: padrao === "faixa" ? "faixa" : estampa ? "padrao" : "base", textoLivre: !ideia.textos.length || Boolean(sorteio.fiel?.letreiro), ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + "\n\n" + letraNaMedida(ideia.textos, ideia.campos.find((c: Pedido) => c.tipo === "nome")?.atual as string, Boolean(inspiracao), sorteio.fiel?.letreiro) + "\n\n" + acabamentoDe(padrao, sorteio.fiel?.arrumada === true),
       size: pixels.tamanho, output_format: "webp", output_compression: 95, background: "opaque", n: 1,
     };
     const r = inspiracao ? await openai("images/edits", await comInspiracao(pedidoDaArte, inspiracao)) : await openai("images/generations", pedidoDaArte);
@@ -266,7 +266,7 @@ async function concluir(pedido: Pedido) {
   const [jaExiste] = await banco(`caneca_facil_artes?select=id&id=eq.${id}`);
   if (!jaExiste) {
     await banco("caneca_facil_artes", {
-      id, titulo: ideia.titulo, categoria: ideia.categoria, tags: ideia.tags, medidas: ideia.medidas, comandos: sorteio.comandos, extra: instrucoesDaArte(ideia, Boolean(sorteio.padrao)),
+      id, titulo: ideia.titulo, categoria: ideia.categoria, tags: ideia.tags, medidas: ideia.medidas, comandos: sorteio.comandos, extra: instrucoesDaArte(ideia, Boolean(sorteio.padrao || sorteio.arrumada)),
       personalizar: ideia.campos, mockup_dir: Boolean(pedido.mockup_dir), video, fotos_loja: caminhos, modelo: false,
     });
   }
