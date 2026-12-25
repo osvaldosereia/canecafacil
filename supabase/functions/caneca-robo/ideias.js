@@ -282,17 +282,19 @@ function emLinhas(texto, quantas) {
  * Só o limite do bloco não bastava: numa arte que era quase só frase, o gerador enchia o lado inteiro.
  * Aqui vão as linhas prontas e a altura da letra, para caber em 650 x 400 px da faixa de 2720 x 1120.
  */
-export function letraNaMedida(textos, nome = "") {
+export function letraNaMedida(textos, nome = "", deImagem = false) {
   if (!textos.length) return "";
-  const letra = Math.min(90, 400 / (1.35 * textos.length));
+  // com a imagem do dono anexada, o gerador copia o tamanho das letras dela e passa muito do pedido: pede-se menos
+  const [teto, alto, largo] = deImagem ? [64, 300, 520] : [90, 400, 650];
+  const letra = Math.min(teto, alto / (1.35 * textos.length));
   const destaque = textos.length > 2 && textos.includes(nome) ? 1.4 : 1; // numa caneca com título, nome e frase, o nome aparece mais
   const opcoes = [1, 2, 3, 4, 5, 6].map((n) => {
     const linhas = textos.map((t) => emLinhas(t, n));
     const maior = Math.max(...linhas.flat().map((l) => l.length));
-    return { linhas, altura: Math.min(letra, 650 / (0.6 * maior), 400 / (1.35 * (linhas.flat().length + destaque - 1))) };
+    return { linhas, altura: Math.min(letra, largo / (0.6 * maior), alto / (1.35 * (linhas.flat().length + destaque - 1))) };
   });
   const { linhas, altura } = opcoes.reduce((a, b) => (b.altura > a.altura ? b : a));
-  return `EXACT LETTERING LAYOUT (overrides any line count or size written above): ${linhas.map((l) => l.map((x) => `"${x}"`).join(" / ")).join("; then ")}. Each slash is a line break. Capital letters are about ${Math.round(altura / 11.2)}% of the canvas height tall (${Math.round(altura)} px of 1120), all lines close together.${destaque > 1 ? ` Only the name "${nome}" is taller, about ${Math.round(altura * destaque)} px, as the highlight of the block; the first text is its title and the last one is the message.` : ""} This looks small on the canvas and that is what the owner wants, even when the art is only a phrase: the area around the words stays plain white and is not filled with bigger letters.`;
+  return `EXACT LETTERING LAYOUT (overrides any line count or size written above): ${linhas.map((l) => l.map((x) => `"${x}"`).join(" / ")).join("; then ")}. Each slash is a line break. Capital letters are about ${Math.round(altura / 11.2)}% of the canvas height tall (${Math.round(altura)} px of 1120), all lines close together.${destaque > 1 ? ` Only the name "${nome}" is taller, about ${Math.round(altura * destaque)} px, as the highlight of the block; the first text is its title and the last one is the message.` : ""} ${deImagem ? "The lettering of the attached reference fills its picture: copy its style and colors, NEVER its scale. Here the same lettering is drawn about three times smaller, like a small stamp in the middle of its half, with white all around it. " : ""}This looks small on the canvas and that is what the owner wants, even when the art is only a phrase: the area around the words stays plain white and is not filled with bigger letters.`;
 }
 
 /** O que vai junto dos comandos no prompt da arte. */

@@ -253,6 +253,9 @@ test("letra na medida: linhas prontas, sem perder palavra, e bloco dentro do lim
     assert.ok(altura <= 90 && linhas.length * altura * 1.35 <= 410, frase);
     assert.ok(Math.max(...linhas.map((l) => l.length)) * altura * 0.6 <= 660, frase);
   }
+  const px = (p) => Number(p.match(/\((\d+) px/)[1]);
+  for (const t of ["JESUS TE AMA", "LOVE", "Que haja Deus em tudo o que for meu."]) assert.ok(px(letraNaMedida([t], "", true)) <= 64 && px(letraNaMedida([t], "", true)) < px(letraNaMedida([t])), t);
+  assert.match(letraNaMedida(["LOVE"], "", true), /NEVER its scale/);
   assert.match(letraNaMedida(["Oi", "Tudo bem?"]), /"Oi"; then "Tudo bem\?"/);
 });
 

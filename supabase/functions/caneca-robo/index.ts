@@ -169,7 +169,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     const pixels = pixelsDaArte(medidas.largura, medidas.altura);
     const estampa = sorteio.fiel?.padrao === true;
     const pedidoDaArte = {
-      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia, estampa), arte: medidas, pixels, solta: estampa ? "padrao" : "base", textoLivre: !ideia.textos.length, ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + "\n\n" + letraNaMedida(ideia.textos, ideia.campos.find((c: Pedido) => c.tipo === "nome")?.atual as string) + "\n\n" + (estampa ? ACABAMENTO_DA_ESTAMPA : ACABAMENTO),
+      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia, estampa), arte: medidas, pixels, solta: estampa ? "padrao" : "base", textoLivre: !ideia.textos.length, ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + "\n\n" + letraNaMedida(ideia.textos, ideia.campos.find((c: Pedido) => c.tipo === "nome")?.atual as string, Boolean(inspiracao)) + "\n\n" + (estampa ? ACABAMENTO_DA_ESTAMPA : ACABAMENTO),
       size: pixels.tamanho, output_format: "webp", output_compression: 95, background: "opaque", n: 1,
     };
     const r = inspiracao ? await openai("images/edits", await comInspiracao(pedidoDaArte, inspiracao)) : await openai("images/generations", pedidoDaArte);
