@@ -148,7 +148,7 @@ test("imagem do dono: copia a frase que já existe, não inventa nenhuma e pede 
   const { url, body } = feitos.find((f) => f.url.includes("/images/"));
   assert.ok(url.endsWith("/images/edits") && body.get("quality") === "low" && body.getAll("image[]").length === 1);
   const prompt = body.get("prompt");
-  for (const trecho of [/exatamente assim[^\n]*"CADA UM COM SEUS PROBLEMA"/, /Ema de costas/, /visibly different from the reference/, /LETTERS: every letter is one complete/, /no máximo 70% da largura e da altura desse lado/, /about 26% of the canvas width/, /Letras: pretas\n/, /ORGANIC EDGES/]) assert.match(prompt, trecho);
+  for (const trecho of [/exatamente assim[^\n]*"CADA UM COM SEUS PROBLEMA"/, /Ema de costas/, /visibly different from the reference/, /LETTERS: every letter is one complete/, /no máximo 70% da largura e da altura desse lado/, /24% of the canvas width by 36%/, /Letras: pretas\n/, /ORGANIC EDGES/]) assert.match(prompt, trecho);
   assert.doesNotMatch(prompt, /pretas, grandes|fills the whole canvas/);
   assert.equal(linha.situacao, "gerada");
   assert.deepEqual(linha.ideia.campos, []);
