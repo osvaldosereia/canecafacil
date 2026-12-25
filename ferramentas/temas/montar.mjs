@@ -34,7 +34,7 @@ const catolicas = linhas("catolicas").map(([titulo, estilo, cores, figura, outro
   const [a, b] = i % 2 ? ["direita", "esquerda"] : ["esquerda", "direita"];
   const desenho = frase
     ? `Na metade ${a} da faixa: ${figura}, figura inteira e em destaque, com respeito e devoção. Perto da figura e abaixo dela, em segundo plano: ${outro}. Na metade ${b}, só o texto, em bloco compacto, com um ou dois enfeites mínimos do mesmo tema bem afastados dele. ${FIM}`
-    : `Arte sem palavras. Na metade ${a} da faixa: ${figura}, com respeito e devoção. Na metade ${b}: ${outro}. Os dois lados se ligam numa cena só, sem divisória. ${FIM}`;
+    : `Arte sem palavras. Na metade esquerda da faixa: ${figura}, com respeito e devoção, uma vez só. O cenário nasce atrás e continua sem interrupção até o fim do lado direito, com ${outro}. Perto das duas pontas e no topo, o cenário termina com contorno trabalhado e irregular, no estilo do desenho, nunca em corte reto.`;
   return tema({ titulo, estilo, resumo: `Caneca católica: ${titulo}`, detalhes: { falta: figura, estilo, cores, frase: frase || "sem frase" },
     fiel: { desenho, textos: frase ? [frase] : [], cores, estilo: estiloDe(estilo), letras: frase ? LETRAS[estilo] : "sem texto", categoria: "Católicas", tags: ["católica", "fé", titulo, estilo, "presente religioso"] } });
 });

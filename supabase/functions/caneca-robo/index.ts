@@ -149,7 +149,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     if (sorteio.fiel) {
       ideia = ideiaDaImagem(sorteio, categorias);
       const { outras: _o, fiel, ...resto } = sorteio;
-      visual = { ...resto, cores: fiel.cores, letras: fiel.letras, comandos: comandosDaImagem(fiel) };
+      visual = { ...resto, padrao: fiel.padrao === true, cores: fiel.cores, letras: fiel.letras, comandos: comandosDaImagem(fiel) };
     } else {
       const criador = await perguntar(pedidoDasPropostas({ ...doDono, titulos, recentes }));
       uso.push({ etapa: "propostas", ...criador.uso });
@@ -166,7 +166,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     const pixels = pixelsDaArte(medidas.largura, medidas.altura);
     const estampa = sorteio.fiel?.padrao === true;
     const pedidoDaArte = {
-      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia), arte: medidas, pixels, solta: estampa ? "padrao" : "base", textoLivre: !ideia.textos.length, ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + "\n\n" + letraNaMedida(ideia.textos) + "\n\n" + (estampa ? ACABAMENTO_DA_ESTAMPA : ACABAMENTO),
+      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia, estampa), arte: medidas, pixels, solta: estampa ? "padrao" : "base", textoLivre: !ideia.textos.length, ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + "\n\n" + letraNaMedida(ideia.textos) + "\n\n" + (estampa ? ACABAMENTO_DA_ESTAMPA : ACABAMENTO),
       size: pixels.tamanho, output_format: "webp", output_compression: 95, background: "opaque", n: 1,
     };
     const r = inspiracao ? await openai("images/edits", await comInspiracao(pedidoDaArte, inspiracao)) : await openai("images/generations", pedidoDaArte);
@@ -262,7 +262,7 @@ async function concluir(pedido: Pedido) {
   const [jaExiste] = await banco(`caneca_facil_artes?select=id&id=eq.${id}`);
   if (!jaExiste) {
     await banco("caneca_facil_artes", {
-      id, titulo: ideia.titulo, categoria: ideia.categoria, tags: ideia.tags, medidas: ideia.medidas, comandos: sorteio.comandos, extra: instrucoesDaArte(ideia),
+      id, titulo: ideia.titulo, categoria: ideia.categoria, tags: ideia.tags, medidas: ideia.medidas, comandos: sorteio.comandos, extra: instrucoesDaArte(ideia, sorteio.padrao === true),
       personalizar: ideia.campos, mockup_dir: Boolean(pedido.mockup_dir), video, fotos_loja: caminhos, modelo: false,
     });
   }

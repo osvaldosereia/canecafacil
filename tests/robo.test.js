@@ -273,8 +273,18 @@ test("fila pronta: cada tema já traz o plano completo, com a frase inteira, e a
     if (e.troca === "nada") assert.deepEqual(ideia.textos, e.fiel.textos);
     else { assert.deepEqual(ideia.campos.map((c) => c.tipo), ["personagem", "nome"]); assert.deepEqual(ideia.textos, [e.fiel.textos[0], e.fiel.nome]); }
     if (!e.fiel.padrao) continue;
-    const p = montarPromptArte({ comandos: comandosDaImagem(e.fiel), extra: instrucoesDaArte(ideia), arte: { largura: 230, altura: 95 }, pixels: { largura: 2720, altura: 1120 }, solta: "padrao", textoLivre: true });
+    const p = montarPromptArte({ comandos: comandosDaImagem(e.fiel), extra: instrucoesDaArte(ideia, true), arte: { largura: 230, altura: 95 }, pixels: { largura: 2720, altura: 1120 }, solta: "padrao", textoLivre: true });
     assert.match(p, /SCATTERED MINI PATTERN/);
-    assert.doesNotMatch(p, /ORGANIC EDGES|TYPE SIZE|BOTTOM/);
+    assert.doesNotMatch(p, /ORGANIC EDGES|TYPE SIZE|BOTTOM|FIGURA SÓ/);
   }
+});
+
+test("sem texto e com uma figura só: figura na esquerda e cenário até o fim da direita; o fundo de cor nunca acaba em corte reto", async () => {
+  const { instrucoesDaArte } = await import("../supabase/functions/caneca-robo/ideias.js");
+  const { montarPromptArte } = await import("../site/lib/prompt.js");
+  assert.match(instrucoesDaArte({ desenho: "Um pato", textos: [] }), /FIGURA SÓ[^\n]*metade esquerda[^\n]*até o fim do lado direito/);
+  assert.doesNotMatch(instrucoesDaArte({ desenho: "Um pato", textos: ["Oi"] }), /FIGURA SÓ/);
+  const { texto } = pedidoDaImagem({ quantas: 1, categorias: ["Pet"] });
+  assert.match(texto, /FIGURA SÓ/); assert.doesNotMatch(texto, /segunda pose ou/);
+  assert.match(montarPromptArte({ arte: { largura: 230, altura: 95 }, pixels: { largura: 2720, altura: 1120 }, solta: "base" }), /HANDLE ENDS[^\n]*Never a straight vertical line/);
 });
