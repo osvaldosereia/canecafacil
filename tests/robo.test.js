@@ -321,13 +321,13 @@ test("imagem que é só uma frase desenhada não vai anexada; a de figura com te
   assert.ok(!f("Gato preto com café", "Ilustração cartoon") && !f("Frase", "lettering", []));
 });
 
-for (const leva of ["inspiradas", "inspiradas2"]) test(`${leva} em cerâmica: 200 temas prontos; a estampa cheia e o letreiro têm as próprias regras`, async () => {
+for (const [leva, quantos] of [["inspiradas", 200], ["inspiradas2", 200], ["fotos", 100]]) test(`${leva} em cerâmica: ${quantos} temas prontos; a estampa cheia e o letreiro têm as próprias regras`, async () => {
   const { execFileSync } = await import("node:child_process");
   const { ideiaDaImagem, comandosDaImagem, instrucoesDaArte, letraNaMedida, acabamentoDe } = await import("../supabase/functions/caneca-robo/ideias.js");
   const { montarPromptArte } = await import("../site/lib/prompt.js");
   const temas = JSON.parse(execFileSync("node", [new URL("../ferramentas/temas/montar.mjs", import.meta.url).pathname, leva], { maxBuffer: 1e8 }));
-  assert.equal(temas.length, 200);
-  assert.equal(new Set(temas.map((t) => t.estrategias[0].id)).size, 200);
+  assert.equal(temas.length, quantos);
+  assert.equal(new Set(temas.map((t) => t.estrategias[0].id)).size, quantos);
   const categorias = ["Desenhos Diversos", "Infantil", "Pet", "Pop Art", "Engraçadas", "Mal Humoradas", "Frases Inspiradoras", "Paisagens", "Família", "Frases"];
   for (const t of temas) {
     const [e] = t.estrategias;

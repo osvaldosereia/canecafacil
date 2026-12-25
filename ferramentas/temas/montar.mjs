@@ -153,8 +153,39 @@ const deCeramica = (arquivo, prefixo) => Object.values(linhas(arquivo).reduce((g
 const inspiradas = deCeramica("inspiradas", "Cerâmica colorida");
 const inspiradas2 = deCeramica("inspiradas2", "Cerâmica à mão");
 
+/** Terceira leva: 5 variações bem próximas de cada uma das 20 fotos. Aqui, o que vale para as 5; em fotos.txt, o que é de cada uma. */
+const LISO = "cerâmica de ateliê pintada à mão, formas simples, cores lisas e opacas, bordas suaves";
+const FOTOS = {
+  A: ["Estampa botânica de recortes de papel, chapada e sem contorno. Flores inteiras, enormes, de tamanhos variados.", "recorte de papel moderno, cores lisas e opacas", ["flores", "botânica"]],
+  B: ["Estampa romântica pintada à mão, regular e bem alinhada, com cantos levemente arredondados.", LISO, ["romântica", "fofa"]],
+  C: ["Estampa de listras e frutinhas. As listras são inteiras, de cima a baixo, com o mesmo espaço entre elas; as frutas cobrem a listra por completo.", LISO, ["listras", "frutas", "delicada"]],
+  D: ["Serras em camadas que correm pela faixa inteira, na metade de baixo; toda a parte de cima é o branco liso da porcelana, vazio. Cada camada é uma silhueta de morros baixos e irregulares, de cor lisa, sem linha de contorno, com altura que varia ao longo da faixa. Nada de sol, árvore, nuvem ou bicho.", "silhuetas chapadas e minimalistas, sem contorno", ["montanhas", "minimalista", "natureza"], "Paisagens"],
+  E: ["Listras verticais muito largas, de cima a baixo, com as bordas em ondas redondas e fundas, como uma fita em zigue-zague macio. Exatamente 14 listras iguais, bem encaixadas, com três ondas cada uma. Nada mais.", LISO, ["ondas", "colorida", "moderna"]],
+  F: ["Desenho minimalista em três andares por toda a faixa: a parte de cima lisa, uma única fita ondulada no meio, com cerca de 15% da altura, e a parte de baixo lisa. A fita tem espessura que varia de leve e ondas largas e suaves, de ponta a ponta. Nada mais: nenhum pontinho nem salpico.", LISO, ["minimalista", "ondas", "elegante"]],
+  G: ["Faixas horizontais largas em ondas desencontradas, de duas cores alternadas que se encaixam, sem branco entre elas. Quatro ondas por faixa; cada faixa engrossa e afina ao longo da caneca, como areia molhada. Seis faixas de cima a baixo. Nada mais.", LISO, ["ondas", "moderna", "colorida"]],
+  H: ["Estampa solta e divertida sobre branco, com muito respiro. No centro de cada metade, uma flor enorme, com cerca de 75% da altura, de cinco pétalas muito redondas como gomos de nuvem e uma bolinha de miolo. Entre as flores, bolas grandes bem espaçadas e, encostadas no alto, três ou quatro meias-bolas. Nenhum pontinho nem salpico.", LISO, ["flor", "bolinhas", "moderna"]],
+  I: ["Desenho abstrato de traço muito grosso e uniforme, de pontas redondas, sobre branco. Os traços preenchem a faixa com vãos brancos da mesma largura do traço, sem se tocar.", "pincel grosso de uma cor só, chapado, à moda do design moderno", ["abstrata", "moderna", "minimalista"]],
+  J: ["Desenho abstrato e orgânico: traços muito grossos de pontas redondas, que serpenteiam em S e em U, e dois ou três anéis ovais. Entre eles, manchas redondas lisas, algumas meio escondidas atrás de um traço. Vãos largos. Nenhum pontinho nem salpico.", LISO, ["abstrata", "orgânica", "boho"]],
+  K: ["A própria caneca é o rosto: a carinha fica direto sobre o fundo, sem círculo, cabeça ou corpo em volta. Em cada metade há uma expressão, no centro dela, com cerca de 60% da altura da faixa. Formas simples e lisas, como adesivo.", "carinha de desenho minimalista, chapada, traço preto uniforme", ["carinha", "divertida", "emoji"], "Engraçadas", "arrumada"],
+  L: ["A própria caneca é o rosto: a carinha é de traço preto grosso, uniforme e de pontas redondas, direto sobre a porcelana branca, sem círculo, cabeça ou corpo em volta. Em cada metade há uma expressão, no centro dela, com cerca de 65% da altura da faixa. Só preto e branco, nada mais.", "carinha de mangá em traço preto grosso, minimalista", ["carinha", "divertida", "preto e branco"], "Engraçadas", "arrumada"],
+  M: ["Formas soltas de traço grosso sobre branco, bem espaçadas e viradas para lados diferentes: anéis redondos, barrinhas curtas de pontas quadradas, minhocas em S e vírgulas. Cerca de vinte e duas formas, nenhuma encostada na outra.", LISO, ["formas", "moderna", "alegre"]],
+  N: ["Pinceladas grandes e simples, com bastante respiro, de tinta lisa e opaca. Nenhum pontinho nem salpico.", LISO, ["abstrata", "pincel", "moderna"]],
+  O: ["Desenho minimalista: duas faixas horizontais lisas e retas, coladas uma na outra, que correm pela caneca inteira na metade de cima, cada uma com cerca de 22% da altura. Tudo abaixo é branco liso, com um só coração pequeno, pintado à mão, no centro de cada metade.", LISO, ["minimalista", "coração", "elegante"]],
+  P: ["Estampa artesanal de traço simples e firme, regular por toda a faixa.", LISO, ["artesanal", "traço", "moderna"]],
+  Q: ["Estampa geométrica escandinava dos anos 60, precisa e regular, de encaixe perfeito, formas grandes. Nenhuma linha de contorno.", "design gráfico escandinavo dos anos 60, chapado e geométrico", ["geométrica", "retrô", "anos 60"]],
+  R: ["Formas orgânicas grandes e chapadas, como pétalas e folhas cortadas: gotas gordas, meias-pétalas, folhas largas de uma ponta só e pares de pétalas unidos na base como um coração aberto. Umas catorze formas inclinadas, com vãos claros largos e parecidos entre elas; vizinhas nunca têm a mesma cor.", "recorte de papel moderno, cores lisas e opacas, sem contorno", ["abstrata", "colorida", "moderna"]],
+  S: ["Faixas horizontais pintadas no torno, lisas, retas e contínuas, que dão a volta na caneca. Só faixas, nenhuma figura.", LISO, ["listras", "elegante", "praia"]],
+  T: ["Estampa delicada pintada à mão, regular e bem alinhada, com jeito de louça artesanal.", LISO, ["corações", "delicada", "fofa"]],
+};
+const fotos = Object.values(linhas("fotos").reduce((g, [foto, titulo, cores, tag, desenho]) => {
+  const [comum, estilo, tags, categoria = "Desenhos Diversos", arrumada] = FOTOS[foto];
+  (g[foto] ??= []).push(tema({ titulo, estilo, resumo: `Cerâmica de ateliê: ${titulo}`, detalhes: { estilo, cores, frase: "sem frase" },
+    fiel: { ...(arrumada ? { arrumada: true } : { padrao: "faixa" }), cores, estilo, categoria, tags: [...tags, tag, titulo], desenho: `${comum} ${desenho}` } }));
+  return g;
+}, {}));
+
 /** Os grupos se alternam na fila, para a loja receber um pouco de cada a cada dia. */
 const grupos = [catolicas, motivacionais, engracadas, padroes];
 const alternar = (lista) => lista.flatMap((g) => g.map((t, i) => ({ t, lugar: (i + 0.5) / g.length }))).sort((a, b) => a.lugar - b.lugar).map(({ t }) => t);
-// node montar.mjs presentes: só as canecas de presente; inspiradas e inspiradas2: as da cerâmica colorida; sem nada, as quatro primeiras coleções
-console.log(JSON.stringify(alternar({ presentes: [presentesProfissoes, presentesPessoas], inspiradas, inspiradas2 }[process.argv[2]] ?? grupos)));
+// node montar.mjs presentes: só as canecas de presente; inspiradas e inspiradas2: as da cerâmica colorida; fotos: 5 de cada uma das 20 fotos; sem nada, as quatro primeiras coleções
+console.log(JSON.stringify(alternar({ presentes: [presentesProfissoes, presentesPessoas], inspiradas, inspiradas2, fotos }[process.argv[2]] ?? grupos)));
