@@ -117,7 +117,7 @@ test("robô: o dono liga, desliga e muda os ajustes, que são conferidos", async
   assert.equal((await mudar({ ligado: false })).dados.ajustes.ligado, false);
   assert.equal((await mudar({})).status, 400);
   const { opcoes } = (await mudar({ opcoes: { intervalo: "2", limite: 500, chave: "x" } })).dados.ajustes;
-  assert.deepEqual([opcoes.intervalo, opcoes.limite, opcoes.chave], [2, 24, undefined]);
+  assert.deepEqual([opcoes.intervalo, opcoes.limite, opcoes.chave], [2, 300, undefined]);
   assert.equal((await pedir({ acao: "robo_agora", sessao })).status, 200);
   assert.ok(chamouRobo);
   assert.equal((await pedir({ acao: "robo_mostrar", sessao, id: "x&id=gt.0" })).status, 400);

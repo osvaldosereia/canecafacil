@@ -1,7 +1,7 @@
 // Ajustes do robô de artes. Sem tela: serve para o admin e para as funções.
 
 export const INTERVALOS = [1, 2, 3, 4, 6, 12, 24]; // horas
-export const MAX_DIA = 24;
+export const MAX_DIA = 300; // o ritmo cria até 72 por dia; a folga é para o botão de criar agora
 
 export const OPCOES_PADRAO = Object.freeze({ intervalo: 1, limite: MAX_DIA, pedido: "", evitar: "" });
 
@@ -19,7 +19,7 @@ export function normalizarOpcoes(o) {
 }
 
 /** Ritmo acelerado, por um tempo: vale até `acelerado_ate`, e depois volta sozinho ao intervalo e ao limite dos ajustes. */
-export const ACELERADO = Object.freeze({ minutos: 20, porDia: 72 });
+export const ACELERADO = Object.freeze({ minutos: 20, porDia: MAX_DIA });
 export const acelerado = (ate, agora = Date.now()) => Boolean(ate) && new Date(ate).getTime() > agora;
 /** De quantos em quantos minutos sai uma arte e quantas cabem no dia, agora. */
 export const ritmo = (opcoes, ate, agora) => (acelerado(ate, agora) ? ACELERADO : { minutos: opcoes.intervalo * 60, porDia: opcoes.limite });

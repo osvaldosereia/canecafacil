@@ -64,7 +64,7 @@ const propostas = { propostas: [{ para_quem: "tutor de gato", ideia: "Gato no tr
 
 test("ajustes do admin valem nas perguntas, e o que vier errado vira o padrão", () => {
   const opcoes = normalizarOpcoes({ limite: 999, intervalo: 5, pedido: " cores vivas ", evitar: "preto", temas: ["Pets"], pesquisar: true });
-  assert.deepEqual(opcoes, { intervalo: 1, limite: 24, pedido: "cores vivas", evitar: "preto" });
+  assert.deepEqual(opcoes, { intervalo: 1, limite: 300, pedido: "cores vivas", evitar: "preto" });
   const sorteio = encomendar({ pedida: ideias[0], estrategia: ideias[0].estrategias[0] });
   for (const { texto } of [pedidoDasEstrategias({ tema: "Gato mandão", orientacoes: "Sempre em aquarela.", quantas: 4, opcoes }), pedidoDasPropostas({ sorteio, titulos: [], opcoes }), pedidoDaIdeia({ sorteio, categorias: ["Pet"], propostas: [], opcoes })]) {
     assert.ok(texto.includes("cores vivas") && texto.includes("NÃO QUER: preto") && texto.includes("Sempre em aquarela.") && texto.includes("Gato mandão"));
@@ -174,10 +174,10 @@ test("ritmo acelerado: a cada 20 minutos até a data, depois volta aos ajustes",
     return [Math.round((Date.now() - desde) / 60e3), JSON.parse(feitos.find((f) => f.url.includes("robo_vez")).body).p_limite];
   };
   ate = new Date(Date.now() + 60e3).toISOString();
-  assert.deepEqual(await pedido(), [15, 72]);
+  assert.deepEqual(await pedido(), [15, 300]);
   assert.equal((await pedir({ acao: "pendentes", cracha: await cracha() })).dados.esperar, true);
   ate = new Date(Date.now() - 60e3).toISOString();
-  assert.deepEqual(await pedido(), [45, 24]);
+  assert.deepEqual(await pedido(), [45, 300]);
   assert.equal((await pedir({ acao: "pendentes", cracha: await cracha() })).dados.esperar, false);
   ate = null;
 });
