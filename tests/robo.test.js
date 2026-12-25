@@ -355,5 +355,6 @@ test("letras: o pedido perde os efeitos que parecem falha de impressão e ganha 
   assert.equal(descricaoLimpa("Escreva o texto em creme, com contorno e sombra pretos. A flor tem contorno preto."), "Escreva o texto em cor escura da paleta. A flor tem contorno preto.");
   assert.equal(descricaoLimpa("O texto fica à esquerda, sem contorno."), "O texto fica à esquerda, sem contorno.");
   assert.match(comandosDaImagem({ assunto: "Frase", leitura: "", estilo: "lettering", cores: "c", textos: ["Oi"], letras: "Letras cursivas, em creme claro" }).join(), /cursivas, em cor escura da paleta/);
+  assert.match(comandosDaImagem({ assunto: "Abacate", leitura: "", estilo: "kawaii", cores: "c", textos: ["Oi"], letras: "Letras brancas, no caroço marrom" }).join(), /Letras brancas, no caroço/);
   assert.match(LETRA_SEM_FALHA, /printing defect/);
 });
