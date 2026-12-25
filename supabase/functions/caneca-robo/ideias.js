@@ -146,7 +146,12 @@ export function ideiaDaImagem({ fiel, campos, pessoa }, categorias) {
 }
 /** Imagem que é uma frase ou palavra desenhada: anexada, o gerador copia o tamanho das letras. Estas saem só da descrição que a IA já fez dela. */
 export const soLetra = (f) => f.textos.length > 0 && /(^|[^\p{L}])(frases?|palavras?|letras?|lettering|tipogr[\p{L}]*|sauda[\p{L}]*|vers[ií]culos?|cita[\p{L}]*)(?![\p{L}])/iu.test(`${f.assunto} ${f.estilo}`);
-export const comandosDaImagem = (f) => [f.assunto, f.leitura && `${soLetra(f) ? "Elementos da arte" : "O que há na referência"}: ${semLetraGrande(f.leitura, true)}`, `Técnica: ${f.estilo}`, `Cores: ${f.cores}`, f.textos.length > 0 && `Letras: ${letraLimpa(f.letras)}`].filter(Boolean);
+export const comandosDaImagem = (f) => {
+  const limpar = f.textos.length > 0 && !QUADRINHO.test(f.estilo) ? descricaoLimpa : (t) => t;
+  const so = soLetra(f);
+  const estilo = limpar(f.estilo, so) || "Lettering vetorial liso, de cor sólida";
+  return [f.assunto, f.leitura && `${so ? "Elementos da arte" : "O que há na referência"}: ${semLetraGrande(limpar(f.leitura), true)}`, `Técnica: ${estilo}`, `Cores: ${limpar(f.cores, so)}`, f.textos.length > 0 && `Letras: ${letraLimpa(limpar(f.letras, true)) || "simples, encorpadas, de uma cor escura"}`].filter(Boolean);
+};
 /** Arruma as estratégias da IA: sem repetidas nem vazias. */
 export function lerEstrategias(r, quantas) {
   const curto = (v, n) => String(v ?? "").trim().slice(0, n);
@@ -261,10 +266,18 @@ export const semLetraGrande = (t, soDoTexto = false) => soDoTexto
 const EFEITOS = /,?\s*(?:\b(?:e|com|em|de)\s+)*(?:(?:um|uma|leves?|levemente|sutil|sutis|bem|efeito|aparência|acabamento|aspecto|traços?|bordas?|formas?|impressão)\s+(?:de\s+|e\s+)?)*\b(?:irregular(?:es)?|text?ur(?:a|as|ad[oa]s?)|gast[oa]s?|desgastad[oa]s?|envelhecid[oa]s?|falhad[oa]s?|rústic[oa]s?|granulad[oa]s?|pincel|pinceladas?|carimbo|giz|aquarelad[oa]s?|volum[ée]tric[oa]s?|volume|tridimensiona(?:l|is)|brilhos?(?:\s+brancos?)?|brilhantes?|reflexos?|sombras?(?:\s+[^,;.]*)?|sombread[oa]s?|degrad[êe]|adesivo(?:\s+recortado)?|recortad[oa]s?|pintinhas(?:\s+brancas)?|ornamentad[oa]s?|ornamentos?(?:\s+florais)?)\b/giu;
 export const letraLimpa = (t) => semLetraGrande(t).replace(EFEITOS, "").replace(/\s+([,;.])/g, "$1").replace(/^[\s,;:]+/, "").trim();
 
+/** Trechos (entre vírgulas e pontos) que pedem contorno, sombra, adesivo ou enfeite na letra. Saem inteiros; os que proíbem ("sem", "não") ficam. */
+const ENFEITA = /contorn|adesivo|sombr|volum|\b3d\b|tridimens|brilh|text?ur|desgast|gast[oa]|vintage|pincel|falhad|ornament|granulad|esmaec|irregular|carimb|intern[oa]|dentro das letras|atravess|cruzando|sobrepost/i;
+const DE_LETRA = /\b(?:textos?|letras?|frases?|palavras?|lettering|caligrafia|cursiv[oa]s?)\b/i;
+const QUADRINHO = /quadrinho|pop ?art|comic|hq\b/i;
+const semEnfeite = (frase) => frase.split(/(?<=[,;:])\s+/).filter((t) => !ENFEITA.test(t) || /\b(?:sem|não|nem|nenhum[a]?)\b/i.test(t)).join(" ").replace(/[,;:]\s*$/, ".");
+/** Limpa a descrição das letras em qualquer parte do plano. `tudo`: a arte é só letra, e a técnica e as cores também falam dela. */
+export const descricaoLimpa = (t, tudo = false) => String(t ?? "").split(/(?<=[.!?])\s+/).map((f) => tudo || DE_LETRA.test(f) ? semEnfeite(f) : f).filter((f) => /\p{L}/u.test(f)).join(" ");
+
 /** Vai no fim do pedido quando a arte tem texto. O dono: falha proposital na letra parece defeito de impressão. */
 export const LETRA_SEM_FALHA = [
   "PRINT-SAFE LETTERING (strict, the last word on letters, overrides style, reference and description): the letters look like a clean vector font cut from ONE sheet of solid colored vinyl. Every stroke has the same flat color from edge to edge, 100% opaque, at full strength from the first to the last letter. A single paler, faded, washed, transparent, cracked, bitten or unpainted spot in a letter makes the whole art unsellable, because on the mug it looks like a printing defect.",
-  "No distressed, vintage, stamp, chalk, dry-brush, watercolor, glossy, 3D, chrome or sticker effect on letters. No flowers, dots or drawings inside them. No gray or white halo, double contour or drop shadow around them; only a comic style may have one even black outline. No other word, line or drawing passes over or under a letter.",
+  "No distressed, vintage, stamp, chalk, dry-brush, watercolor, glossy, 3D, chrome or sticker effect on letters. No flowers, dots or drawings inside them. No gray or white halo, double contour or drop shadow around them; only a comic-book style may have one even black outline; every other style has NO outline at all, even if the description or the attached image shows one. No other word, line or drawing passes over or under a letter.",
   "CONTRAST: letters on white are in a dark or strongly saturated color. If the description asks for white, cream, yellow, pastel or light pink letters and there is no solid dark patch behind them, use a deep version of the same hue instead.",
 ].join(" ");
 
@@ -326,7 +339,7 @@ export function letraNaMedida(textos, nome = "", deImagem = false, letreiro = 0)
 }
 
 /** O que vai junto dos comandos no prompt da arte. */
-export const instrucoesDaArte = ({ desenho, textos }, estampa = false) => [semLetraGrande(desenho, true),
+export const instrucoesDaArte = ({ desenho, textos }, estampa = false) => [semLetraGrande(textos.length ? descricaoLimpa(desenho) : desenho, true),
   textos.length ? `Textos da arte, exatamente assim, uma vez cada, e nenhum outro: ${textos.map((t) => `"${t}"`).join(" e ")}` : "Sem nenhum texto",
   !textos.length && !estampa && FIGURA_SO,
   textos.length && "Tamanho do texto: bloco pequeno e compacto, de um lado só da caneca, com no máximo 70% da largura e da altura desse lado e ampla área vazia nos quatro lados em volta dele",

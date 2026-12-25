@@ -351,5 +351,8 @@ test("letras: o pedido perde os efeitos que parecem falha de impressão e ganha 
     assert.doesNotMatch(letraLimpa(t), /textura|gasta|pincel|sombra|deslocad|ornament|brilh|adesivo|irregular|volum/i);
   assert.equal(letraLimpa("Letras maiúsculas, arredondadas, em azul-marinho"), "Letras maiúsculas, arredondadas, em azul-marinho");
   assert.match(comandosDaImagem({ assunto: "a", leitura: "", estilo: "e", cores: "c", textos: ["Oi"], letras: "pretas, com textura gasta" }).join(), /Letras: pretas$/);
+  const { descricaoLimpa } = await import("../supabase/functions/caneca-robo/ideias.js");
+  assert.equal(descricaoLimpa("Escreva o texto em creme, com contorno e sombra pretos. A flor tem contorno preto."), "Escreva o texto em creme. A flor tem contorno preto.");
+  assert.equal(descricaoLimpa("O texto fica à esquerda, sem contorno."), "O texto fica à esquerda, sem contorno.");
   assert.match(LETRA_SEM_FALHA, /printing defect/);
 });
