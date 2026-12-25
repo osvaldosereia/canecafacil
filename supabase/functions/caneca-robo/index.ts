@@ -23,7 +23,7 @@ const emBytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(
 async function openai(caminho: string, corpo: unknown) {
   const r = await fetch("https://api.openai.com/v1/" + caminho, {
     method: "POST", headers: { Authorization: "Bearer " + await chaveOpenAI(), ...(corpo instanceof FormData ? {} : { "Content-Type": "application/json" }) }, body: corpo instanceof FormData ? corpo : JSON.stringify(corpo),
-    signal: AbortSignal.timeout(150_000),
+    signal: AbortSignal.timeout(caminho.startsWith("images/") ? 100_000 : 150_000), // a imagem sai em segundos: se empacar, dá tempo de anotar a falha,
   });
   const dados = await r.json().catch(() => ({}));
   if (r.ok) return dados;
@@ -209,6 +209,8 @@ async function criar(pedido: Pedido, req: Request) {
     const desde = new Date(Date.now() - (minutos - Math.min(15, minutos / 4)) * 60e3).toISOString();
     if ((await banco(`caneca_facil_robo?select=id&criado_em=gt.${desde}&limit=1`)).length) return { id: null };
   }
+  // o servidor às vezes corta uma criação no meio: sem isto ela ficava "criando" para sempre, e o tema não voltava para a fila
+  await banco(`caneca_facil_robo?situacao=eq.criando&criado_em=lt.${new Date(Date.now() - 15 * 60e3).toISOString()}`, { situacao: "falhou", motivo: "Demorou demais e foi interrompida" }, "PATCH");
   const [ideias, artes] = await Promise.all([banco(TEMAS), banco(ARTES_DOS_TEMAS)]);
   if (!proximaIdeia(ideias, artes)) {
     if (pedido.agora === true) throw new Erro(409, "Não há tema na fila. Inclua um tema ou aumente a quantidade de artes.");

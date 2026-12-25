@@ -41,6 +41,7 @@ globalThis.fetch = async (url, { method = "GET", body, headers } = {}) => {
   if (url.includes("robo_ajustes")) return Response.json([{ chave: "certa", ligado: true, acelerado_ate: ate }]);
   if (url.includes("caneca_facil_ajustes")) return Response.json([{ dados: { categorias: ["Pet", "Famosos"], arte: { largura: 230, altura: 95 } } }]);
   if (url.includes("caneca_facil_robo")) {
+    if (url.includes("situacao=eq.criando")) return Response.json([]);
     if (method === "PATCH") { Object.assign(linha, JSON.parse(body)); return Response.json([linha]); }
     if (url.includes("pedida=not.is.null")) return Response.json(pedidas);
     if (url.includes("criado_em=gt.")) return Response.json(recente);
@@ -205,6 +206,8 @@ test("criar: só o relógio chama, respeita o limite do dia e usa a qualidade lo
   respostas = [propostas, ideiaDaIA(todos), { areas }];
   assert.equal((await pedir({ acao: "criar" }, { "x-robo": "certa" })).status, 200);
   assert.equal(linha.situacao, "gerada", linha.motivo);
+  const parada = feitos.find((f) => f.url.includes("situacao=eq.criando&criado_em=lt."));
+  assert.equal(JSON.parse(parada.body).situacao, "falhou", "a que travou libera o tema");
   const pedido = JSON.parse(feitos.find((f) => f.url.endsWith("/images/generations")).body);
   assert.equal(pedido.quality, "low");
   assert.equal(pedido.size, "2720x1120");
