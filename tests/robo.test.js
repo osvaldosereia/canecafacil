@@ -303,6 +303,7 @@ test("canecas de presente: título, nome e frase; o cliente troca a foto e o nom
     assert.deepEqual(ideia.campos.map((c) => c.tipo), ["personagem", "nome"]);
     assert.ok(ideia.textos.length === 3 && ideia.textos[1] === e.fiel.nome, t.texto);
     assert.ok(ideia.tags.includes("com foto"));
+    assert.match(e.fiel.letras, /mesma cor chapada.*(escur|marinho)/);
     assert.doesNotMatch(JSON.stringify(t), /undefined/);
     assert.match(letraNaMedida(ideia.textos, e.fiel.nome), new RegExp(`Only the name "${e.fiel.nome}" is taller`));
   }
