@@ -275,6 +275,11 @@ export const ACABAMENTO = [
 /** O acabamento da estampa miúda: o outro pede poucos elementos e fala de letras. */
 export const ACABAMENTO_DA_ESTAMPA = "FLAWLESS FINISH: the file goes straight to the printer. Every tiny drawing is simple, complete, closed and readable at its small size: few details, clean outlines, solid even colors. No smudges, stray specks, broken lines, half-drawn shapes, letters, numbers or shadows. Everything between the drawings is exact pure white #FFFFFF.";
 
+/** O da estampa cheia: aqui os desenhos são grandes e podem ter fundo de cor. */
+export const ACABAMENTO_DA_FAIXA = "FLAWLESS FINISH: the file goes straight to the printer. Every stripe, shape and drawing is complete, closed and filled with one solid, even, opaque color, with clean outlines. No smudges, stains, stray specks, scratches, broken lines, half-drawn shapes, letters, numbers or shadows. Keep the pattern regular from end to end.";
+/** Estampa da fila pronta: true é a miúda, "faixa" é a cheia. */
+export const acabamentoDe = (padrao) => padrao === "faixa" ? ACABAMENTO_DA_FAIXA : padrao ? ACABAMENTO_DA_ESTAMPA : CENTRO_DE_CADA_LADO + "\n\n" + ACABAMENTO;
+
 /** Reparte o texto em linhas parecidas, com a menor linha mais comprida possível. */
 function emLinhas(texto, quantas) {
   const palavras = texto.split(/\s+/).filter(Boolean);
@@ -292,8 +297,10 @@ function emLinhas(texto, quantas) {
  * Só o limite do bloco não bastava: numa arte que era quase só frase, o gerador enchia o lado inteiro.
  * Aqui vão as linhas prontas e a altura da letra, para caber em 650 x 400 px da faixa de 2720 x 1120.
  */
-export function letraNaMedida(textos, nome = "", deImagem = false) {
+export function letraNaMedida(textos, nome = "", deImagem = false, letreiro = 0) {
   if (!textos.length) return "";
+  // inicial ou interjeição de gibi: a palavra é o desenho, e ainda cabe em 70% do lado
+  if (letreiro) return `EXACT LETTERING SIZE (overrides any size written above): "${textos[0]}" is the main drawing of its half, one single time, on one line, with letters ${letreiro} px tall on the 1120 px high canvas (${Math.round(letreiro / 11.2)}% of the height), centered in its half, with calm space on its four sides. The whole lettering is never wider than 850 px nor taller than ${Math.round(letreiro * 1.15)} px. No other letter or word anywhere.`;
   // com a imagem do dono anexada, o gerador copia o tamanho das letras dela e passa muito do pedido: pede-se menos
   const [teto, alto, largo] = deImagem ? [64, 300, 520] : [90, 400, 650];
   const letra = Math.min(teto, alto / (1.35 * textos.length));

@@ -102,8 +102,39 @@ const presentesPessoas = linhas("presentes-pessoas").map(([titulo, sexo, idade, 
   return presente({ titulo, sexo, idade, frase, cena, categoria, tags: [`para ${minusculo(titulo)}`, ...tags, ...DATAS_DE_PRESENTE.filter(([r]) => r.test(titulo)).map(([, d]) => d)] }, i);
 });
 
+/** Inspiradas em fotos de canecas de cerâmica que o dono mandou: só o jeito de fazer; os desenhos são novos. */
+const CERAMICA = "ilustração contemporânea de cerâmica pintada à mão, formas simples e chapadas, contorno levemente irregular";
+const daFaixa = (titulo, cores, desenho, tags, categoria = "Desenhos Diversos", estilo = CERAMICA) => ({ titulo, cores, estilo, categoria, tags, fiel: { padrao: "faixa", desenho } });
+const INSPIRADAS = {
+  L: ([titulo, cores, listras, um, outro]) => daFaixa(titulo, cores, `Fundo: ${listras}, de ponta a ponta. Por cima das listras, no centro da metade esquerda: ${um}. No centro da metade direita: ${outro}. Só esses dois desenhos.`, ["listras", "retrô", "delicada"]),
+  I: ([letra, cores, figura]) => ({ titulo: `Letra ${letra} de ${figura.split(/[ ,]/)[0]}`, cores, estilo: "art déco moderno e chapado, com traços finos em volta", categoria: "Desenhos Diversos", tags: ["inicial", `letra ${letra}`.toLowerCase(), "alfabeto", "presente"],
+    fiel: { letreiro: 430, textos: [letra], letras: "maiúscula geométrica art déco, de traço largo e cor lisa", desenho: `No centro da metade esquerda, a letra maiúscula "${letra}" sozinha, com uma coroa de risquinhos finos em volta, como raios de luz, sem encostar nela. No centro da metade direita, ${figura}, inteiro e simpático, em formas simples, com a mesma coroa de risquinhos. Atrás de cada um, uma mancha de cor chapada de contorno pintado à mão; entre as duas, só risquinhos soltos. Fundo branco.` } }),
+  T: ([letra, cores, geometria]) => ({ titulo: `Letra ${letra} anos 70`, cores, estilo: "design gráfico dos anos 70, chapado e geométrico", categoria: "Desenhos Diversos", tags: ["inicial", `letra ${letra}`.toLowerCase(), "retrô", "anos 70"],
+    fiel: { letreiro: 480, textos: [letra], letras: "display dos anos 70, bem encorpada, de curvas exageradas e cor lisa", desenho: `No centro da metade esquerda, a letra "${letra}" sozinha, como um cartaz dos anos 70. No centro da metade direita, um desenho geométrico da mesma família: ${geometria}, do mesmo tamanho da letra. Nada mais; muito branco em volta.` } }),
+  F: ([titulo, cores, motivos]) => daFaixa(titulo, cores, `Estampa de recortes de papel, alegre e gráfica: ${motivos}.`, ["flores", "estampa", "colorida", "botânica"], undefined, "recortes de papel chapados, à moda do design escandinavo, sem contorno"),
+  G: ([titulo, cores, descricao]) => daFaixa(titulo, cores, `Estampa geométrica: ${descricao}. Nenhuma figura.`, ["geométrica", "estampa", "minimalista", "moderna"]),
+  M: ([titulo, cores, motivos]) => daFaixa(titulo, cores, `Pintura à mão delicada sobre branco, com bastante respiro: ${motivos}. Cada motivo tem de 15% a 35% da altura da faixa; todos inteiros.`, ["pintada à mão", "delicada", "estampa", "romântica"], undefined, "pintura de cerâmica à mão, pinceladas simples e cores lisas"),
+  O: ([titulo, cores, descricao]) => daFaixa(titulo, cores, `Composição em andares horizontais, contínua por toda a faixa: ${descricao}.`, ["pintada à mão", "listras", "boho", "estampa"]),
+  C: ([titulo, cores, descricao]) => daFaixa(titulo, cores, `Estampa de cerâmica com contorno: ${descricao}. Contorno marrom-escuro grosso e uniforme em cada forma.`, ["cerâmica", "estampa", "orgânica", "moderna"], undefined, "cerâmica esmaltada de cores suaves e contorno escuro grosso"),
+  S: ([titulo, cores, frase, desenho, categoria]) => ({ titulo, cores, estilo: "adesivo retrô colorido, formas redondas e chapadas", categoria, tags: ["frase", "humor", "adesivo", "retrô"],
+    fiel: { textos: [frase], letras: "arredondadas dos anos 70, grossas, em uma só cor escura e lisa", desenho: `No centro da metade esquerda, o texto num adesivo de contorno ondulado que acompanha as palavras, com duas ou três faixas de cor em volta, como camadas. No centro da metade direita, também em forma de adesivo: ${desenho}. Fundo branco.` } }),
+  P: ([titulo, cores, palavra, desenho]) => ({ titulo: `Pop art ${titulo}`, cores, estilo: "pop art de gibi pintado à mão, contorno preto grosso, bolinhas e cores chapadas", categoria: "Pop Art", tags: ["pop art", "quadrinhos", "divertida", "colorida"],
+    fiel: { letreiro: 210, textos: [palavra], letras: "de gibi, gordas, de cor lisa e contorno preto", desenho: `No centro da metade esquerda, "${palavra}" dentro de uma nuvem branca de explosão de gibi, com risquinhos em volta. No centro da metade direita, ${desenho}, dentro de outra explosão. Entre os dois, só estrelinhas e bolinhas soltas. As manchas de cor atrás têm contorno recortado e irregular.` } }),
+  K: ([titulo, cores, um, outro]) => ({ titulo, cores, estilo: "kawaii de cerâmica pintada à mão, muito simples", categoria: "Infantil", tags: ["kawaii", "fofa", "carinha", "divertida"],
+    fiel: { desenho: `No centro da metade esquerda, ${um}. A carinha é minimalista: dois olhos, boca pequena e bochechas. O que há em volta dela segue pela faixa. No centro da metade direita, o ponto de interesse: ${outro}.` } }),
+  R: ([titulo, cores, rosto, cabelo]) => ({ titulo, cores, estilo: "ilustração de linha preta elegante com blocos de cor chapada, como vaso de cerâmica pintado", categoria: "Desenhos Diversos", tags: ["rosto", "arte moderna", "decorativa", "feminina"].filter((x) => x !== "feminina" || !/^(Homem|Menino|Gatinha|Rosto)/.test(titulo)),
+    fiel: { desenho: `A caneca vira uma pessoa ou um bicho. No centro da metade esquerda, bem visível: ${rosto}; a pele é o próprio branco da porcelana. Em volta: ${cabelo}. Esse cabelo ou enfeite dá a volta pela faixa, em linhas e blocos de cor, até o fim do lado direito, e no centro da metade direita forma um arranjo bonito e completo, sem outro rosto.` } }),
+  B: ([titulo, cores, bicho, categoria]) => ({ titulo, cores, estilo: "bicho em linha preta fina sem preenchimento, com folhagens chapadas e coloridas", categoria, tags: ["bichinho", "folhagem", "delicada", "natureza"],
+    fiel: { desenho: `No centro da metade esquerda, ${bicho}, em linha preta sobre o branco, engraçadinho e simples, de pé sobre um chão ondulado de cor chapada. O chão corre pela faixa inteira. Folhas e flores grandes e estilizadas, com risquinhos e bolinhas, ladeiam o bicho sem cobri-lo; no centro da metade direita elas formam um buquê alto e colorido. Fundo branco.` } }),
+};
+const inspiradas = Object.values(linhas("inspiradas").reduce((g, [grupo, ...resto]) => {
+  const { titulo, cores, estilo, categoria, tags, fiel } = INSPIRADAS[grupo](resto);
+  (g[grupo] ??= []).push(tema({ titulo, estilo, resumo: `Cerâmica colorida: ${titulo}`, detalhes: { estilo, cores, frase: fiel.textos?.[0] ?? "sem frase" }, fiel: { cores, estilo, categoria, tags: [...tags, titulo], ...fiel } }));
+  return g;
+}, {}));
+
 /** Os grupos se alternam na fila, para a loja receber um pouco de cada a cada dia. */
 const grupos = [catolicas, motivacionais, engracadas, padroes];
 const alternar = (lista) => lista.flatMap((g) => g.map((t, i) => ({ t, lugar: (i + 0.5) / g.length }))).sort((a, b) => a.lugar - b.lugar).map(({ t }) => t);
-// node montar.mjs presentes: só as canecas de presente; sem nada, as quatro primeiras coleções
-console.log(JSON.stringify(alternar(process.argv[2] === "presentes" ? [presentesProfissoes, presentesPessoas] : grupos)));
+// node montar.mjs presentes: só as canecas de presente; inspiradas: as da cerâmica colorida; sem nada, as quatro primeiras coleções
+console.log(JSON.stringify(alternar({ presentes: [presentesProfissoes, presentesPessoas], inspiradas }[process.argv[2]] ?? grupos)));

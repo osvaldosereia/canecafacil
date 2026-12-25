@@ -320,3 +320,25 @@ test("imagem que é só uma frase desenhada não vai anexada; a de figura com te
   assert.ok(f("Frase sobre Deus e fé", "doodles") && f("Palavra LOVE com flores", "vetor") && f("Coração com Jesus", "formas chapadas, com lettering retrô") && f("Saudação Hi", "3D"));
   assert.ok(!f("Gato preto com café", "Ilustração cartoon") && !f("Frase", "lettering", []));
 });
+
+test("inspiradas em cerâmica: 200 temas prontos; a estampa cheia e o letreiro têm as próprias regras", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { ideiaDaImagem, comandosDaImagem, instrucoesDaArte, letraNaMedida, acabamentoDe } = await import("../supabase/functions/caneca-robo/ideias.js");
+  const { montarPromptArte } = await import("../site/lib/prompt.js");
+  const temas = JSON.parse(execFileSync("node", [new URL("../ferramentas/temas/montar.mjs", import.meta.url).pathname, "inspiradas"], { maxBuffer: 1e8 }));
+  assert.equal(temas.length, 200);
+  assert.equal(new Set(temas.map((t) => t.estrategias[0].id)).size, 200);
+  const categorias = ["Desenhos Diversos", "Infantil", "Pet", "Pop Art", "Engraçadas", "Mal Humoradas", "Frases Inspiradoras"];
+  for (const t of temas) {
+    const [e] = t.estrategias;
+    const ideia = ideiaDaImagem(encomendar({ pedida: { ...t, imagem: "" }, estrategia: e }), categorias);
+    assert.ok(ideia.categoria && ideia.titulo && ideia.desenho.length < 1500, t.texto);
+    assert.doesNotMatch(JSON.stringify(t) + comandosDaImagem(e.fiel).join(), /undefined/);
+    assert.deepEqual(ideia.textos, e.fiel.textos);
+    if (e.fiel.letreiro) assert.match(letraNaMedida(ideia.textos, "", false, e.fiel.letreiro), /main drawing of its half/);
+    if (e.fiel.padrao !== "faixa") continue;
+    const p = montarPromptArte({ comandos: comandosDaImagem(e.fiel), extra: instrucoesDaArte(ideia, true), arte: { largura: 230, altura: 95 }, pixels: { largura: 2720, altura: 1120 }, solta: "faixa", textoLivre: true }) + acabamentoDe("faixa");
+    assert.match(p, /BOLD WRAP PATTERN/);
+    assert.doesNotMatch(p, /ORGANIC EDGES|SCATTERED MINI|TYPE SIZE|FIGURA SÓ/);
+  }
+});

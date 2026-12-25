@@ -1,0 +1,200 @@
+L|Salsichinha marinheiro|azul-céu, azul-marinho, marrom, branco|listras verticais azul-céu, uma larga entre duas finas|cachorro salsicha comprido de perfil, com blusa listrada e boina|osso com laço de marinheiro
+L|Salsichinha de tricô|rosa-claro, vermelho, caramelo, branco|listras verticais rosa-claro em pares|cachorro salsicha de perfil com suéter vermelho de tricô de bolinhas|novelo de lã vermelho com duas agulhas
+L|Morango na feira|amarelo-ouro, vermelho, verde, branco|listras verticais largas amarelo-ouro|morango gordinho com folhas verdes|dois morangos pequenos no mesmo galho com uma florzinha branca
+L|Uvas de verão|verde-claro, roxo-azulado, lilás, branco|listras verticais largas verde-claro|cacho de uvas redondas em três tons de roxo|duas uvas soltas com uma folha de parreira
+L|Limão siciliano|azul-claro, amarelo, verde, branco|listras verticais azul-claro de larguras alternadas|limão siciliano inteiro com duas folhas|metade de limão com os gomos à mostra
+L|Cerejas no toldo|vermelho, rosa-claro, verde-escuro, branco|listras largas rosa-claro, como toldo de confeitaria|par de cerejas brilhantes com cabinho e folha|fatia de torta de cereja
+L|Laranja da manhã|laranja, pêssego, verde, branco|listras verticais pêssego em pares|laranja inteira com folha|metade de laranja com os gomos à mostra
+L|Gato de cachecol|verde-sálvia, preto, mostarda, branco|listras verticais verde-sálvia, uma larga e uma fina|gato preto sentado de cachecol mostarda|peixinho mostarda
+L|Coelho jardineiro|lilás, branco, laranja, verde|listras verticais lilás largas|coelho branco em pé de macacão|cenoura com folhas verdes
+L|Pato de galocha|azul-petróleo, amarelo, laranja, branco|listras verticais azul-petróleo finas|pato branco de galochas amarelas|guarda-chuva amarelo aberto
+L|Tomatinho italiano|verde-oliva, vermelho, creme, branco|listras verticais verde-oliva largas|tomate redondo com folhinhas|ramo de manjericão
+L|Pera e joaninha|rosa-antigo, verde-pistache, vermelho, branco|listras verticais rosa-antigo em trios|pera verde-pistache com folha|joaninha vermelha sobre uma folha
+L|Peixinho azul|coral, azul-royal, branco|listras horizontais coral largas|peixe azul-royal de escamas desenhadas|concha azul-royal
+L|Abacate feliz|amarelo-manteiga, verde, marrom, branco|listras verticais amarelo-manteiga|metade de abacate com caroço|torrada com fatias de abacate
+L|Zebra elegante|rosa-pink, preto, branco|listras verticais rosa-pink largas|zebra de perfil com lenço no pescoço|flor preta e branca de pétalas largas
+L|Caju brasileiro|verde-água, vermelho-alaranjado, marrom, branco|listras verticais verde-água, uma larga entre duas finas|caju com castanha e folha|flor de cajueiro com folhas
+L|Tucano da varanda|verde-folha, preto, laranja, branco|listras verticais verde-folha largas|tucano de perfil num galho curto|folha de costela-de-adão
+L|Melancia de domingo|verde-claro, vermelho, preto, branco|listras verticais verde-claro irregulares|fatia de melancia com sementes|metade de melancia redonda
+L|Buldogue francês|azul-acinzentado, preto, vermelho, branco|listras verticais azul-acinzentado em pares|buldogue francês sentado de gravata-borboleta vermelha|bolinha vermelha com um lacinho
+L|Cogumelo encantado|bege, vermelho, verde-musgo, branco|listras verticais bege largas|cogumelo vermelho de pintas brancas|dois cogumelos pequenos com folhas de trevo
+L|Abelha e mel|cinza-claro, amarelo, preto, branco|listras verticais cinza-claro finas|abelha gordinha de asas abertas|pote de mel com colher de madeira
+L|Tulipa e regador|azul-claro, vermelho, verde, branco|listras verticais azul-claro largas|tulipa vermelha de duas folhas|regador vermelho pequeno
+I|A|azul-petróleo, rosa, dourado|abelha
+I|B|verde-escuro, rosa, dourado|borboleta
+I|C|mostarda, laranja, creme|coruja
+I|D|azul-petróleo, coral, dourado|dromedário
+I|E|rosa, verde-escuro, dourado|elefante
+I|F|verde-escuro, pêssego, dourado|flamingo
+I|G|mostarda, azul-marinho, creme|girafa
+I|H|azul-petróleo, rosa, dourado|hipopótamo
+I|I|rosa, verde-escuro, dourado|iguana
+I|J|mostarda, vermelho-tijolo, creme|joaninha
+I|K|verde-escuro, amarelo, dourado|kiwi cortado ao meio, com folha
+I|L|azul-petróleo, laranja, dourado|leão
+I|M|rosa, azul-marinho, dourado|macaco
+I|N|verde-escuro, lilás, dourado|narval
+I|O|mostarda, verde-escuro, creme|ovelha
+I|P|azul-petróleo, coral, dourado|pinguim
+I|Q|rosa, marrom, dourado|quati
+I|R|verde-escuro, laranja, dourado|raposa
+I|S|mostarda, azul-petróleo, creme|sapo
+I|T|azul-petróleo, amarelo, dourado|tartaruga
+I|U|rosa, marrom, dourado|urso
+I|V|verde-escuro, pêssego, dourado|vaca
+I|W|mostarda, marrom, creme|wombat
+I|X|azul-petróleo, rosa, dourado|xícara florida
+I|Y|rosa, azul-marinho, dourado|cachorrinho yorkshire
+I|Z|verde-escuro, preto, dourado|zebra
+T|A|vermelho, creme|arcos concêntricos em leque
+T|B|amarelo-escuro, azul-marinho|duas faixas horizontais com círculos em fila
+T|C|laranja-queimado, marrom|círculos concêntricos
+T|G|marrom, vermelho-alaranjado|grade de quadrados arredondados com um só de cor diferente
+T|J|vermelho, azul-petróleo|linhas paralelas que fazem uma curva em U
+T|L|roxo-escuro, rosa|flor geométrica de oito pétalas
+T|M|azul-turquesa, roxo|zigue-zague de três linhas paralelas
+T|P|vermelho-tijolo, amarelo|sol de raios largos
+T|R|azul-marinho, rosa-claro|arco-íris geométrico de quatro faixas
+T|S|verde-escuro, laranja|ondas paralelas
+F|Jardim de tesoura|vermelho, amarelo-ouro, lilás, azul, verde-musgo|flores grandes de formatos bem diferentes, folhas compridas e botões, bem encaixados, sobre branco
+F|Papoulas recortadas|vermelho, preto, verde-escuro, rosa|papoulas abertas grandes, botões e folhas serrilhadas sobre branco
+F|Pétalas de sol|amarelo, vermelho-alaranjado, branco|flores enormes de pétalas em gota vermelhas com contorno branco, sobre amarelo
+F|Horta moderna|vermelho, verde, azul-claro, rosa|pimentões, folhas de couve, cogumelos e rabanetes em formas simples sobre branco
+F|Hastes silvestres|cinza-areia, vermelho, amarelo, verde-escuro|hastes finas com flores pequenas e médias em várias alturas sobre cinza-areia claro
+F|Flor e trilho|laranja, marrom, verde em três tons|flores laranja redondas entre faixas curvas verdes paralelas, sobre branco
+F|Folhas tropicais recortadas|verde-escuro, verde-claro, coral, azul|folhas de bananeira, palmeira e costela-de-adão grandes e bem encaixadas sobre branco
+F|Peônias modernas|rosa, vinho, pêssego, verde-oliva|peônias grandes vistas de cima, com poucas camadas de pétalas, e folhas ovais sobre branco
+F|Frutas recortadas|laranja, amarelo, vermelho, verde|peras, figos cortados, laranjas e folhas grandes em formas simples sobre branco
+F|Azul de jardim|azul-royal, azul-claro, branco|flores e ramos grandes brancos com detalhes azul-claro sobre azul-royal
+F|Algas dançantes|coral, azul-petróleo, areia, amarelo|algas e corais de formas orgânicas bem encaixadas sobre branco
+F|Girassóis gráficos|amarelo-ouro, marrom, verde, azul-claro|girassóis grandes de pétalas largas e folhas em coração sobre branco
+F|Tulipas em bloco|vermelho, rosa, roxo, verde|tulipas grandes em pé e de cabeça para baixo, alternadas, sobre branco
+F|Cactos floridos|verde-escuro, verde-menta, pink, laranja|cactos de vários formatos com flores no topo, bem encaixados, sobre branco
+F|Ipês do cerrado|amarelo, roxo, marrom, verde|flores de ipê amarelas e roxas grandes com galhos marrons simples sobre branco
+F|Lírios noturnos|azul-marinho, creme, rosa, verde|lírios creme e rosa grandes com folhas compridas sobre azul-marinho
+G|Xadrez coral|coral, branco|xadrez de quadrados médios, coral e branco, levemente irregulares
+G|Xadrez ondulado|verde-sálvia, creme|xadrez de quadrados ondulados, como se dançassem
+G|Xadrez de duas cores|azul-marinho, rosa, branco|xadrez em que os quadrados azul-marinho e rosa se alternam sobre branco
+G|Quadrados soltos|vermelho, creme|quadrados creme grandes, espaçados em fileiras desencontradas, sobre vermelho
+G|Ondas amarelas|amarelo-manteiga, branco|ondas verticais largas e regulares amarelas sobre branco
+G|Ondas do mar|azul-royal, branco|ondas horizontais finas em azul-royal, em grupos de quatro, sobre branco
+G|Ondas de sorvete|rosa, pêssego, lilás, branco|ondas horizontais largas em três tons sobre branco
+G|Listras coral|coral, branco|listras verticais coral de larguras que vão aumentando e diminuindo
+G|Listras de praia|azul-claro, areia, vermelho, branco|listras verticais de três larguras diferentes, em ritmo de cadeira de praia
+G|Listras arco-íris|vermelho, laranja, amarelo, verde, azul, lilás|listras horizontais finas pintadas à mão, nas cores do arco-íris em tons suaves
+G|Listras olivas|verde-oliva, azul-claro, branco|listras verticais largas verde-oliva com barra azul-claro no alto e embaixo
+G|Meias-luas|amarelo-ocre, branco|círculos e meias-luas grandes amarelo-ocre em composição alternada sobre branco
+G|Sol e mar|amarelo, azul-royal, branco|semicírculos amarelos grandes e grupos de três ondinhas azuis, alternados sobre branco
+G|Chevron pastel|rosa, verde-menta, branco|zigue-zague largo em rosa e verde-menta com linha branca entre as cores
+G|Arco-íris boho|lilás, azul-acinzentado, mostarda, terracota|arco-íris de quatro faixas em tamanho médio, repetidos e desencontrados, sobre branco
+G|Bolas terracota|terracota, creme|bolas terracota médias em fileiras desencontradas sobre creme claro salpicado
+G|Mármore verde|verde-sálvia, verde-escuro, branco|veios de mármore fluidos e largos em verde e branco
+G|Mármore rosa e azul|rosa, azul-petróleo, branco|veios de mármore fluidos e largos em rosa e azul-petróleo, com branco
+G|Tracinhos|azul-claro, vermelho, amarelo-claro|tracinhos horizontais arredondados azuis e vermelhos, desencontrados, sobre amarelo-claro
+G|Três andares|azul-lavanda, vermelho, preto, amarelo, branco|três faixas horizontais: em cima risquinhos vermelhos em pé, no meio cor lisa lavanda, embaixo blocos pretos e brancos alternados
+G|Toldo e bloco|rosa-salmão, azul, marrom-escuro, verde-limão|metade de cima lisa rosa-salmão com filete verde-limão, metade de baixo com listras verticais azuis e marrons
+G|Colcha de retalhos|pêssego, oliva, creme, mostarda|metade de cima com listras largas pêssego e creme, metade de baixo com listras largas oliva e mostarda
+G|Azulejo moderno|azul, laranja, branco|azulejos quadrados com quartos de círculo que formam flores e curvas
+G|Triângulos nórdicos|cinza-azulado, mostarda, branco, preto|triângulos médios em fileiras, alguns lisos e outros riscados, sobre branco
+G|Terrazzo|rosa, verde-escuro, mostarda, cinza|pedaços irregulares médios de terrazzo bem distribuídos sobre branco
+G|Leque retrô|laranja, marrom, creme, rosa|leques de escamas em fileiras, cada um com três arcos de cores
+S|Paciência em manutenção|vermelho, amarelo, rosa|Paciência em manutenção.|chave inglesa com lacinho e nuvenzinhas|Mal Humoradas
+S|Zero vontade|laranja, rosa-claro, vinho|Zero vontade, muito charme.|preguiça de óculos escuros deitada num galho|Engraçadas
+S|Edição limitada|rosa, roxo, dourado|Não me apresse, sou edição limitada.|caracol com concha em espiral brilhante|Engraçadas
+S|Drama com moderação|vinho, rosa, amarelo|Drama com moderação.|máscaras de teatro com coroa de flores|Engraçadas
+S|Meu humor abre às dez|azul-claro, laranja, roxo|Meu humor abre às dez.|despertador sonolento de olhos fechados|Mal Humoradas
+S|Plena e atrasada|rosa-pink, turquesa, amarelo|Linda, plena e atrasada.|sapato de salto correndo com asinhas|Engraçadas
+S|Fofa, porém brava|lilás, vermelho, amarelo|Fofa, porém brava.|gatinha de laço com cara emburrada|Mal Humoradas
+S|Respira e finge costume|verde-menta, coral, creme|Respira e finge costume.|lhama de colar florido, com cara de paisagem|Engraçadas
+S|Acordei tarde|azul-marinho, amarelo, rosa|Sonhei alto, acordei tarde.|lua dormindo de touca entre estrelas|Engraçadas
+S|Só aceito elogio|laranja, pink, branco|Hoje eu só aceito elogio.|espelho de mão com flores e brilhos|Engraçadas
+S|Feita de sol|amarelo, laranja, rosa|Feita de sol e teimosia.|sol sorridente de raios em camadas de cores|Frases Inspiradoras
+S|Menos pressa|verde, pêssego, marrom|Menos pressa, mais café.|tartaruga carregando uma xícara no casco|Engraçadas
+P|Bum|azul, laranja, amarelo, branco|BUM!|bomba redonda de pavio aceso com faíscas
+P|Eita|vermelho, amarelo, azul-claro|EITA!|par de olhos arregalados com sobrancelhas levantadas
+P|Oxe|laranja, turquesa, amarelo|OXE!|chapéu de couro com estrela e pontos de interrogação
+P|Uau|rosa-pink, amarelo, azul|UAU!|boca aberta de batom vermelho com brilhos
+P|Opa|verde, amarelo, vermelho|OPA!|mão acenando com linhas de movimento
+P|Nhac|vermelho, amarelo, verde|NHAC!|hambúrguer mordido com migalhas voando
+P|Zzz|azul-marinho, lilás, amarelo|ZZZ...|lua com touca de dormir e nuvens
+P|Tchan|roxo, amarelo, rosa|TCHAN!|cartola de mágico com estrelas saindo
+P|Ufa|azul-claro, laranja, branco|UFA!|ventilador soprando uma nuvenzinha de vento
+P|Bora|amarelo, vermelho, preto|BORA!|tênis correndo com linhas de velocidade
+K|Chá de bolinhas|bege, marrom, rosa, azul-escuro|carinha sorridente de olhos redondos e bochechas rosa, num fundo solto bege, com bolinhas marrons de tapioca embaixo|copo de chá de bolinhas com canudo e a mesma carinha dormindo
+K|Morango com leite|rosa, vermelho, branco|carinha feliz de bochechas coradas num fundo solto rosa, com morangos em fila embaixo|caixinha de leite com um morango
+K|Matcha sonolento|verde-matcha, creme, rosa|carinha dormindo com bochechas rosa num fundo solto verde-matcha, com espuma creme em cima|tigela de matcha com batedor de bambu
+K|Mel e abelhinha|amarelo-mel, marrom, rosa|carinha sorridente num fundo solto amarelo-mel que escorre em gotas, com favos embaixo|abelhinha de bochechas rosa
+K|Leite e biscoito|creme, marrom, azul-claro|carinha com a língua de fora num fundo solto creme, com biscoitos de gotas em fila embaixo|biscoito mordido sorridente
+K|Nuvenzinha|azul-claro, branco, rosa, amarelo|carinha dormindo numa nuvem fofa azul-claro, com gotinhas embaixo|sol pequeno e sorridente saindo de outra nuvem
+K|Sorvete napolitano|marrom, rosa, creme|carinha piscando num fundo solto em três camadas de sorvete que escorrem, com confeitos|casquinha de sorvete com cereja
+K|Abacatinho|verde-claro, verde-escuro, marrom|carinha tímida de bochechas verdes num fundo solto de abacate, com o caroço como nariz grande|metade de abacate de bracinhos abertos
+K|Sapinho|verde, rosa, amarelo|cara de sapo de olhos saltados e bochechas rosa num fundo solto verde, com vitórias-régias embaixo|flor de lótus rosa sobre uma folha
+K|Ursinho de café|marrom, bege, preto, rosa|cara de urso com orelhas redondas e focinho bege num fundo solto marrom, com grãos de café em fila embaixo|patinha segurando um grão de café
+K|Panda no bambu|preto, branco, verde, rosa|cara de panda com bochechas rosa, com folhas de bambu dos lados|três hastes de bambu com folhas
+K|Raposinha|laranja, branco, preto, verde|cara de raposa dormindo, de bochechas brancas, num fundo solto laranja, com folhinhas embaixo|rabo de raposa enrolado com uma flor
+R|Moça de franja magenta|magenta, laranja, preto, verde-azulado|rosto feminino de linhas pretas simples, um olhar de lado, sombra verde-azulada, bochechas redondas laranja e boca laranja|cabelo magenta liso em bloco, com franja em curva
+R|Moça da faixa|amarelo-ouro, verde-azulado, vermelho, preto|rosto feminino de linhas pretas, olho semicerrado, bochecha redonda e boca vermelha|cabelo amarelo-ouro com faixa verde-azulada de nó
+R|Olhos fechados e coroa de flores|preto, vermelho, rosa, turquesa|rosto sereno de olhos fechados com cílios longos e boca em coração vermelho|cabelo em linhas pretas trançadas com coroa de flores coloridas
+R|Cabelo de ondas|preto, vermelho, turquesa|rosto de lado, um olho fechado visível e boca em coração|cabelo comprido em ondas de linhas pretas com duas margaridas grandes
+R|Menina do quimono azul|azul-royal, azul-claro, branco, rosa|rosto delicado de olhos fechados, pintinhas e bochechas rosa|cabelo azul-claro com risquinhos brancos e gola cruzada azul de florzinhas
+R|Menino do cachecol|azul-marinho, branco, laranja, rosa|rosto sorridente de olhos fechados e bochechas rosa|cabelo azul-marinho espetado com risquinhos brancos e cachecol azul de estrelinhas
+R|Gatinha de gola|verde-água, preto, laranja, branco|cara de gato piscando, focinho pequeno e bigodes|orelhas e testa verde-água com risquinhos e gola verde de folhas
+R|Moça de óculos florido|preto, vermelho, branco|rosto sorridente com óculos escuros enormes de moldura florida e boca pequena|franja de risquinhos pretos com flores vermelhas dos lados
+R|Moça do black power|marrom, terracota, amarelo, verde|rosto de mulher negra de olhos fechados, brincos de argola e batom terracota|cabelo black power volumoso cheio de flores e folhas
+R|Moça de turbante|laranja, azul-petróleo, amarelo, marrom|rosto de mulher negra de olhar tranquilo e brincos grandes|turbante estampado de formas geométricas com nó no alto
+R|Vovó de coque|cinza, lilás, rosa, dourado|rosto de senhora sorrindo de olhos fechados, com óculos redondos|cabelo cinza em coque com flores lilás
+R|Homem de barba florida|marrom, verde, laranja, azul|rosto masculino de olhos fechados e bigode|barba cheia com flores e folhas entrelaçadas
+R|Rosto de lua|azul-marinho, amarelo, creme|rosto sereno de olhos fechados em forma de lua cheia|cabelo de nuvens azul-marinho com estrelas amarelas
+R|Rosto de sol|amarelo, laranja, terracota|rosto tranquilo em forma de sol, bochechas terracota|raios ondulados como cabelo, em três tons
+R|Sereia|turquesa, coral, roxo, dourado|rosto de sereia de olhos fechados com escamas nas bochechas|cabelo turquesa comprido em ondas, com conchas e estrela-do-mar
+R|Moça das tranças|preto, vermelho, amarelo, marrom|rosto de menina negra sorrindo com bochechas coradas|tranças compridas com contas e laços coloridos
+R|Rosto de linha única|preto, terracota, rosa-claro|dois rostos de perfil feitos com uma linha contínua, que se olham|manchas orgânicas terracota e rosa atrás e um ramo de folhas
+R|Rosto cubista|azul, laranja, amarelo, preto|rosto geométrico metade de frente e metade de perfil, em blocos de cor|formas geométricas e uma flor de linhas pretas
+R|Moça do chapéu|verde-oliva, palha, vermelho, preto|rosto meio coberto por chapéu de aba larga, só um olho e a boca vermelha visíveis|cabelo preto curto e fita vermelha no chapéu com flores
+R|Moça dos cachos ruivos|laranja-queimado, verde, creme, rosa|rosto sardento de olhos fechados, sorriso leve|cabelo ruivo em cachos de espiral com folhinhas e borboletas
+M|Miosótis pintados|azul, verde, amarelo|flores azuis de cinco pétalas com hastes e folhas, em pé e em alturas diferentes
+M|Corações pêssego|pêssego, coral|corações aquarelados um pouco tortos, espalhados
+M|Cerejinhas|vermelho, verde|pares de cerejas com folhas, espalhados e inclinados
+M|Tulipas em fila|rosa-coral, verde|tulipas de folhas compridas em fila, nascendo da base
+M|Margaridas amarelas|amarelo, laranja, verde|flores amarelas redondas com haste e duas folhas, em alturas diferentes
+M|Bolinhas azuis|azul, branco|bolinhas azuis pintadas a pincel, de dois tamanhos, espalhadas
+M|Laços de fita|vermelho, rosa|laços de fita pintados a pincel, de pontas soltas
+M|Limõezinhos|amarelo, verde, branco|limões com folhas e florzinhas brancas, espalhados
+M|Peixinhos de pincel|azul-escuro, azul-claro, coral|peixes simples de pincelada, nadando para lados diferentes
+M|Azeitonas|verde-oliva, verde-escuro, preto|raminhos de oliveira com azeitonas verdes e pretas
+M|Estrelas tortas|mostarda, azul-marinho|estrelas de cinco pontas pintadas à mão, um pouco tortas
+M|Lavandas em pé|roxo, lilás, verde|hastes de lavanda em alturas diferentes, nascendo da base
+M|Morangos silvestres|vermelho, verde, branco|morangos pequenos, flores brancas de contorno e folhas
+M|Pinceladas de folha|verde-escuro, verde-claro, mostarda|raminhos de folhas feitos com uma pincelada por folha
+O|Cogumelos e listras|vermelho-tijolo, mostarda, verde-oliva, rosa-queimado|metade de cima com cogumelos vermelhos, folhas de outono e pontinhos sobre branco; metade de baixo com listras verticais de pontas arredondadas em cinco cores
+O|Folhas e barra terracota|terracota, laranja, verde-oliva, mostarda|ramos altos de folhas em três cores que nascem de uma barra lisa terracota embaixo, com pontinhos soltos em cima
+O|Pílulas de outono|terracota, rosa-queimado, verde-oliva, mostarda|traços verticais arredondados de comprimentos diferentes com folhas de outono entre eles
+O|Faixa rosa e flores|rosa-antigo, azul-royal, branco, preto|faixa horizontal lisa rosa-antigo no meio; acima e abaixo dela, flores rosa de miolo preto e raminhos azul-royal
+O|Faixa mostarda e flores|mostarda, laranja, verde-menta, branco|faixas verticais largas mostarda alternadas com faixas brancas, com flores laranja e raminhos verde-menta nas brancas
+O|Florzinhas e folhas em par|laranja, azul, lilás, verde-escuro|flores de cinco pétalas em fileiras, cada uma com duas folhinhas em cima e duas embaixo
+O|Primavera listrada|rosa, amarelo-claro, verde, azul-claro|metade de cima com tulipas e passarinhos; metade de baixo com listras verticais de pontas arredondadas em tons pastel
+O|Fundo do mar listrado|azul-petróleo, coral, areia, turquesa|metade de cima com peixes e conchas; metade de baixo com ondas em listras de quatro cores
+O|Pomar e xadrez|vermelho, verde, creme|metade de cima com maçãs e peras com folhas; metade de baixo com xadrez largo vermelho e creme
+O|Noite no campo|azul-marinho, amarelo, verde-escuro, branco|barra azul-marinho em cima com estrelas e lua; embaixo, flores silvestres altas sobre branco
+B|Esquilo na trilha|azul-petróleo, laranja, verde-água, vermelho|esquilo em pé, de rabo listrado|Infantil
+B|Gato de festa|verde, coral, azul-marinho, pink|gato andando com chapeuzinho de festa de bolinhas|Pet
+B|Raposa caminhante|salmão, laranja, azul-marinho, turquesa|raposa comprida de pintinhas nas costas|Infantil
+B|Ouriço no jardim|pêssego, azul-royal, pink, verde|ouriço de espinhos pretos preenchidos|Infantil
+B|Coelho saltador|verde-menta, rosa, mostarda, azul-marinho|coelho em pleno salto, de orelhas compridas|Infantil
+B|Urso com flor|azul-claro, terracota, amarelo, verde-escuro|urso sentado cheirando uma flor|Infantil
+B|Cachorro passeando|amarelo, azul-petróleo, coral, verde|cachorro de orelhas caídas com lencinho xadrez|Pet
+B|Capivara tranquila|verde-oliva, laranja, azul-claro, rosa|capivara sentada com um passarinho na cabeça|Infantil
+B|Tatu curioso|terracota, verde, amarelo, azul-marinho|tatu de casco listrado|Infantil
+B|Coruja no galho|roxo, mostarda, verde-água, pink|coruja de peito de escamas desenhadas|Infantil
+B|Lhama florida|pink, turquesa, amarelo, verde-escuro|lhama de manta de pompons|Infantil
+B|Baleia no mar de folhas|azul-royal, coral, turquesa, areia|baleia de barriga listrada|Infantil
+C|Folhas azuis em mosaico|azul-petróleo, azul-claro, areia|folhas ovais grandes em três tons de azul, em várias direções, sobre areia
+C|Trança de folhas|rosa-claro, verde-sálvia, vinho|folhas em espiga bem encaixadas, rosa e verde, com vãos vinho
+C|Gotas compridas|azul-acinzentado, creme, marrom-claro|formas compridas arredondadas que descem de cima e sobem de baixo, alternadas, sobre azul-acinzentado
+C|Ramos rosados|verde-sálvia, rosa-claro, branco|ramos em curva com folhas rosa e bolinhas brancas sobre verde-sálvia
+C|Corações encaixados|verde-sálvia, branco, rosa|corações brancos grandes bem próximos, com um rosa a cada tanto, sobre verde-sálvia
+C|Ovais coloridos|lilás, azul-petróleo, rosa, branco|ovais grandes em três cores, inclinados e espaçados, sobre branco
+C|Fitas diagonais|areia, rosa-claro, marrom-claro|faixas em curva diagonal que alargam e afinam, em três cores
+C|Pedras de rio|cinza, azul-claro, verde-sálvia, branco|pedras arredondadas grandes bem encaixadas, em quatro cores
+C|Vitral de flores|pêssego, lilás, verde-sálvia, branco|flores grandes de cinco pétalas e folhas, divididas em pedaços como vitral, sobre branco
+C|Escamas de peixe|turquesa, azul-petróleo, areia, coral|escamas grandes em fileiras, com uma coral a cada tanto
