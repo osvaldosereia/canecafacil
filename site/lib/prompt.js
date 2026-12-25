@@ -18,6 +18,14 @@ const BASE = [
   "The finish is deliberate and rich, with details that get lighter and sparser toward the ends, and it links the picture and the text into one harmonious composition. Never a lonely thin line used as a decoration or divider.",
 ].join(" ");
 
+// Estampa miúda, espalhada pela faixa inteira: aqui não há figura principal nem cena.
+const PADRAO = [
+  "SCATTERED MINI PATTERN (most important rule): the artwork is a minimalist all-over print of many VERY SMALL separate drawings sprinkled across the WHOLE band, evenly from the left end to the right end and from top to bottom, on a pure white (#FFFFFF) canvas. There is no main subject, no scene, no focal point, no large element and no text.",
+  "SIZE: each drawing is tiny, between 4% and 12% of the canvas height (about 45 to 135 px on a 1120 px high canvas), with a clear mix of small, smaller and minuscule ones. About 60 to 90 drawings in total. At least 75% of the canvas stays empty white.",
+  "PLACEMENT: irregular and airy, like confetti placed by hand: different angles and rotations, uneven but balanced gaps, never in rows, columns, a grid, a wreath or clusters, and never overlapping. Vary the drawings; do not stamp one identical picture.",
+  "EDGES: every drawing is COMPLETE; none touches or is cropped by the canvas edge. No background color, tint, texture, frame or border.",
+].join(" ");
+
 const FRASE = "TEXT: you write the phrase. Study the attached image (or the requested theme) and create ONE short original phrase of 3 to 8 words in natural, correct Brazilian Portuguese, with accents, that fits its subject and emotion perfectly. Make it warm, clever and giftable, not a generic cliché. Never copy, translate or reuse words, names or phrases that appear in the image. Letter it legibly, as part of the design. If the instructions also give an exact text, write it exactly as given too. No other text.";
 
 /**
@@ -50,13 +58,14 @@ export function montarPromptArte({ comandos = [], extra = "", arte, pixels, insp
   const instrucoes = [...comandos, extra]
     .map((t) => String(t || "").trim())
     .filter(Boolean);
+  const estampa = solta === "padrao";
   const partes = [
     "Create ONE flat, print-ready artwork for sublimation printing on a white ceramic 350 ml (11 oz) mug.",
     ...(releitura && inspiracoes > 0 ? [RELEITURA] : []),
-    `FORMAT: a single horizontal wrap-around band, ${pixels.largura} x ${pixels.altura} px, printed at ${formatarCm(arte.largura)} x ${formatarCm(arte.altura)} cm. ${solta === "base" ? "The design spreads along the band and dissolves organically into the white at the left, right and top; it may rest on the bottom edge." : solta ? "The design spreads along the whole band but stays loose on white, never reaching the edges." : "The design fills the whole canvas edge to edge: no border, no frame, no margins painted in, no rounded corners."}`,
+    `FORMAT: a single horizontal wrap-around band, ${pixels.largura} x ${pixels.altura} px, printed at ${formatarCm(arte.largura)} x ${formatarCm(arte.altura)} cm. ${estampa ? "Tiny drawings are sprinkled over the whole band." : solta === "base" ? "The design spreads along the band and dissolves organically into the white at the left, right and top; it may rest on the bottom edge." : solta ? "The design spreads along the whole band but stays loose on white, never reaching the edges." : "The design fills the whole canvas edge to edge: no border, no frame, no margins painted in, no rounded corners."}`,
     "OUTPUT IS ONLY THE ARTWORK: never draw a mug, mockup, hands, table, room, paper sheet, shadows of a product or a preview scene. Never make a collage, contact sheet or several alternative versions.",
-    `HOW THE MUG SHOWS IT: the band wraps around the mug. The left half is seen on one side, the right half on the other side, and both short ends meet behind the handle. ${solta ? "Compose it so each half looks complete and attractive on its own; the two short ends are both plain white, so they join naturally." : "Compose it so each half looks complete and attractive on its own, and the left and right ends join smoothly (continuous background, nothing cut in half at the ends)."}`,
-    solta === "base" ? BASE : solta ? SOLTA : "SAFE AREA: keep faces, main subjects and every letter at least 10 mm away from the left and right ends and 6 mm away from the top and bottom edges. Backgrounds and decorative patterns may run to the edges (bleed).",
+    `HOW THE MUG SHOWS IT: the band wraps around the mug. The left half is seen on one side, the right half on the other side, and both short ends meet behind the handle. ${estampa ? "The sprinkle has the same density everywhere, so every side of the mug looks alike." : solta ? "Compose it so each half looks complete and attractive on its own; the two short ends are both plain white, so they join naturally." : "Compose it so each half looks complete and attractive on its own, and the left and right ends join smoothly (continuous background, nothing cut in half at the ends)."}`,
+    estampa ? PADRAO : solta === "base" ? BASE : solta ? SOLTA : "SAFE AREA: keep faces, main subjects and every letter at least 10 mm away from the left and right ends and 6 mm away from the top and bottom edges. Backgrounds and decorative patterns may run to the edges (bleed).",
     "PRINT QUALITY: crisp clean shapes, rich but printable colors, strong contrast, no tiny details that disappear when printed, no noise, no watermark, no signature, no UI elements.",
     criarFrase ? FRASE : "TEXT: write only the text explicitly requested in the instructions below, spelled exactly as given (Brazilian Portuguese, with accents). If no text is requested, the art has no text at all.",
   ];

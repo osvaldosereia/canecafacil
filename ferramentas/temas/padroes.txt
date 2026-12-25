@@ -1,0 +1,100 @@
+Margaridinhas|D|margaridas brancas de miolo amarelo, botões e folhinhas|vetor chapado de formas simples|amarelo, branco com contorno verde, verde
+Limões sicilianos|D|limões inteiros, metades, folhas e florzinhas de limoeiro|aquarela delicada|amarelo, verde-folha
+Corações de caneta|A|corações cheios, vazados e riscados|rabisco à caneta de traço irregular|vermelho, preto
+Gatinhos pretos|P|gatinhos pretos sentados, esticados e enrolados, novelos e peixinhos|silhueta chapada|preto, coral
+Patinhas e ossinhos|P|patinhas de cachorro, ossinhos e bolinhas|vetor chapado arredondado|marrom, azul-claro
+Salsichinhas|P|cachorros salsicha em várias poses e coleirinhas|cartoon fofo de contorno fino|caramelo, vermelho, preto
+Estrelas e luas|D|estrelas de quatro e cinco pontas, luas crescentes e pontinhos|traço dourado fino e chapado|mostarda, azul-noite
+Aviões de papel|I|aviões de papel em vários ângulos com rastros tracejados|line art fino|azul-marinho, vermelho
+Barquinhos|I|barquinhos de papel, ondinhas e âncoras|aquarela leve|azul, vermelho
+Cactos|D|cactos de vários formatos, vasinhos e florzinhas|vetor chapado|verde, terracota, rosa
+Cerejas|D|cerejas em dupla, sozinhas e folhinhas|guache opaco|vermelho-cereja, verde
+Morangos|D|morangos inteiros, cortados e flores brancas|aquarela|vermelho, verde-claro, rosa
+Abacates|D|metades de abacate com caroço, abacates inteiros e folhas|kawaii com rostinhos|verde, marrom
+Melancias|D|fatias triangulares de melancia, sementes e gotinhas|papel recortado|vermelho, verde, preto
+Cajus|D|cajus, castanhas e folhas|xilogravura de cordel|laranja, verde, preto
+Tucanos|P|tucanos, folhas de costela-de-adão e hibiscos|geométrico chapado|preto, laranja, verde
+Araras|P|araras em voo e pousadas, penas soltas|aquarela|azul, amarelo, vermelho
+Capivaras|P|capivaras sentadas, deitadas e com laranja na cabeça, matinhos|cartoon fofo|marrom, laranja, verde
+Abelhas|P|abelhinhas, favos e florzinhas|line art com toques de cor|amarelo, preto
+Borboletas|D|borboletas abertas e de perfil em vários tamanhos|gravura botânica fina|azul, roxo, laranja
+Joaninhas|I|joaninhas, folhas e pontinhos|vetor chapado|vermelho, preto, verde
+Caracóis|I|caracóis de casca colorida, cogumelos e gotas|livro infantil a lápis de cor|lilás, laranja, verde
+Cogumelos|D|cogumelos de chapéus variados e folhas de samambaia|aquarela|vermelho, bege, verde-musgo
+Folhas de eucalipto|D|raminhos de eucalipto, folhas soltas e sementinhas|aquarela|verde-sálvia, verde-acinzentado
+Lavanda|D|raminhos de lavanda, abelhas mínimas e pétalas|aquarela|lilás, verde
+Girassóis|D|girassóis, sementes e folhas|guache|amarelo, marrom, verde
+Tulipas|D|tulipas de várias alturas e folhas curvas|papel recortado|vermelho, rosa, laranja, verde
+Papoulas|D|papoulas abertas, botões e cápsulas|nanquim com mancha de cor|vermelho, preto
+Hibiscos|D|hibiscos e folhas tropicais|retrô anos 70|coral, laranja, verde-água
+Ipês|D|flores de ipê-amarelo, galhinhos e vagens|aquarela|amarelo, marrom
+Vitórias-régias|D|vitórias-régias, flores e sapinhos|geométrico chapado|verde, rosa
+Costela-de-adão|D|folhas de costela-de-adão e brotinhos|line art botânico|verde-escuro
+Conchas|V|conchas, estrelas-do-mar e caramujos|nanquim pontilhado|coral, areia, azul
+Peixinhos|I|peixinhos de vários formatos e bolhas|vetor geométrico|azul, laranja, amarelo
+Baleias|I|baleias, jatos de água e ondinhas|aquarela|azul, turquesa
+Tartarugas marinhas|P|tartarugas marinhas, algas e bolhas|cartoon fofo|verde, turquesa, areia
+Flamingos|P|flamingos em várias poses, penas e folhas|vetor chapado|rosa, coral, preto
+Pinguins|I|pinguins, cachecóis e flocos de neve|kawaii|preto, azul-claro, vermelho
+Raposinhas|P|raposinhas dormindo e em pé, folhas de outono|livro infantil em guache|laranja, marrom, creme com contorno
+Coelhinhos|I|coelhinhos, cenouras e trevos|line art com bochecha rosa|cinza, laranja, verde
+Ouriços|P|ouriços, maçãs e folhas|desenho a lápis|marrom, vermelho
+Corujinhas|I|corujinhas, galhos e estrelas|feltro costurado|roxo, mostarda, turquesa
+Passarinhos no fio|D|passarinhos variados, notas musicais e galhinhos|silhueta chapada|preto, amarelo, vermelho
+Preguiças|P|preguiças penduradas em galhinhos e folhas|cartoon fofo|marrom, verde
+Dinossauros|I|dinossauros variados, ovos e pegadas|cartoon colorido|verde, laranja, azul
+Unicórnios|I|unicórnios, arco-íris e estrelas|kawaii|rosa, lilás, amarelo
+Foguetes e planetas|I|foguetes, planetas com anel, estrelas e meteoros|vetor chapado|azul-marinho, laranja, amarelo
+Astronautas|I|astronautas flutuando, luas e satélites|line art com toques de cor|cinza, vermelho, azul
+Balões de ar|I|balões de ar quente e nuvens|aquarela|coral, azul, amarelo
+Nuvens e gotas|D|nuvens, gotas e raios de sol|papel recortado|azul-claro, cinza, amarelo
+Arco-íris|I|arco-íris de vários tamanhos e nuvenzinhas|boho em tons terrosos|terracota, mostarda, rosa-queimado
+Sóis boho|D|sóis de raios variados e luas|boho de linha|terracota, mostarda
+Montanhas|V|montanhas, pinheiros e sóis|line art geométrico|verde-escuro, cinza
+Acampamento|V|barracas, fogueiras, lanternas e pinheiros|vetor chapado|laranja, verde, marrom
+Trilha|V|botas, mochilas, bússolas e pegadas|rabisco à caneta|marrom, verde, vermelho
+Bicicletas|E|bicicletas, capacetes e rodas|line art fino|preto, vermelho
+Surfe|E|pranchas de surfe, ondas e palmeiras|retrô anos 70|turquesa, laranja, amarelo
+Futebol de botão|E|bolas de futebol, chuteiras, apitos e trofeuzinhos sem escudo de time|vetor chapado|preto, verde, dourado
+Corrida|E|tênis de corrida, cronômetros e raios|geométrico chapado|azul, laranja
+Ioga|E|figuras em poses de ioga, tapetes e flores de lótus|line art de linha contínua|roxo, verde-água
+Balé|E|sapatilhas, laços e tutus|aquarela|rosa, cinza
+Capoeira|E|capoeiristas em movimento e berimbaus|xilogravura de cordel|preto, vermelho
+Violões|D|violões, cavaquinhos, pandeiros e notas|guache|marrom, vermelho, mostarda
+Discos de vinil|D|discos de vinil, fitas cassete e notas|retrô anos 80|preto, rosa, ciano
+Teclas e notas|D|notas musicais, claves e teclinhas de piano|silhueta chapada|preto
+Livros|D|livros abertos, fechados, pilhas e óculos|rabisco colorido|azul, vermelho, mostarda
+Lápis e papel|F|lápis, clipes, borrachas e aviõezinhos|vetor chapado|amarelo, rosa, azul
+Professora|F|maçãs, réguas, giz, globos e estrelas|livro infantil a lápis de cor|vermelho, verde, amarelo
+Saúde|F|estetoscópios, corações, comprimidos e curativos|line art com toques de cor|azul-claro, vermelho
+Odontologia|F|dentinhos sorridentes, escovas e estrelinhas|kawaii|azul, menta
+Veterinária|F|patinhas, estetoscópios, ossinhos e corações|vetor chapado|turquesa, coral
+Costura|F|carretéis, botões, agulhas e tesouras|bordado|vermelho, azul, amarelo
+Tricô|F|novelos, agulhas e meias|feltro e lã|rosa, cinza, mostarda
+Jardinagem|F|regadores, pás, vasinhos e brotos|aquarela|verde, terracota, azul
+Cozinha|F|panelas, colheres de pau, ovos e temperos|rabisco à caneta colorido|vermelho, marrom, verde
+Confeitaria|F|cupcakes, batedores, bolos e granulado|guache|rosa, marrom, menta
+Fotografia|F|câmeras, polaroides e estrelas de brilho|line art fino|preto, amarelo
+Programação|F|janelinhas, cursores, engrenagens e robozinhos sem letras|pixel art|verde, preto, azul
+Construção|F|capacetes, martelos, trenas e tijolos|vetor chapado|amarelo, cinza, laranja
+Direito|F|balanças, martelos de juiz e livros|gravura antiga|bordô, preto
+Grãos de café|D|grãos de café, xícaras e folhas de cafeeiro|aquarela|marrom, verde
+Chás|D|bules, xícaras, sachês e folhas|line art botânico|verde, rosa
+Pães|D|pães franceses, croissants, espigas e rolinhos|guache|dourado, marrom
+Pizzas|D|fatias de pizza, manjericão e tomatinhos|cartoon divertido|vermelho, amarelo, verde
+Sushis|D|sushis, hashis e folhinhas|kawaii|coral, preto, verde
+Sorvetes|D|casquinhas, picolés e granulados|pop art com pontinhos|rosa, menta, amarelo
+Donuts|D|donuts com coberturas variadas e confeitos|vetor chapado|rosa, marrom, azul
+Balas e doces|I|balas, pirulitos e jujubas|3D inflado|rosa, amarelo, azul
+Festa junina|D|bandeirinhas, balões, milhos e fogueirinhas|papel recortado|vermelho, amarelo, azul, verde
+Carnaval|D|máscaras, confetes, serpentinas e sombrinhas de frevo|vetor chapado|roxo, amarelo, verde, vermelho
+Natal delicado|D|pinheirinhos, bolinhas, bengalas doces e estrelas|aquarela|vermelho, verde, dourado
+Inverno|D|gorros, luvas, flocos de neve e xícaras|bordado|azul, vermelho, cinza
+Casinhas|V|casinhas coloridas, árvores e nuvens|livro infantil em guache|coral, amarelo, azul
+Fachadas coloniais|V|casas coloniais brasileiras, igrejinhas e postes|line art com aquarela|azul, amarelo, vermelho
+Azulejinhos|D|azulejos quadradinhos com desenhos diferentes, soltos e girados|azulejo português|azul-cobalto
+Terços e lírios|C|cruzes delicadas, contas de terço, lírios e pombas|line art fino|dourado, azul-claro, verde
+Formas geométricas|D|triângulos, círculos, meias-luas e tracinhos|geométrico memphis|coral, azul, amarelo, preto
+Pinceladas|D|pinceladas curtas, gotas e pontos|guache abstrato|azul-petróleo, terracota, rosa
+Olho grego|D|olhos gregos redondos, gotas e estrelas|vetor chapado|azul-royal, azul-claro, dourado
+Trevos da sorte|D|trevos de quatro folhas, ferraduras e joaninhas|aquarela|verde, vermelho, dourado

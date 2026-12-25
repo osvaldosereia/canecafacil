@@ -255,3 +255,26 @@ test("letra na medida: linhas prontas, sem perder palavra, e bloco dentro do lim
   }
   assert.match(letraNaMedida(["Oi", "Tudo bem?"]), /"Oi"; then "Tudo bem\?"/);
 });
+
+test("fila pronta: cada tema já traz o plano completo, com a frase inteira, e a estampa tem as próprias regras", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { ideiaDaImagem, comandosDaImagem, instrucoesDaArte } = await import("../supabase/functions/caneca-robo/ideias.js");
+  const { montarPromptArte } = await import("../site/lib/prompt.js");
+  const temas = JSON.parse(execFileSync("node", [new URL("../ferramentas/temas/montar.mjs", import.meta.url).pathname], { maxBuffer: 1e8 }));
+  assert.equal(temas.length, 270);
+  const categorias = ["Católicas", "Frases Inspiradoras", "Engraçadas", "Desenhos Diversos", "Amor", "Pet", "Infantil", "Paisagens", "Times e esportes", "Profissões"];
+  for (const t of temas) {
+    const [e] = t.estrategias;
+    assert.equal(andamento([{ ...t, id: "x" }], [])[0].planejar, 0);
+    const sorteio = encomendar({ pedida: { ...t, imagem: "" }, estrategia: e });
+    const ideia = ideiaDaImagem(sorteio, categorias);
+    assert.ok(ideia.categoria && ideia.titulo && ideia.desenho.length < 1500, t.texto);
+    assert.doesNotMatch(JSON.stringify(e) + comandosDaImagem(e.fiel).join(), /undefined|referência:/);
+    if (e.troca === "nada") assert.deepEqual(ideia.textos, e.fiel.textos);
+    else { assert.deepEqual(ideia.campos.map((c) => c.tipo), ["personagem", "nome"]); assert.deepEqual(ideia.textos, [e.fiel.textos[0], e.fiel.nome]); }
+    if (!e.fiel.padrao) continue;
+    const p = montarPromptArte({ comandos: comandosDaImagem(e.fiel), extra: instrucoesDaArte(ideia), arte: { largura: 230, altura: 95 }, pixels: { largura: 2720, altura: 1120 }, solta: "padrao", textoLivre: true });
+    assert.match(p, /SCATTERED MINI PATTERN/);
+    assert.doesNotMatch(p, /ORGANIC EDGES|TYPE SIZE|BOTTOM/);
+  }
+});

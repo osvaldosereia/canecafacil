@@ -142,7 +142,7 @@ export function ideiaDaImagem({ fiel, campos, pessoa }, categorias) {
     campos: normalizarCampos(troca.map((c, i) => ({ ...c, id: `r${i + 1}`, obrigatorio: true, resposta: "ambos", area: null }))),
   };
 }
-export const comandosDaImagem = (f) => [f.assunto, `O que há na referência: ${f.leitura}`, `Técnica: ${f.estilo}`, `Cores: ${f.cores}`, f.textos.length > 0 && `Letras: ${semLetraGrande(f.letras)}`].filter(Boolean);
+export const comandosDaImagem = (f) => [f.assunto, f.leitura && `O que há na referência: ${f.leitura}`, `Técnica: ${f.estilo}`, `Cores: ${f.cores}`, f.textos.length > 0 && `Letras: ${semLetraGrande(f.letras)}`].filter(Boolean);
 /** Arruma as estratégias da IA: sem repetidas nem vazias. */
 export function lerEstrategias(r, quantas) {
   const curto = (v, n) => String(v ?? "").trim().slice(0, n);
@@ -259,6 +259,9 @@ export const ACABAMENTO = [
   "LETTERS: every letter is one complete, solid shape filled edge to edge with a single flat opaque color, like clean vector type. Inside the strokes there is nothing at all: no inline or highlight lines, scratches, cracks, gaps, notches, stains, brush marks, grain, gradient, gloss or bits of background showing through. Smooth, closed, continuous outlines. All letters of a word share the same color and finish. The texture of the art style belongs only to the illustration, never to the letters. Keep empty space around the words: no ray, line, leaf or ornament crosses or touches a letter.",
   "ARTWORK: every figure, object, frame, line and ornament is fully drawn and closed: no missing pieces, broken or interrupted lines, half-erased areas, smudges, stray specks or patchy color. Repeated ornaments are equally complete. Flat areas are even. The organic fade into white at the left, right and top is intended and must look deliberate, never like a printing fault. Prefer few and simple elements, perfectly finished, over many small ones.",
 ].join("\n");
+
+/** O acabamento da estampa miúda: o outro pede poucos elementos e fala de letras. */
+export const ACABAMENTO_DA_ESTAMPA = "FLAWLESS FINISH: the file goes straight to the printer. Every tiny drawing is simple, complete, closed and readable at its small size: few details, clean outlines, solid even colors. No smudges, stray specks, broken lines, half-drawn shapes, letters, numbers or shadows. Everything between the drawings is exact pure white #FFFFFF.";
 
 /** Reparte o texto em linhas parecidas, com a menor linha mais comprida possível. */
 function emLinhas(texto, quantas) {
