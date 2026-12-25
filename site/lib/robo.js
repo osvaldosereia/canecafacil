@@ -29,7 +29,7 @@ export const DOLARES_POR_ARTE = 0.033;
 export const artesPorDia = ({ intervalo, limite }) => Math.min(limite, Math.floor(24 / intervalo));
 
 export const MAX_POR_IDEIA = 20;
-export const MAX_IDEIAS = 500;
+export const MAX_IDEIAS = 2000;
 /** O que a equipe pode dizer de cada tema, tudo opcional: [rótulo, tamanho máximo, exemplo]. */
 export const DETALHES = {
   falta: ["O que não pode faltar", 240, "Ex.: o barco, a vara e o peixe"],

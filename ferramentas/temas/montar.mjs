@@ -55,7 +55,52 @@ const padroes = linhas("padroes").map(([titulo, categoria, motivos, tecnica, cor
     cores, estilo: tecnica, categoria: CATEGORIAS[categoria], tags: ["estampa", "minimalista", "delicada", titulo] },
 }));
 
+/** Canecas de presente: título, nome e mensagem de um lado; do outro, a pessoa que vai ganhar. O cliente troca o rosto (foto) e o nome. */
+const NOMES = {
+  fa: ["Renata", "Patrícia", "Simone", "Adriana", "Luciana", "Vanessa", "Carla", "Débora", "Fernanda", "Tatiane", "Marta", "Cíntia"], ma: ["Ricardo", "Marcelo", "Anderson", "Fábio", "Rogério", "Paulo", "Leandro", "Márcio", "Sérgio", "Eduardo", "Renato", "Wagner"],
+  fj: ["Júlia", "Letícia", "Bruna", "Larissa", "Beatriz", "Camila", "Yasmin", "Rafaela"], mj: ["Lucas", "Gabriel", "Felipe", "Matheus", "Vinícius", "Caio", "Diego", "Thiago"],
+  fc: ["Alice", "Helena", "Valentina", "Lívia", "Cecília"], mc: ["Davi", "Miguel", "Theo", "Bento", "Heitor"], fi: ["Lourdes", "Tereza", "Aparecida", "Neusa", "Odete"], mi: ["Antônio", "Osmar", "Benedito", "Geraldo", "Valdir"],
+};
+const APARENCIAS = { f: ["pele negra e cabelo crespo volumoso", "pele clara e cabelo ruivo ondulado", "pele morena e cabelo castanho comprido", "traços orientais e cabelo preto liso", "pele parda e cabelo cacheado", "pele clara e cabelo loiro curto", "pele negra e tranças"],
+  m: ["pele negra e cabelo crespo curto", "pele clara e cabelo ruivo", "pele morena e cabelo castanho penteado de lado", "traços orientais e cabelo preto liso", "pele parda e cabelo cacheado", "pele clara e cabelo loiro", "pele negra e cabelo com trancinhas"] };
+const GRISALHO = { f: ["pele negra e cabelo crespo grisalho", "pele clara, cabelo branco em coque e óculos", "pele parda e cabelo grisalho curto"], m: ["pele negra, cabelo e barba grisalhos", "pele clara, calvo, de bigode branco", "pele parda, cabelo grisalho e óculos"] };
+const IDADES = { a: ["mulher adulta", "homem adulto"], j: ["moça jovem adulta", "rapaz jovem adulto"], c: ["menina de uns 7 anos", "menino de uns 7 anos"], i: ["senhora idosa", "senhor idoso"] };
+const ESTILOS_DE_PRESENTE = ["Cartoon fofo", "Aquarela", "Vetor chapado", "Livro infantil", "Quadrinhos", "Guache", "Retrô anos 60 e 70", "Papel recortado", "Massinha"];
+const PALETAS = ["coral, amarelo-manteiga e azul-petróleo", "lilás, rosa-claro e verde-sálvia", "azul-marinho, laranja e creme", "terracota, verde-oliva e mostarda", "turquesa, vermelho-cereja e amarelo", "rosa-pink, roxo e laranja-claro", "verde-esmeralda, pêssego e marrom"];
+const contagem = {};
+const daVez = (chave, lista) => lista[(contagem[chave] = (contagem[chave] ?? -1) + 1) % lista.length];
+const presente = ({ titulo, sexo, idade, frase, cena, categoria, tags }, i) => {
+  const s = sexo === "m" ? 1 : 0;
+  const nome = daVez(sexo + idade, NOMES[sexo + idade]);
+  const pessoa = `${IDADES[idade][s]}, ${daVez("jeito" + sexo + (idade === "i"), (idade === "i" ? GRISALHO : APARENCIAS)[sexo])}`;
+  const estilo = daVez("estilo", ESTILOS_DE_PRESENTE);
+  const comFrase = `${titulo}: ${frase.replace(/\.$/, "")}`;
+  const cores = PALETAS[(i * 3 + Math.floor(i / 7)) % PALETAS.length];
+  const [a, b] = Math.floor(i / 2) % 2 ? ["direita", "esquerda"] : ["esquerda", "direita"];
+  return tema({
+    titulo: `${titulo} ${nome}`, estilo, troca: "foto e nome", resumo: `Presente com foto e nome: ${titulo} (${frase})`, detalhes: { falta: `${pessoa}, ${cena}`, estilo, cores, frase: `${titulo} / ${nome} / ${frase}`, posicao: `personagem na ${a} e textos na ${b}` },
+    fiel: { titulo: comFrase.length > 60 ? titulo : comFrase, assunto: pessoa, nome, desenho: `Caneca de presente. Na metade ${a} da faixa, um personagem só: ${pessoa}, ${cena}. Caricatura simpática e carinhosa, cabeça um pouco maior que o corpo, rosto grande, descoberto e bem visível, de frente ou meio perfil, olhando para fora: é nele que entra a pessoa homenageada. Nenhuma outra pessoa na arte. Na metade ${b}, só os textos, num bloco compacto e centralizado: em cima o título, no meio o nome em destaque, embaixo a frase. Dois ou três enfeites mínimos do mesmo tema, bem afastados das palavras. Roupas, objetos, telas e papéis não têm palavras, letras, números nem emblemas. ${FIM}`,
+      textos: [titulo, nome, frase], cores, estilo: estiloDe(estilo), letras: LETRAS[estilo], categoria, tags: [...new Set(["presente", "personalizada", "com foto", "com nome", ...tags])].slice(0, 12) },
+  });
+};
+const minusculo = (t) => t.toLowerCase();
+const DATAS_DA_PROFISSAO = { Professora: "dia dos professores", Enfermeira: "dia da enfermagem", Médica: "dia do médico", Advogada: "dia do advogado", Dentista: "dia do dentista", Veterinária: "dia do veterinário", Psicóloga: "dia do psicólogo", Fisioterapeuta: "dia do fisioterapeuta", Nutricionista: "dia do nutricionista", Farmacêutica: "dia do farmacêutico",
+  Engenheira: "dia do engenheiro", Arquiteta: "dia do arquiteto", Contadora: "dia do contador", Secretária: "dia da secretária", Motorista: "dia do motorista", Caminhoneira: "dia do caminhoneiro", Bombeira: "dia do bombeiro", Eletricista: "dia do eletricista", Fotógrafa: "dia do fotógrafo", "Corretora de imóveis": "dia do corretor de imóveis", Agricultora: "dia do agricultor" };
+// quatro modelos de cada profissão: dois para mulher e dois para homem
+const presentesProfissoes = linhas("presentes-profissoes").flatMap(([ela, ele, ...modelos]) => modelos.map((m, i) => {
+  const [frase, cena] = m.split("~");
+  return { titulo: i % 2 ? ele : ela, sexo: i % 2 ? "m" : "f", idade: "a", frase, cena, categoria: "Profissões", tags: ["profissão", minusculo(ela), minusculo(ele), DATAS_DA_PROFISSAO[ela], "formatura"].filter(Boolean), modelo: i };
+})).sort((a, b) => a.modelo - b.modelo).map(presente);
+const GRUPOS_DE_PRESENTE = { fam: ["Família", ["família"]], ami: ["Amizade", ["amizade", "dia do amigo", "amigo secreto"]], amo: ["Amor", ["amor", "casal", "dia dos namorados"]], tra: ["Colegas de Trabalho", ["trabalho", "colega de trabalho", "amigo secreto da empresa"]], dat: ["Datas comemorativas", ["comemoração"]], hob: ["Hobbies", ["hobby", "aniversário"]] };
+const DATAS_DE_PRESENTE = [[/^(super )?mãe$|futura mamãe|boadrasta|^sogra/i, "dia das mães"], [/^pai(zão)?$|futuro papai|padrasto|^sogro/i, "dia dos pais"], [/^(bis)?av|^v[oó]|^neta|^neto/i, "dia dos avós"], [/madrinha|dinda|padrinho|dindo|afilhad/i, "batizado"], [/anivers/i, "aniversário"], [/formand/i, "formatura"], [/aposentad/i, "aposentadoria"],
+  [/noiv|casamento/i, "casamento"], [/primeira viagem|futur/i, "chá de bebê"], [/aprovad|concursad/i, "aprovação"], [/^mãe de pet|^pai de pet|gateir/i, "pet"], [/eucaristia|catequista/i, "católica"], [/casa nova/i, "casa nova"], [/chefe|líder/i, "dia do chefe"], [/estagi/i, "estágio"], [/boa viagem/i, "viagem"]];
+const presentesPessoas = linhas("presentes-pessoas").map(([titulo, sexo, idade, frase, cena, grupo], i) => {
+  const [categoria, tags] = GRUPOS_DE_PRESENTE[grupo];
+  return presente({ titulo, sexo, idade, frase, cena, categoria, tags: [`para ${minusculo(titulo)}`, ...tags, ...DATAS_DE_PRESENTE.filter(([r]) => r.test(titulo)).map(([, d]) => d)] }, i);
+});
+
 /** Os grupos se alternam na fila, para a loja receber um pouco de cada a cada dia. */
 const grupos = [catolicas, motivacionais, engracadas, padroes];
-const naOrdem = grupos.flatMap((g) => g.map((t, i) => ({ t, lugar: (i + 0.5) / g.length }))).sort((a, b) => a.lugar - b.lugar).map(({ t }) => t);
-console.log(JSON.stringify(naOrdem));
+const alternar = (lista) => lista.flatMap((g) => g.map((t, i) => ({ t, lugar: (i + 0.5) / g.length }))).sort((a, b) => a.lugar - b.lugar).map(({ t }) => t);
+// node montar.mjs presentes: só as canecas de presente; sem nada, as quatro primeiras coleções
+console.log(JSON.stringify(alternar(process.argv[2] === "presentes" ? [presentesProfissoes, presentesPessoas] : grupos)));

@@ -1,0 +1,155 @@
+Mãe|f|a|Meu primeiro lar foi você.|de vestido florido, regando um vaso de onde nascem corações|fam
+Super Mãe|f|a|Dá conta de tudo e ainda dá colo.|de capa vermelha, com mochila infantil, panela e celular nas mãos|fam
+Pai|m|a|Meu herói favorito usa chinelo.|de bermuda e chinelo com capa improvisada de toalha|fam
+Paizão|m|a|Conserta tudo, até o meu dia.|com caixa de ferramentas e um coração remendado na mão|fam
+Irmã|f|j|Minha melhor amiga já veio de fábrica.|sentada no chão com pipoca, almofadas e controle remoto|fam
+Melhor Irmã|f|j|Rouba minhas roupas e ganha meu coração.|usando várias roupas e bolsas ao mesmo tempo, cara de inocente|fam
+Irmão|m|j|Meu parceiro de bagunça desde sempre.|com estilingue, joelho ralado e boné virado|fam
+Melhor Irmão|m|j|Brigamos por tudo, menos por amizade.|disputando o último pedaço de pizza com luva de boxe|fam
+Tia|f|a|Mãe reserva com muito mais doce.|com bolsa cheia de guloseimas caindo|fam
+Tia Preferida|f|a|Colo de mãe e conselho de amiga.|de braços abertos com brinquedos e laço no cabelo|fam
+Tio|m|a|Mestre das piadas sem graça.|com nariz de palhaço e gravata-borboleta, rindo da própria piada|fam
+Tio Preferido|m|a|Ensina tudo o que o pai proíbe.|de skate com pipa e bola debaixo do braço|fam
+Madrinha|f|a|Escolhida com o coração.|segurando um buquê e uma pombinha branca pousada na mão|fam
+Dinda|f|a|Uma segunda mãe que a vida me deu.|com presente enorme de laço e coroa de flores|fam
+Padrinho|m|a|Presente na fé e em cada passo.|de camisa social com vela acesa e ramo de oliveira|fam
+Dindo|m|a|Meu super-herói de batismo.|de camisa social aberta mostrando um coração no peito, capa ao vento|fam
+Amiga|f|j|A família que eu escolhi.|com pulseiras coloridas e um girassol nas mãos|ami
+Melhor Amiga|f|j|Sabe demais para deixar de ser amiga.|fazendo sinal de segredo com o dedo nos lábios e um cadeado na mão|ami
+Amigo|m|j|Rir com você é o melhor remédio.|gargalhando com as mãos na barriga|ami
+Melhor Amigo|m|j|Parceria que não tem prazo.|de punho estendido para um toque, óculos escuros|ami
+Sobrinha|f|c|Pequena no tamanho, gigante no meu coração.|com vestido de tule, varinha de estrela e galochas|fam
+Sobrinha Querida|f|j|Orgulho assim não cabe no peito.|com mochila, livros e tênis coloridos|fam
+Sobrinho|m|c|Meu pequeno grande aventureiro.|com chapéu de explorador, lupa e dinossauro de brinquedo|fam
+Sobrinho Querido|m|j|Puxou o melhor da família: eu.|fazendo pose com espelho e jaqueta jeans|fam
+Afilhada|f|c|Um presente que Deus me confiou.|de vestido branco com flores no cabelo e um passarinho no ombro|fam
+Afilhada Amada|f|j|Vou torcer por você a vida inteira.|com asas de borboleta feitas de papel|fam
+Afilhado|m|c|Meu amor desde o primeiro sorriso.|de suspensório e gravatinha, segurando um balão|fam
+Afilhado Amado|m|j|Voe alto, eu fico na torcida.|com óculos de aviador e avião de papel|fam
+Colega de trabalho|f|a|O expediente é melhor com você.|na mesa com notebook, plantinha e bilhetes coloridos|tra
+Colega Nota 10|f|a|Salva a planilha e o meu dia.|de capa de herói feita de papel, com pasta e celular|tra
+Colega de trabalho|m|a|Sobrevivemos a mais uma reunião juntos.|afrouxando a gravata, crachá sem escrita e sorriso cansado|tra
+Colega Nota 10|m|a|Divide o café e as risadas.|carregando duas xícaras com cuidado exagerado|tra
+Vovó|f|i|Tem cheiro de bolo e de abraço.|de xale tirando um bolo do forno|fam
+Vó|f|i|Seu colo é o meu lugar no mundo.|na cadeira de balanço com novelo e gato|fam
+Vovô|m|i|Cada história sua é um tesouro.|de boina com livro antigo e bengala|fam
+Vô|m|i|Mimar neto é a sua profissão.|com bolsos cheios de balas e um cavalinho de madeira|fam
+Filha|f|j|O melhor capítulo da minha história.|sentada sobre livros, soltando estrelas da mão|fam
+Filha Amada|f|c|Meu coração andando por aí.|pulando numa poça com capa de chuva amarela|fam
+Filho|m|j|Meu maior orgulho tem o seu nome.|no topo de um morro com mochila e braços abertos|fam
+Filho Amado|m|c|Você cresce e o meu amor também.|medindo a altura ao lado de uma girafa de pelúcia|fam
+Neta|f|c|A alegria da casa inteira.|com avental grande demais e colher de pau|fam
+Neta Querida|f|j|Você tem o brilho da família.|com luzinhas enroladas no corpo|fam
+Neto|m|c|O ajudante preferido da casa.|com martelo de brinquedo e capacete|fam
+Neto Querido|m|j|Meu orgulho em forma de gente.|segurando um troféu sem inscrição|fam
+Prima|f|j|Nossas férias dariam um filme.|de óculos de coração, boia e picolé|fam
+Prima Irmã|f|a|Prima de sangue, irmã de alma.|abraçando um álbum de fotos|fam
+Primo|m|j|Cúmplice oficial da família.|com cara de quem aprontou e bola de futebol|fam
+Primo Irmão|m|a|Crescemos juntos e seguimos juntos.|com videogame antigo e pipoca|fam
+Esposa|f|a|Eu escolheria você mil vezes.|de vestido leve num campo de flores|amo
+Minha Esposa|f|a|Meu lugar favorito é ao seu lado.|no sofá com manta e xícara, olhando com carinho|amo
+Marido|m|a|Meu amor, meu amigo, meu abrigo.|segurando um guarda-chuva grande com corações no lugar da chuva|amo
+Meu Marido|m|a|Quem ama deixa o último pedaço.|oferecendo um pedaço de bolo num pratinho|amo
+Namorada|f|j|Com você tudo tem mais cor.|com pincel pintando um arco-íris no ar|amo
+Meu Amor|f|j|Meu melhor acaso.|segurando uma carta com selo de coração|amo
+Namorado|m|j|O melhor match da minha vida.|segurando um celular de onde saem corações|amo
+Meu Amor|m|j|Seu abraço é o meu lugar.|de braços abertos com moletom enorme|amo
+Sogra|f|a|Ganhei um amor e uma segunda mãe.|servindo uma travessa de lasanha|fam
+Sogra Querida|f|i|Mil vezes sorte com você.|com trevo de quatro folhas e avental florido|fam
+Sogro|m|a|Valeu pela confiança e pelo churrasco.|com espeto e avental na churrasqueira|fam
+Sogro Querido|m|i|Ganhei mais um pai nessa história.|com chapéu e vara de pesca no ombro|fam
+Cunhada|f|a|Veio no pacote e virou presente.|saindo de uma caixa de presente com laço na cabeça|fam
+Cunhada Querida|f|j|Quase irmã, sem dividir o quarto.|com travesseiro e pantufas engraçadas|fam
+Cunhado|m|a|Cunhado bom, sim, ele existe.|brilhando como criatura rara sob um holofote|fam
+Cunhado Parceiro|m|a|Primeiro a chegar, último a sair.|com cadeira de praia, caixa térmica e chinelo|fam
+Nora|f|a|A filha que o meu filho me trouxe.|recebendo flores, com cachecol colorido|fam
+Genro|m|a|Aprovado pela sogra, com louvor.|erguendo um carimbo gigante com um coração|fam
+Boadrasta|f|a|Amor que escolheu ficar.|costurando um coração com linha colorida|fam
+Padrasto|m|a|Pai também é quem escolhe amar.|ensinando a soltar pipa, com a linha na mão|fam
+Chefe|f|a|Lidera com firmeza e com coração.|de blazer com bússola na mão e mapa|tra
+Chefe|m|a|Chefe bom a gente reconhece.|regendo com uma batuta, papéis voando como notas|tra
+Vizinha|f|a|A melhor cerca é a amizade.|na janela com bolo e vaso de flores|ami
+Vizinho|m|a|Empresta a furadeira e a amizade.|com furadeira e escada, sorriso prestativo|ami
+Comadre|f|a|Fofoca boa e amizade eterna.|com xícara e mão em concha ao lado da boca|ami
+Compadre|m|a|Amigo que virou família.|com violão e chapéu de palha|ami
+Bisavó|f|i|Raiz forte de uma família inteira.|sentada sob uma árvore com corações no lugar das folhas|fam
+Bisavô|m|i|O dono das melhores histórias.|numa poltrona com rádio antigo e lampião|fam
+Líder|f|a|Inspira mais do que manda.|à frente de um barquinho de papel com luneta|tra
+Estagiária|f|j|Aprendeu rápido e já é indispensável.|correndo com cafés, pastas e crachá sem escrita|tra
+Estagiário|m|j|Hoje o café, amanhã a empresa.|imaginando uma coroa sobre a cabeça, com bandeja de cafés|tra
+Aniversariante|f|j|Mais um ano de brilho seu.|com coroa de papel, bolo e confetes|dat
+Aniversariante|m|j|Não é idade, é nível novo.|soprando velinha com chapéu de festa e controle de videogame|dat
+Aniversariante|f|a|Quem envelhece é vinho. Você brilha.|de vestido de paetê com estrelinhas acesas|dat
+Aniversariante|m|a|Edição limitada, cada ano melhor.|dentro de uma caixa de colecionador com laço|dat
+Aniversariante|f|c|Hoje o reino é todo seu.|com fantasia de princesa sem personagem conhecido e cupcake|dat
+Aniversariante|m|c|Hoje a festa é do capitão!|fantasiado de pirata num barco de caixa de papelão|dat
+Formanda|f|j|Tanto estudo virou conquista.|de beca e capelo segurando o diploma|dat
+Formando|m|j|Acabou o TCC. Começou a vida.|de beca jogando o capelo para o alto|dat
+Formanda|f|a|Nunca é tarde para realizar.|de beca com livros nos braços, emocionada|dat
+Formando|m|a|O diploma é seu, o orgulho é nosso.|de beca com o polegar para cima|dat
+Aposentada|f|i|Segunda-feira? Não conheço mais.|na rede com suco e chapéu de praia|dat
+Aposentado|m|i|Agenda do dia: absolutamente nada.|dormindo numa espreguiçadeira com jornal no colo|dat
+Aposentada|f|a|O despertador se aposentou junto.|jogando um despertador pela janela, feliz|dat
+Aposentado|m|a|Missão cumprida, chefe de si mesmo.|de pantufas e mala de viagem com chapéu|dat
+Noiva|f|a|O sim mais bonito é o seu.|de vestido de noiva e tênis colorido, com buquê|dat
+Noivo|m|a|Disse sim e quase não tremeu.|de terno com flor na lapela, suando e sorrindo|dat
+Madrinha de casamento|f|a|Do pedido ao altar, você comigo.|de vestido longo com lenço e buquê|dat
+Padrinho de casamento|m|a|Testemunha oficial da minha felicidade.|de terno segurando a caixinha das alianças|dat
+Futura mamãe|f|a|O amor já tem batimentos.|grávida com as mãos na barriga e coroa de flores|dat
+Futuro papai|m|a|Treinando as trocas de fralda.|atrapalhado com fralda, mamadeira e ursinho|dat
+Vovó de primeira viagem|f|i|Promovida ao melhor cargo do mundo.|com medalha de coração e sapatinhos de bebê|dat
+Vovô de primeira viagem|m|i|Pronto para estragar com mimos.|com brinquedos transbordando dos braços|dat
+Aprovada|f|j|Valeu cada madrugada de estudo.|jogando tinta colorida para o alto, rosto pintado|dat
+Aprovado|m|j|O impossível pediu desculpas.|com a cabeça raspada pintada de tinta e punho erguido|dat
+Concursada|f|a|Persistiu, passou, brilhou.|em cima de uma montanha de apostilas com bandeira|dat
+Concursado|m|a|A vaga sempre teve o seu nome.|sentado numa cadeira grande como trono, com pasta|dat
+Promovida|f|a|Subiu porque nunca parou.|subindo uma escada de lápis com pasta na mão|tra
+Promovido|m|a|Novo cargo, mesma simplicidade.|carregando caixa de escritório com planta, sorrindo|tra
+Dona de casa nova|f|a|Chave na mão, sonho no lugar.|com chave gigante diante de uma casinha|dat
+Dono de casa nova|m|a|Agora o boleto tem endereço.|sentado em caixas de mudança com luminária na mão|dat
+Boa viagem|f|j|O mundo é grande e você também.|com mala de adesivos sem escrita e passaporte|dat
+Boa viagem|m|j|Vai, mas volta com histórias.|com mochilão, mapa e chapéu|dat
+Primeira Eucaristia|f|c|Jesus mora no seu coração.|de vestido branco com vela e tiara de flores|dat
+Primeira Eucaristia|m|c|Um dia de luz para sempre.|de roupa branca com vela e terço|dat
+Catequista|f|a|Semeia fé com ternura.|com livro aberto de onde saem pombas e flores|dat
+Catequista|m|a|Ensina com a vida.|com livro, violão e cruz de madeira no peito|dat
+Guerreira|f|a|Sua força inspira a gente.|de lenço florido na cabeça e punho erguido, sorrindo|dat
+Boa recuperação|m|a|Volta logo que a bagunça espera.|na poltrona com perna engessada, sino e cobertor|dat
+Rainha do crochê|f|i|Cada ponto tem um pouco de amor.|com manta colorida enorme e agulha|hob
+Rei da pescaria|m|a|O peixe era deste tamanho!|de braços bem abertos no barquinho, com um peixe minúsculo ao lado|hob
+Rei do churrasco|m|a|Mal passado, bem passado e bem falado.|de avental com pegador e fumaça em forma de coração|hob
+Chef de família|f|a|A receita ela conta. O segredo, não.|escondendo um potinho de tempero com piscadinha|hob
+Gamer|m|j|Só mais uma fase, prometo.|de headset numa cadeira gamer com controle|hob
+Gamer|f|j|Respeita a jogadora.|de headset de orelhas de gato, controle na mão, olhar confiante|hob
+Leitora|f|j|Só mais um capítulo.|dentro de uma poltrona feita de livros|hob
+Leitor|m|a|Mora em mil histórias.|lendo sentado num livro que voa como tapete|hob
+Corredora|f|a|Cada quilômetro é uma vitória.|correndo com viseira e medalha no pescoço|hob
+Corredor|m|a|Acordou cedo de propósito.|correndo ao nascer do sol com cara de sono|hob
+Ciclista|m|a|Duas rodas e um mundo inteiro.|pedalando morro abaixo com capacete|hob
+Ciclista|f|a|Pedala e deixa o estresse para trás.|numa bicicleta com cesta de flores e capacete|hob
+Motociclista|m|a|Alma livre, pé na estrada.|numa moto clássica genérica com lenço ao vento|hob
+Motociclista|f|a|Liberdade combina com ela.|numa moto com capacete debaixo do braço e jaqueta|hob
+Craque|m|j|Joga bola melhor na conversa.|de chuteira equilibrando a bola na cabeça, uniforme sem escudo|hob
+Craque|f|j|Dona do campo e da bola.|chutando a bola com rabo de cavalo ao vento, uniforme sem escudo|hob
+Mãe de planta|f|a|Conversa com todas e elas respondem.|rodeada de vasos, abraçando uma costela-de-adão|hob
+Pai de planta|m|a|A selva é aqui na sala.|com regador e chapéu entre folhas enormes|hob
+Mãe de pet|f|a|Meu filho tem quatro patas.|beijada por um cachorro caramelo|hob
+Pai de pet|m|a|Manda em casa, menos no cachorro.|no cantinho do sofá, ocupado inteiro por um cachorro grande|hob
+Gateira|f|a|Funcionária do mês dos gatos.|com gatos no ombro, na cabeça e no colo|hob
+Gateiro|m|a|O gato deixa ele morar lá.|servindo ração numa bandeja a um gato com coroa|hob
+Viajante|f|a|Coleciona lugares e saudades.|sentada na mala diante de um globo florido|hob
+Campista|m|a|Wi-Fi fraco, conexão forte.|com violão ao lado de barraca e fogueira|hob
+Violeiro|m|a|Toca a viola e o coração da gente.|de chapéu dedilhando uma viola caipira|hob
+Cantora|f|j|A voz que alegra qualquer lugar.|com microfone antigo e notas coloridas em volta|hob
+Bailarina|f|c|Dança como quem conversa com o vento.|de tutu na ponta dos pés|hob
+Musa fitness|f|a|Treino pago, coxinha liberada.|com halter numa mão e coxinha na outra|hob
+Maromba|m|a|Hoje é dia de perna, infelizmente.|de braços enormes e pernas fininhas, sorriso sem graça|hob
+Rainha do café|f|a|Primeiro o café, depois o bom-dia.|com coroa e uma xícara enorme abraçada|hob
+Maratonista de séries|f|j|Próximo episódio em 3, 2, 1.|embrulhada na manta com balde de pipoca e olhos arregalados|hob
+Surfista|m|j|A onda dele é ser feliz.|com prancha debaixo do braço e sol ao fundo|hob
+Skatista|m|j|Cai sete vezes, anda oito.|no ar com o skate, capacete e joelheiras|hob
+Costureira|f|i|Costura panos e remenda corações.|na máquina de costura com fita métrica no pescoço|hob
+Cervejeiro|m|a|Brinda até à quarta-feira.|erguendo um caneco com espuma, avental de couro|hob
+Artista|f|a|Onde ela toca, nasce cor.|com macacão manchado de tinta e tela colorida|hob
+Karaokê|m|a|Desafina com muita emoção.|de joelhos com microfone e gravata na testa|hob
+Mestre da gambiarra|m|a|Fita, arame e muita fé.|orgulhoso ao lado de um ventilador remendado com fita|hob

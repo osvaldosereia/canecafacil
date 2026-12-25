@@ -46,6 +46,8 @@ async function perguntar({ texto, esquema }: Pergunta, { imagem, inspiracao, out
 }
 
 const TEMAS = "caneca_facil_robo_ideias?select=*&order=criada_em,id";
+/** Só o que decide de quem é a vez: com milhares de temas, os planos inteiros pesariam em cada chamada. */
+const FILA = "caneca_facil_robo_ideias?select=id,quantas,ativa&order=criada_em,id";
 const ARTES_DOS_TEMAS = "caneca_facil_robo?select=pedida,situacao,estrategia:sorteio->estrategia->>id&pedida=not.is.null&order=criado_em.desc,id";
 const RECENTES = "caneca_facil_robo?select=id,situacao,sorteio,titulo:ideia->>titulo,desenho:ideia->>desenho&order=criado_em.desc&limit=80";
 
@@ -112,14 +114,15 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
       banco(RECENTES),
       banco("caneca_facil_ajustes?select=dados&id=eq.1"),
       banco("caneca_facil_artes?select=id,titulo,modelo,excluida_em&order=criado_em.desc&limit=200"),
-      bancoTudo(TEMAS),
+      bancoTudo(FILA),
       bancoTudo(ARTES_DOS_TEMAS),
       banco("caneca_facil_pedidos?select=itens&teste=is.false&order=criado_em.desc&limit=100"),
     ]);
     const recentes = todas.filter((r: Pedido) => r.id !== id);
     const config = normalizarConfig(ajustes?.dados);
     const categorias = categoriasDaLoja(ajustes);
-    let pedida = proximaIdeia(ideias, pedidas);
+    const daVez = proximaIdeia(ideias, pedidas);
+    let pedida = daVez && andamento(await banco(`${TEMAS}&id=eq.${daVez.id}`), pedidas)[0];
     if (!pedida) throw new Error("A lista de temas está vazia.");
     if (!proximaEstrategia(pedida)) pedida = await planejarTema(pedida.id, opcoes, pedidas, recentes);
     const estrategia = pedida && proximaEstrategia(pedida);
@@ -166,7 +169,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     const pixels = pixelsDaArte(medidas.largura, medidas.altura);
     const estampa = sorteio.fiel?.padrao === true;
     const pedidoDaArte = {
-      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia, estampa), arte: medidas, pixels, solta: estampa ? "padrao" : "base", textoLivre: !ideia.textos.length, ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + "\n\n" + letraNaMedida(ideia.textos) + "\n\n" + (estampa ? ACABAMENTO_DA_ESTAMPA : ACABAMENTO),
+      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia, estampa), arte: medidas, pixels, solta: estampa ? "padrao" : "base", textoLivre: !ideia.textos.length, ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + "\n\n" + letraNaMedida(ideia.textos, ideia.campos.find((c: Pedido) => c.tipo === "nome")?.atual as string) + "\n\n" + (estampa ? ACABAMENTO_DA_ESTAMPA : ACABAMENTO),
       size: pixels.tamanho, output_format: "webp", output_compression: 95, background: "opaque", n: 1,
     };
     const r = inspiracao ? await openai("images/edits", await comInspiracao(pedidoDaArte, inspiracao)) : await openai("images/generations", pedidoDaArte);
@@ -212,7 +215,7 @@ async function criar(pedido: Pedido, req: Request) {
   }
   // o servidor às vezes corta uma criação no meio: sem isto ela ficava "criando" para sempre, e o tema não voltava para a fila
   await banco(`caneca_facil_robo?situacao=eq.criando&criado_em=lt.${new Date(Date.now() - 15 * 60e3).toISOString()}`, { situacao: "falhou", motivo: "Demorou demais e foi interrompida" }, "PATCH");
-  const [ideias, artes] = await Promise.all([bancoTudo(TEMAS), bancoTudo(ARTES_DOS_TEMAS)]);
+  const [ideias, artes] = await Promise.all([bancoTudo(FILA), bancoTudo(ARTES_DOS_TEMAS)]);
   if (!proximaIdeia(ideias, artes)) {
     if (pedido.agora === true) throw new Erro(409, "Não há tema na fila. Inclua um tema ou aumente a quantidade de artes.");
     return { id: null }; // sem tema, o robô espera

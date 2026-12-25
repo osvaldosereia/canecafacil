@@ -288,3 +288,23 @@ test("sem texto e com uma figura só: figura na esquerda e cenário até o fim d
   assert.match(texto, /FIGURA SÓ/); assert.doesNotMatch(texto, /segunda pose ou/);
   assert.match(montarPromptArte({ arte: { largura: 230, altura: 95 }, pixels: { largura: 2720, altura: 1120 }, solta: "base" }), /HANDLE ENDS[^\n]*Never a straight vertical line/);
 });
+
+test("canecas de presente: título, nome e frase; o cliente troca a foto e o nome, e o nome aparece mais", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { ideiaDaImagem, letraNaMedida } = await import("../supabase/functions/caneca-robo/ideias.js");
+  const temas = JSON.parse(execFileSync("node", [new URL("../ferramentas/temas/montar.mjs", import.meta.url).pathname, "presentes"], { maxBuffer: 1e8 }));
+  assert.equal(temas.length, 295);
+  assert.equal(new Set(temas.map((t) => t.texto)).size, 295);
+  const categorias = ["Profissões", "Família", "Amizade", "Amor", "Colegas de Trabalho", "Datas comemorativas", "Hobbies"];
+  for (const t of temas) {
+    const [e] = t.estrategias;
+    const ideia = ideiaDaImagem(encomendar({ pedida: { ...t, imagem: "" }, estrategia: e }), categorias);
+    assert.ok(ideia.categoria && ideia.desenho.length < 1500 && ideia.titulo.length <= 60, t.texto);
+    assert.deepEqual(ideia.campos.map((c) => c.tipo), ["personagem", "nome"]);
+    assert.ok(ideia.textos.length === 3 && ideia.textos[1] === e.fiel.nome, t.texto);
+    assert.ok(ideia.tags.includes("com foto"));
+    assert.doesNotMatch(JSON.stringify(t), /undefined/);
+    assert.match(letraNaMedida(ideia.textos, e.fiel.nome), new RegExp(`Only the name "${e.fiel.nome}" is taller`));
+  }
+  assert.doesNotMatch(letraNaMedida(["Oi", "Ana"], "Ana"), /is taller/);
+});

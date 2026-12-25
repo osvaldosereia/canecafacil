@@ -49,7 +49,8 @@ globalThis.fetch = async (endereco, { method, body }) => {
   if (method === "POST" && body.startsWith("[")) { const ls = JSON.parse(body).map((l) => ({ id: crypto.randomUUID(), ativa: true, ...l })); tabelas[nome].push(...ls); return Response.json(ls); }
   if (method === "POST") { const l = { id: crypto.randomUUID(), dono: false, senha: null, ...JSON.parse(body) }; tabelas[nome].push(l); return Response.json([l]); }
   if (nome.endsWith("sessoes") && method === "GET") return Response.json(achadas.map((s) => ({ pessoa: tabelas.caneca_facil_equipe.find((p) => p.id === s.pessoa) })));
-  return Response.json(achadas);
+  const desde = Number(url.searchParams.get("offset") || 0);
+  return Response.json(achadas.slice(desde, desde + Number(url.searchParams.get("limit") || 1000)));
 };
 await import("../supabase/functions/caneca-admin/index.ts");
 const pedir = async (corpo, origem = "https://www.canecafacil.com.br") => {
@@ -162,7 +163,7 @@ test("robô: imagem de inspiração entra na fila, fica no bucket privado e some
   assert.deepEqual([arquivos[1][0], arquivos[1][2].length], ["DELETE", 1]);
   // o que já virou arte não ocupa lugar na fila; o que ainda espera, sim
   const antes = [tabelas.caneca_facil_robo_ideias, tabelas.caneca_facil_robo];
-  tabelas.caneca_facil_robo_ideias = Array.from({ length: 500 }, (_, i) => ({ id: "t" + i, quantas: 1, ativa: true, estrategias: [] }));
+  tabelas.caneca_facil_robo_ideias = Array.from({ length: 2000 }, (_, i) => ({ id: "t" + i, quantas: 1, ativa: true, estrategias: [] }));
   const cheia = await pedir({ acao: "robo_imagem", sessao, imagem: jpg });
   assert.ok(cheia.status === 400 && /fila está cheia/.test(cheia.dados.erro));
   tabelas.caneca_facil_robo = [{ id: "a", pedida: "t0", situacao: "pronta" }];

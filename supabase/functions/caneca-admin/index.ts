@@ -154,6 +154,9 @@ async function mudar(pedido: Pedido, pessoa: Pessoa) {
 }
 
 // ---------- robô que cria artes ----------
+/** O tema sem o plano detalhado do ilustrador, que a tela não mostra e que pesa quando a fila é longa. */
+const enxuto = ({ leitura: _l, estrategias, ...i }: Pedido) => ({ ...i, estrategias: (estrategias as Pedido[]).map(({ fiel: _f, ...e }) => e) });
+
 async function robo() {
   const [[ajustes], linhas, ideias, pedidas] = await Promise.all([
     banco("caneca_facil_robo_ajustes?select=ligado,opcoes,acelerado_ate"),
@@ -164,7 +167,7 @@ async function robo() {
   const prontas = linhas.filter((l: { situacao: string }) => l.situacao === "pronta").map((l: { id: string }) => l.id);
   const artes = prontas.length ? await banco(`caneca_facil_artes?select=id,titulo,categoria,tags,modelo,excluida_em&id=in.(${prontas.join(",")})`) : [];
   const links = await linksDasArtes(ideias.map((i: { imagem?: string }) => i.imagem).filter(Boolean)).catch(() => ({} as Record<string, string>));
-  return { ajustes: { ...ajustes, opcoes: normalizarOpcoes(ajustes?.opcoes) }, ideias: andamento(ideias, pedidas).map((i: Pedido) => (i.imagem ? { ...i, imagem: links[i.imagem as string] ?? "#" } : i)),
+  return { ajustes: { ...ajustes, opcoes: normalizarOpcoes(ajustes?.opcoes) }, ideias: andamento(ideias, pedidas).map(enxuto).map((i: Pedido) => (i.imagem ? { ...i, imagem: links[i.imagem as string] ?? "#" } : i)),
     itens: linhas.map((l: { id: string }) => ({ ...l, arte: artes.find((a: { id: string }) => a.id === l.id) ?? null })) };
 }
 

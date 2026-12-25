@@ -270,6 +270,21 @@ function filaDeImagens(quantas) {
   el("label", { class: "botao-arquivo escolher" }, "Escolher imagens", escolher), previa, quantas("Artes de cada imagem", 1), el("div", { class: "botoes" }, botao));
 }
 
+/** Uma lista longa em partes, para a tela não travar com milhares de temas. */
+function aosPoucos(itens, desenhar, porVez = 50) {
+  const caixa = el("div", { class: "aos-poucos" });
+  const mais = el("button", { type: "button", onclick: () => mostrar() });
+  const mostrar = () => {
+    const vistos = caixa.querySelectorAll(":scope > .gente").length;
+    mais.remove();
+    caixa.append(...itens.slice(vistos, vistos + porVez).map(desenhar));
+    const faltam = itens.length - vistos - porVez;
+    if (faltam > 0) { mais.textContent = `Mostrar mais (faltam ${faltam})`; caixa.append(mais); }
+  };
+  mostrar();
+  return caixa;
+}
+
 function temasDoRobo(ideias) {
   const quantas = (rotulo, valor) => el("label", { class: "campo quantas" }, rotulo, el("input", { name: "quantas", type: "number", min: 1, max: MAX_POR_IDEIA, value: valor, required: true, inputmode: "numeric" }));
   const campos = (i = {}) => i.imagem ? [
@@ -321,8 +336,8 @@ function temasDoRobo(ideias) {
       e.preventDefault();
       comBotao(e.submitter, mandar({ acao: "robo_ideia_nova", ...ler(e.target) }, "Tema na fila. As estratégias aparecem em um ou dois minutos."));
     } }, ...campos(), el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Incluir tema")))),
-    ...ideias.filter((i) => i.situacao !== "completa").map(linha),
-    prontos.length > 0 && modo("prontos", false, `Já criados (${prontos.length})`, ...prontos.map(linha)));
+    aosPoucos(ideias.filter((i) => i.situacao !== "completa"), linha),
+    prontos.length > 0 && modo("prontos", false, `Já criados (${prontos.length})`, aosPoucos(prontos, linha)));
   // enquanto a IA pensa, troca só o pedaço das estratégias: o que a pessoa está escrevendo fica como está
   const esperar = async (vezes) => {
     await new Promise((ok) => setTimeout(ok, 8000));
