@@ -1,6 +1,6 @@
 // Robô de artes: de hora em hora cria uma caneca sozinho. Fica à parte das outras funções: se parar, o site segue normal.
 // 0. planejar: a IA analisa cada tema da equipe e traça uma estratégia para cada arte pedida.
-// 1. criar: o relógio do banco chama; pega a próxima estratégia; a IA propõe, escolhe a melhor proposta, desenha (ideias.js). Toda arte entra escondida: quem põe na loja é o dono, no admin.
+// 1. criar: o relógio do banco chama; pega a próxima estratégia; a IA propõe, escolhe a melhor proposta, desenha (ideias.js). A arte pronta já aparece na loja: o dono tira, no admin, a que não gostar.
 // 2. pendentes e concluir: o robô do GitHub (robo/acabar.mjs) faz as fotos e o vídeo da caneca e guarda tudo.
 
 import { PADRAO, pixelsDaArte } from "../../../site/lib/medidas.js";
@@ -267,7 +267,7 @@ async function concluir(pedido: Pedido) {
   if (!jaExiste) {
     await banco("caneca_facil_artes", {
       id, titulo: ideia.titulo, categoria: ideia.categoria, tags: ideia.tags, medidas: ideia.medidas, comandos: sorteio.comandos, extra: instrucoesDaArte(ideia, Boolean(sorteio.padrao || sorteio.arrumada)),
-      personalizar: ideia.campos, mockup_dir: Boolean(pedido.mockup_dir), video, fotos_loja: caminhos, modelo: false,
+      personalizar: ideia.campos, mockup_dir: Boolean(pedido.mockup_dir), video, fotos_loja: caminhos, modelo: true, // o dono pediu: já nasce publicada, e ele tira do site a que não gostar
     });
   }
   await banco(`caneca_facil_robo?id=eq.${id}`, { situacao: "pronta" }, "PATCH");

@@ -6,7 +6,7 @@ import { MAX_TOTAL } from "../../../site/lib/medidas.js"; // o mesmo teto que o 
 import { erroNasRespostas, montarPersonalizacao, normalizarCampos } from "../../../site/lib/modelo.js";
 import { resumir, ajustarQtd } from "../../../loja/carrinho.js";
 import { MAX_ARTES, conferirDados } from "../../../loja/pedido.js";
-import { Erro, atender, banco, chaveOpenAI, conexao, contar, env, guardarArte, linksDasArtes, sortear, texto } from "../_comum/base.ts";
+import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, guardarArte, linksDasArtes, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente } from "../_comum/email.ts";
 
 const MODELO_IA = "gpt-image-2.6-flare";
@@ -40,7 +40,7 @@ const EXEMPLOS = [
 type Modelo = { id: string; titulo: string; categoria: string; tags: string[]; personalizar: unknown; medidas: { largura: number; altura: number }; arte: string; miniatura: string | null; fotos?: string[] };
 
 async function lerModelos(): Promise<Modelo[]> {
-  const linhas = await banco("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,medidas,fotos:fotos_loja&modelo=is.true&excluida_em=is.null&order=criado_em.desc&limit=1000");
+  const linhas = await bancoTudo("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,medidas,fotos:fotos_loja&modelo=is.true&excluida_em=is.null&order=criado_em.desc,id");
   if (!linhas.length) return EXEMPLOS;
   return linhas.map((l: Modelo) => ({ ...l, medidas: l.medidas ?? { largura: 210, altura: 95 }, arte: `${l.id}/arte.webp`, miniatura: `${l.id}/miniatura.webp` }));
 }

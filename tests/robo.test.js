@@ -224,7 +224,7 @@ test("criar: só o relógio chama, respeita o limite do dia e usa a qualidade lo
   assert.equal(linha.situacao, "falhou");
 });
 
-test("concluir: só com o crachá do nosso repositório; guarda vídeo e campos, escondida até liberar", async () => {
+test("concluir: só com o crachá do nosso repositório; guarda vídeo e campos, e já entra publicada", async () => {
   linha = { id: ID, situacao: "gerada", tentativas: 0, sorteio: { comandos: ["a"] }, ideia: { titulo: "T", categoria: "Pet", tags: ["pet"], desenho: "d", textos: [], medidas: { largura: 230, altura: 95 }, campos: [{ id: "r1", tipo: "nome" }] } };
   const pecas = { acao: "concluir", id: ID, mockup: WEBP, mockup_dir: WEBP, miniatura: WEBP, fotos: [WEBP, WEBP], video: MP4 };
   for (const errado of [{ repository: "outro/canecafacil" }, { aud: "outra" }, { exp: 1 }, { event_name: "pull_request" }]) {
@@ -235,7 +235,7 @@ test("concluir: só com o crachá do nosso repositório; guarda vídeo e campos,
   assert.equal((await pedir({ acao: "pendentes", cracha: await cracha() })).dados.itens[0].arte, `${ID}/arte.webp`);
   assert.equal((await pedir({ ...pecas, cracha: await cracha() })).status, 200);
   const gravada = JSON.parse(feitos.find((f) => f.method === "POST" && f.url.endsWith("caneca_facil_artes")).body);
-  assert.equal(gravada.modelo, false);
+  assert.equal(gravada.modelo, true);
   assert.match(gravada.video, /video-.*\.mp4$/);
   assert.equal(gravada.fotos_loja.length, 2);
   assert.equal(gravada.personalizar.length, 1);
