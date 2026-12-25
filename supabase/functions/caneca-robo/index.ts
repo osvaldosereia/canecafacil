@@ -9,7 +9,7 @@ import { normalizarConfig } from "../../../site/lib/acervo.js";
 import { acelerado, andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia, ritmo } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, env, guardarPublico, linksDasArtes } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
-import { ACABAMENTO, comandosDaImagem, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasAreas, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia } from "./ideias.js";
+import { ACABAMENTO, letraNaMedida, comandosDaImagem, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasAreas, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia } from "./ideias.js";
 
 const IMAGEM = { model: "gpt-image-2.6-flare", quality: "low" };
 const CABECA = "gpt-6-luna";
@@ -165,7 +165,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
     const medidas = { ...PADRAO.arte, ...config.arte };
     const pixels = pixelsDaArte(medidas.largura, medidas.altura);
     const pedidoDaArte = {
-      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia), arte: medidas, pixels, solta: "base", textoLivre: !ideia.textos.length, ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + "\n\n" + ACABAMENTO,
+      ...IMAGEM, prompt: montarPromptArte({ comandos: visual.comandos, extra: instrucoesDaArte(ideia), arte: medidas, pixels, solta: "base", textoLivre: !ideia.textos.length, ...(inspiracao ? { inspiracoes: 1, usar: "fiel" } : {}) }) + "\n\n" + letraNaMedida(ideia.textos) + "\n\n" + ACABAMENTO,
       size: pixels.tamanho, output_format: "webp", output_compression: 95, background: "opaque", n: 1,
     };
     const r = inspiracao ? await openai("images/edits", await comInspiracao(pedidoDaArte, inspiracao)) : await openai("images/generations", pedidoDaArte);

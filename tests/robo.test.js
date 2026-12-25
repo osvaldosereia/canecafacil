@@ -241,3 +241,17 @@ test("concluir: só com o crachá do nosso repositório; guarda vídeo e campos,
   assert.equal(linha.situacao, "pronta");
   assert.equal((await pedir({ ...pecas, cracha: await cracha() })).status, 404, "não guarda duas vezes");
 });
+
+test("letra na medida: linhas prontas, sem perder palavra, e bloco dentro do limite", async () => {
+  const { letraNaMedida } = await import("../supabase/functions/caneca-robo/ideias.js");
+  assert.equal(letraNaMedida([]), "");
+  for (const frase of ["Que haja Deus em tudo o que for meu.", "JESUS TE AMA", "OFFLINE", "Never Forget How Amazing You Are"]) {
+    const pedido = letraNaMedida([frase]);
+    const linhas = [...pedido.split(". Each slash")[0].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(linhas.join(" "), frase);
+    const altura = Number(pedido.match(/\((\d+) px/)[1]);
+    assert.ok(altura <= 90 && linhas.length * altura * 1.35 <= 410, frase);
+    assert.ok(Math.max(...linhas.map((l) => l.length)) * altura * 0.6 <= 660, frase);
+  }
+  assert.match(letraNaMedida(["Oi", "Tudo bem?"]), /"Oi"; then "Tudo bem\?"/);
+});

@@ -260,6 +260,35 @@ export const ACABAMENTO = [
   "ARTWORK: every figure, object, frame, line and ornament is fully drawn and closed: no missing pieces, broken or interrupted lines, half-erased areas, smudges, stray specks or patchy color. Repeated ornaments are equally complete. Flat areas are even. The organic fade into white at the left, right and top is intended and must look deliberate, never like a printing fault. Prefer few and simple elements, perfectly finished, over many small ones.",
 ].join("\n");
 
+/** Reparte o texto em linhas parecidas, com a menor linha mais comprida possível. */
+function emLinhas(texto, quantas) {
+  const palavras = texto.split(/\s+/).filter(Boolean);
+  for (let largura = Math.max(...palavras.map((p) => p.length)); ; largura++) {
+    const linhas = [];
+    for (const p of palavras) {
+      const junto = linhas.length ? `${linhas.at(-1)} ${p}` : "";
+      if (junto && junto.length <= largura) linhas[linhas.length - 1] = junto; else linhas.push(p);
+    }
+    if (linhas.length <= quantas) return linhas;
+  }
+}
+
+/**
+ * Só o limite do bloco não bastava: numa arte que era quase só frase, o gerador enchia o lado inteiro.
+ * Aqui vão as linhas prontas e a altura da letra, para caber em 650 x 400 px da faixa de 2720 x 1120.
+ */
+export function letraNaMedida(textos) {
+  if (!textos.length) return "";
+  const letra = Math.min(90, 400 / (1.35 * textos.length));
+  const opcoes = [1, 2, 3, 4, 5, 6].map((n) => {
+    const linhas = textos.map((t) => emLinhas(t, n));
+    const maior = Math.max(...linhas.flat().map((l) => l.length));
+    return { linhas, altura: Math.min(letra, 650 / (0.6 * maior), 400 / (1.35 * linhas.flat().length)) };
+  });
+  const { linhas, altura } = opcoes.reduce((a, b) => (b.altura > a.altura ? b : a));
+  return `EXACT LETTERING LAYOUT (overrides any line count or size written above): ${linhas.map((l) => l.map((x) => `"${x}"`).join(" / ")).join("; then ")}. Each slash is a line break. Capital letters are about ${Math.round(altura / 11.2)}% of the canvas height tall (${Math.round(altura)} px of 1120), all lines close together. This looks small on the canvas and that is what the owner wants, even when the art is only a phrase: the area around the words stays plain white and is not filled with bigger letters.`;
+}
+
 /** O que vai junto dos comandos no prompt da arte. */
 export const instrucoesDaArte = ({ desenho, textos }) => [semLetraGrande(desenho, true),
   textos.length ? `Textos da arte, exatamente assim, uma vez cada, e nenhum outro: ${textos.map((t) => `"${t}"`).join(" e ")}` : "Sem nenhum texto",
