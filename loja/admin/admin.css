@@ -1,7 +1,7 @@
 /* Só o que o admin de pedidos tem a mais; o resto vem de site/style.css. */
 .porta { max-width: 400px; margin: 6vh auto; }
 .porta .primario { margin-top: 1.2rem; }
-.erro { color: var(--perigo); font-weight: 600; margin-top: .8rem; }
+.erro:not(.toast) { color: var(--perigo); font-weight: 600; margin-top: .8rem; }
 .cabeca { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
 .filtros { display: flex; gap: .4rem; overflow-x: auto; padding: 3px; margin: 0 -3px 1rem; }
 .filtros button { flex: none; border-radius: 99px; }

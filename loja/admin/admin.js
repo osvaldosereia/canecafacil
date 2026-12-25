@@ -313,6 +313,7 @@ function temasDoRobo(ideias) {
     return caixa;
   };
   const esperando = ideias.filter((i) => i.situacao === "na fila").reduce((s, i) => s + i.quantas - i.feitas, 0);
+  const prontos = ideias.filter((i) => i.situacao === "completa");
   const cartao = parte("ideias", true, `Fila de criação${esperando ? ` (faltam ${esperando} ${esperando === 1 ? "arte" : "artes"})` : ""}`,
     el("p", { class: "mini" }, "O robô analisa cada imagem ou tema, monta uma estratégia para cada arte e cria uma por vez, alternando entre eles. Com a fila vazia, ele espera."),
     pessoa.dono && modo("imagens", true, "Criar a partir de imagens", filaDeImagens(quantas)),
@@ -320,7 +321,8 @@ function temasDoRobo(ideias) {
       e.preventDefault();
       comBotao(e.submitter, mandar({ acao: "robo_ideia_nova", ...ler(e.target) }, "Tema na fila. As estratégias aparecem em um ou dois minutos."));
     } }, ...campos(), el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Incluir tema")))),
-    ...ideias.map(linha));
+    ...ideias.filter((i) => i.situacao !== "completa").map(linha),
+    prontos.length > 0 && modo("prontos", false, `Já criados (${prontos.length})`, ...prontos.map(linha)));
   // enquanto a IA pensa, troca só o pedaço das estratégias: o que a pessoa está escrevendo fica como está
   const esperar = async (vezes) => {
     await new Promise((ok) => setTimeout(ok, 8000));

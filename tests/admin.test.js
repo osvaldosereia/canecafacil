@@ -160,6 +160,14 @@ test("robô: imagem de inspiração entra na fila, fica no bucket privado e some
   assert.match(arquivos[0][1], /caneca-pedidos\/robo\//);
   await pedir({ acao: "robo_ideia_apagar", sessao, id: t.id });
   assert.deepEqual([arquivos[1][0], arquivos[1][2].length], ["DELETE", 1]);
+  // o que já virou arte não ocupa lugar na fila; o que ainda espera, sim
+  const antes = [tabelas.caneca_facil_robo_ideias, tabelas.caneca_facil_robo];
+  tabelas.caneca_facil_robo_ideias = Array.from({ length: 200 }, (_, i) => ({ id: "t" + i, quantas: 1, ativa: true, estrategias: [] }));
+  const cheia = await pedir({ acao: "robo_imagem", sessao, imagem: jpg });
+  assert.ok(cheia.status === 400 && /fila está cheia/.test(cheia.dados.erro));
+  tabelas.caneca_facil_robo = [{ id: "a", pedida: "t0", situacao: "pronta" }];
+  assert.equal((await pedir({ acao: "robo_imagem", sessao, imagem: jpg })).status, 200);
+  [tabelas.caneca_facil_robo_ideias, tabelas.caneca_facil_robo] = antes;
   chamouRobo = false;
 });
 

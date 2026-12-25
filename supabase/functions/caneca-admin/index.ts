@@ -183,8 +183,10 @@ const idDaIdeia = (v: unknown) => {
   return v;
 };
 
+/** O limite é só do que ainda vai ser criado: o que já terminou não ocupa lugar. */
 async function cabeMais() {
-  if ((await banco("caneca_facil_robo_ideias?select=id")).length >= MAX_IDEIAS) throw new Erro(400, `A lista aceita até ${MAX_IDEIAS} temas. Apague os que já terminaram.`);
+  const [ideias, artes] = await Promise.all([banco("caneca_facil_robo_ideias?select=id,quantas,ativa"), banco("caneca_facil_robo?select=pedida,situacao&pedida=not.is.null&order=criado_em.desc&limit=1000")]);
+  if (andamento(ideias, artes).filter((i: Pedido) => i.situacao !== "completa").length >= MAX_IDEIAS) throw new Erro(400, `A fila está cheia: cabem até ${MAX_IDEIAS} temas esperando. Espere o robô criar alguns ou apague os que não quer mais.`);
 }
 
 /** Um tema com as suas orientações; o robô analisa e planeja em segundo plano. */
