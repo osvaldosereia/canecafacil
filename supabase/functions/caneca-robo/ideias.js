@@ -17,9 +17,9 @@ export const TROCAS = {
 };
 /** Composições que funcionam na faixa da caneca. */
 const JEITOS = [
-  "desenho de um lado, frase do outro em bloco discreto, com respiro em volta",   "cena contínua que corre pela faixa e se desfaz nas pontas", "letras grandes como protagonistas, com poucos desenhos em volta", "um personagem só, muito expressivo, em close",
+  "desenho de um lado, frase do outro em bloco discreto, com respiro em volta",   "cena contínua que corre pela faixa e se desfaz nas pontas", "letras desenhadas com capricho num bloco compacto de um lado, desenho do tema do outro", "um personagem só, muito expressivo, em close",
   "coleção de objetos bem arrumados, como prancha ilustrada", "elementos espalhados como um padrão solto, que rareia nas pontas, com um respiro para o texto", "um detalhe visto bem de perto, de contorno solto",
-  "paisagem ou lugar panorâmico", "pergunta de um lado, resposta do outro", "antes e depois, em duas cenas soltas de cores opostas", "um selo ou emblema de cada lado, como dois rótulos que conversam",
+  "paisagem ou lugar panorâmico", "antes e depois, em duas cenas soltas de cores opostas", "um selo ou emblema de cada lado, como dois rótulos que conversam",
   "dupla ou turma interagindo", "mundo em miniatura", "símbolo simples com muito respiro", "tira de três momentos", "texto e desenho entrelaçados numa forma só",
 ];
 // a IA repete sempre os mesmos nomes: o programa sorteia
@@ -97,9 +97,9 @@ export function pedidoDaImagem({ quantas, categorias, detalhes = {}, opcoes = OP
     texto: [
       `O dono de uma loja brasileira de canecas anexou uma estampa de que gostou. Prepare ${quantas === 1 ? "uma arte" : `${quantas} artes`} de caneca da mesma família. Ele gostou da ideia COMO ELA É: não acrescente mensagem, história, ocasião, nome, frase nem trocadilho.`,
       '"textos": o texto que faz parte da estampa, copiado letra por letra, na ordem de leitura, com as gírias, os erros de propósito e a língua em que está. Um item para cada frase ou bloco inteiro: não separe palavra por palavra nem repita. Texto que é parte de um objeto do desenho (rótulo, placa, tela) também entra. Ficam de fora marca d’água, assinatura, @ de usuário, loja, logotipo e o texto do aplicativo no print. Se a estampa não tem texto, a lista é vazia, e a arte também não terá nenhum. "nome": o nome próprio de pessoa ou de pet que aparece nesse texto como dono da caneca ou homenageado; vazio se não há, e nunca o de santo, de Jesus ou de personagem.',
-      '"assunto": 3 a 8 palavras; chame a figura pelo que ela é (Jesus, Nossa Senhora, gato preto). "leitura": em até 80 palavras, só o que se vê: figura principal, expressão, roupa, outros elementos e o clima, sem falar da pose nem da arrumação. "estilo": a técnica do desenho, em até 25 palavras. "cores": as principais, com nome, e onde estão. "letras": como são as letras (formato, cor, tamanho), ou "sem texto". "categoria": a que serve melhor. "tags": 4 a 8, minúsculas, que o cliente buscaria: assunto, estilo, para quem é.',
+      '"assunto": 3 a 8 palavras; chame a figura pelo que ela é (Jesus, Nossa Senhora, gato preto). "leitura": em até 80 palavras, só o que se vê: figura principal, expressão, roupa, outros elementos e o clima, sem falar da pose nem da arrumação. "estilo": a técnica do desenho, em até 25 palavras. "cores": as principais, com nome, e onde estão. "letras": o formato e a cor das letras, sem falar do tamanho, ou "sem texto". "categoria": a que serve melhor. "tags": 4 a 8, minúsculas, que o cliente buscaria: assunto, estilo, para quem é.',
       `"artes": exatamente ${quantas}. Cada uma é um DESENHO NOVO da mesma ideia, como se o mesmo ilustrador fizesse outra peça da coleção. FICA IGUAL: o assunto, o tipo de figura, a atitude, a graça, a técnica, as cores e o texto. MUDA, sempre: a pose e o ângulo da figura; dois ou três detalhes dela (padrão da roupa, formato do acessório, pelagem, penteado); e a arrumação. Lado a lado com a imagem, ninguém pode dizer que é o mesmo desenho. Símbolos de santo e gestos que são a própria graça da imagem continuam. ${quantas > 1 ? "Uma arte difere da outra pela pose e pela arrumação. " : ""}"titulo": 2 a 4 palavras simples que dizem o que se vê, sem poesia. "muda": em uma linha, para o dono, a pose e os detalhes que mudam. "desenho": em até 110 palavras, para o ilustrador: descreva a pose nova e os detalhes novos com precisão, e o que fica em cada metade da faixa. Não escreva textos entre aspas em "desenho": diga só "o texto" e onde ele fica.`,
-      "ARRUMAÇÃO: a faixa dá a volta na caneca, e a metade esquerda e a direita aparecem em lados diferentes. Nada importante fica bem no meio, porque ali seria visto partido. Com texto: a figura inteira numa metade e o texto na outra. Texto que na imagem está dentro da figura continua dentro dela, e a outra metade recebe só desenho. O texto nunca se repete. Estampa que é só texto: o texto numa metade e os enfeites da imagem, maiores, na outra. Sem texto: a figura numa metade e, na outra, a mesma figura em segunda pose ou os elementos que já existem na imagem, grandes, com a cena ligando os dois lados. Fundo de cor vira uma mancha solta atrás da figura, bem menor que a faixa, longe do topo e das laterais.",
+      "ARRUMAÇÃO: a faixa dá a volta na caneca, e a metade esquerda e a direita aparecem em lados diferentes. Nada importante fica bem no meio, porque ali seria visto partido. Com texto: a figura inteira numa metade e o texto na outra. Texto que na imagem está dentro da figura continua dentro dela, e a outra metade recebe só desenho. O texto nunca se repete. Estampa que é só texto: o texto, pequeno, numa metade e os enfeites da imagem, maiores, na outra. O texto é sempre um bloco compacto, de no máximo 70% da metade em que está, com ampla área vazia em cima, embaixo e dos lados: nenhum enfeite encosta nele. Nunca escreva que o texto é grande. Sem texto: a figura numa metade e, na outra, a mesma figura em segunda pose ou os elementos que já existem na imagem, grandes, com a cena ligando os dois lados. Fundo de cor vira uma mancha solta atrás da figura, bem menor que a faixa, longe do topo e das laterais.",
       BORDAS,
       "Personagem de filme, desenho ou jogo, marca e pessoa famosa viram uma figura original no mesmo clima. Santos e figuras religiosas podem, com respeito e com os seus símbolos.",
       detalhes.frase && `O DONO ESCREVEU A FRASE DESTA ARTE, no lugar da que houver na imagem: "${detalhes.frase}".`,
@@ -142,10 +142,7 @@ export function ideiaDaImagem({ fiel, campos, pessoa }, categorias) {
     campos: normalizarCampos(troca.map((c, i) => ({ ...c, id: `r${i + 1}`, obrigatorio: true, resposta: "ambos", area: null }))),
   };
 }
-export const comandosDaImagem = (f) => [f.assunto, `O que há na referência: ${f.leitura}`, `Técnica: ${f.estilo}`, `Cores: ${f.cores}`, f.textos.length > 0 && `Letras: ${f.letras}`].filter(Boolean);
-/** A letra segue a da imagem, mas sem encher o lado da caneca. */
-export const LETRA_DA_IMAGEM = "TYPE SIZE: the lettering keeps the character it has in the reference, but it must feel composed, with clear empty space around it: the whole text block is no wider than 38% of the canvas width and no taller than 65% of its height. ONE TIME ONLY: the text appears in a single place on the whole canvas. If in the reference it is lettered inside the figure, keep it inside the figure and put no words in the other half; otherwise the figure carries no words.";
-
+export const comandosDaImagem = (f) => [f.assunto, `O que há na referência: ${f.leitura}`, `Técnica: ${f.estilo}`, `Cores: ${f.cores}`, f.textos.length > 0 && `Letras: ${semLetraGrande(f.letras)}`].filter(Boolean);
 /** Arruma as estratégias da IA: sem repetidas nem vazias. */
 export function lerEstrategias(r, quantas) {
   const curto = (v, n) => String(v ?? "").trim().slice(0, n);
@@ -174,9 +171,7 @@ function encomenda({ sorteio, opcoes, irmas }) {
   ];
 }
 
-/** Só quando a letra é a própria arte ela pode ser grande. */
-const deLetra = ({ jeito = "", estilo = "" }) => /letras? (grandes?|como)|entrelaçad|tipogr[aá]f|lettering/i.test(`${jeito} ${estilo}`);
-const TAMANHO_DA_LETRA = 'TAMANHO DO TEXTO: é caneca de loja fina, e não cartaz. O desenho é o protagonista e o texto acompanha, num bloco compacto de no máximo um terço da largura da faixa e metade da altura, com muito respiro em volta. O nome é só um pouco maior que a frase (no máximo o dobro) e tem peso médio, nunca extra grosso. A hierarquia vem do espaço, do contraste e do capricho na letra, não do tamanho. Ao descrever o texto, não escreva "grande", "enorme", "pesado" ou "robusto". Só foge disto a composição em que as letras são a própria arte.';
+const TAMANHO_DA_LETRA = 'TAMANHO DO TEXTO (ordem do dono, vale para todas as artes): é caneca de loja fina, e não cartaz. Todo o texto fica junto, num bloco compacto de um lado só da caneca, e ocupa no máximo 70% da largura e da altura desse lado, sempre com ampla área vazia em cima, embaixo, à esquerda e à direita. O desenho é o protagonista. O nome é só um pouco maior que a frase e tem peso médio, nunca extra grosso. A hierarquia vem do espaço, do contraste e do capricho na letra, não do tamanho. Ao descrever o texto, nunca escreva "grande", "enorme", "pesado" ou "robusto".';
 const LETRA_INTEIRA = "A personalidade vem do formato da letra, nunca do acabamento: preenchimento liso, inteiro e de uma cor só, mesmo quando o desenho é gravura, cordel, vitral, azulejo, aquarela ou papel. Não descreva letra gravada, entalhada, desgastada, carimbada, com cortes, filetes internos, brilho, volume ou textura.";
 
 /** Criador: `PROPOSTAS` canecas completas dentro da estratégia da vez. Pedir várias de uma vez varia muito mais que pedir uma. */
@@ -249,14 +244,25 @@ export function visualDaIdeia(r, sorteio) {
   const visual = { estilo: sorteio.estilo, jeito: sorteio.jeito, cores: curto(r.cores), letras: curto(r.letras) };
   const { outras, ...resto } = sorteio; // a lista não precisa ficar guardada
   return { ...resto, ...visual, comandos: [
-    sorteio.assunto, ESTILOS.find((c) => c.nome === visual.estilo)?.texto ?? visual.estilo, `Composição: ${visual.jeito}`, visual.cores && `Paleta: ${visual.cores}`, visual.letras && `Letras: ${visual.letras}`,
+    sorteio.assunto, ESTILOS.find((c) => c.nome === visual.estilo)?.texto ?? visual.estilo, `Composição: ${semLetraGrande(visual.jeito, true)}`, visual.cores && `Paleta: ${visual.cores}`, visual.letras && `Letras: ${semLetraGrande(visual.letras)}`,
   ].filter(Boolean) };
 }
 
-/** Sem medida, o gerador enche o lado do texto de ponta a ponta. */
-export const tamanhoDoTexto = (visual) => deLetra(visual)
-  ? "TYPE SIZE: lettering leads this design, but keep it composed: generous margins on all sides (at least 12% of the height at top and bottom), clear hierarchy and breathing room between lines."
-  : "TYPE SIZE (very important): refined boutique-gift typography, not a poster or a banner. The illustration is the hero; the text is a compact, elegant block. All the text together fits inside a box no wider than 32% of the canvas width and no taller than 50% of its height, centered in its half. Capital letters of the name: about 13% of the canvas height at most. Capital letters of the phrase: about 6 to 7% of the canvas height. Medium or regular weight, never extra bold, with comfortable line spacing. Leave wide empty space all around the block: a small text with lots of air is correct, do not enlarge it to fill the space.";
+/**
+ * O dono quer o texto em no máximo 70% de um lado (35% da faixa), com respiro nos quatro lados.
+ * O gerador passa do que se pede, então o alvo é menor que o limite.
+ */
+export const TAMANHO_DO_TEXTO = [
+  "TYPE SIZE AND BREATHING SPACE (strict, overrides the size of any lettering seen in the reference): refined boutique-gift typography, not a poster or a banner. ALL the text is one compact block that lives on ONE half of the canvas only and never crosses the middle.",
+  "Target size: the whole block, from its first to its last letter, is about 26% of the canvas width and at most 45% of the canvas height. It is centered in its half: its center sits at 25% of the canvas width if it is on the left half, or at 75% if it is on the right half, and at mid height.",
+  "All four sides of the block (above, below, left, right) keep wide, calm empty space, at least 15% of that half: no figure, ornament, splash or canvas edge comes near the letters. Loose ornaments stay small and away from the text. If the text sits on a color patch, the patch extends well beyond the letters on every side.",
+  "Break the text into 2 to 5 short balanced lines with comfortable line spacing instead of making it bigger or wider. A short text of one or two words stays small too: never enlarge it to fill the space. A small text with lots of air is correct; the illustration is the hero.",
+  "ONE PLACE ONLY: each text appears once on the whole canvas. If it is lettered on an object or balloon of the drawing, it stays there, with clear margins inside that object, and there are no words anywhere else; otherwise the figure and its objects carry no words.",
+].join(" ");
+/** A descrição da imagem costuma dizer "letras grandes", e isso vencia o limite de tamanho. */
+const GRANDE = /,?\s*(?:\be\s+)?(?:(?:em|de)\s+)?(?:tamanhos?\s+)?(?:(?:bem|muito|mais)\s+)?\b(?:grandes?|enormes?|gigantes?|imens[ao]s?|pesad[ao]s?|robust[ao]s?)\b/gi;
+export const semLetraGrande = (t, soDoTexto = false) => soDoTexto
+  ? t.replace(/\b(?:textos?|letras?|frases?|palavras?|lettering)\b[^.;]*/gi, (trecho) => trecho.replace(GRANDE, "")) : t.replace(GRANDE, "");
 
 /** Fecha o prompt da arte. O gerador, na qualidade low, tende a riscar e manchar letras e formas quando o estilo tem textura. */
 export const ACABAMENTO = [
@@ -266,8 +272,9 @@ export const ACABAMENTO = [
 ].join("\n");
 
 /** O que vai junto dos comandos no prompt da arte. */
-export const instrucoesDaArte = ({ desenho, textos }) => [desenho,
+export const instrucoesDaArte = ({ desenho, textos }) => [semLetraGrande(desenho, true),
   textos.length ? `Textos da arte, exatamente assim, uma vez cada, e nenhum outro: ${textos.map((t) => `"${t}"`).join(" e ")}` : "Sem nenhum texto",
+  textos.length && "Tamanho do texto: bloco pequeno e compacto, de um lado só da caneca, com no máximo 70% da largura e da altura desse lado e ampla área vazia nos quatro lados em volta dele",
   textos.length && "Letras de contorno nítido e preenchimento liso, uniforme e de cor sólida: sem manchas, riscos, falhas, textura, reflexo ou sombra por dentro",
   "Personagens e elementos originais, sem marcas, logotipos, famosos ou personagens conhecidos"].filter(Boolean).join(". ");
 

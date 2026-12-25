@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
-import { camposComLugar, encomendar, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasEstrategias, pedidoDasPropostas, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, tamanhoDoTexto, visualDaIdeia } from "../supabase/functions/caneca-robo/ideias.js";
+import { camposComLugar, encomendar, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasEstrategias, pedidoDasPropostas, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, semLetraGrande, visualDaIdeia } from "../supabase/functions/caneca-robo/ideias.js";
 import { andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia } from "../site/lib/robo.js";
 import { montarPersonalizacao } from "../site/lib/modelo.js";
 
@@ -73,7 +73,8 @@ test("ajustes do admin valem nas perguntas, e o que vier errado vira o padrão",
   const fixa = pedidoDasEstrategias({ tema: "x", quantas: 4, troca: "nome" });
   assert.deepEqual(fixa.esquema.properties.estrategias.items.properties.troca.enum, ["nome"]);
   assert.ok(/já decidiu: nome/.test(fixa.texto) && !/mire em/.test(fixa.texto));
-  assert.match(tamanhoDoTexto({ jeito: "letras grandes como protagonistas, com poucos desenhos em volta" }), /lettering leads/);
+  assert.equal(semLetraGrande("Letras pretas, grandes e irregulares, de tamanho grande"), "Letras pretas e irregulares");
+  assert.equal(semLetraGrande("Um gato grande à esquerda. À direita, o texto grande em amarelo.", true), "Um gato grande à esquerda. À direita, o texto em amarelo.");
 });
 
 test("temas: alternam, param no combinado e cada arte segue uma estratégia", () => {
@@ -136,7 +137,7 @@ test("criar segue a estratégia da vez, com as irmãs à vista; sem tema, espera
 });
 
 test("imagem do dono: copia a frase que já existe, não inventa nenhuma e pede um desenho novo", async () => {
-  const plano = (mais = {}) => ({ assunto: "Ema de botas", leitura: "Ema de óculos.", textos: ["CADA UM COM\nSEUS PROBLEMA"], nome: "", letras: "pretas", cores: "rosa", estilo: "cartum", categoria: "Humor", tags: ["ema"], artes: [{ titulo: "Ema de Botas", muda: "Está de costas.", desenho: "Ema de costas à esquerda, o texto à direita." }], ...mais });
+  const plano = (mais = {}) => ({ assunto: "Ema de botas", leitura: "Ema de óculos.", textos: ["CADA UM COM\nSEUS PROBLEMA"], nome: "", letras: "pretas, grandes", cores: "rosa", estilo: "cartum", categoria: "Humor", tags: ["ema"], artes: [{ titulo: "Ema de Botas", muda: "Está de costas.", desenho: "Ema de costas à esquerda, o texto à direita." }], ...mais });
   ideias = [{ id: "i", texto: "Imagem enviada", imagem: "robo/a.jpg", quantas: 1, ativa: true, estrategias: [] }];
   respostas = [plano()];
   await pedir({ acao: "criar" }, { "x-robo": "certa" });
@@ -147,8 +148,8 @@ test("imagem do dono: copia a frase que já existe, não inventa nenhuma e pede 
   const { url, body } = feitos.find((f) => f.url.includes("/images/"));
   assert.ok(url.endsWith("/images/edits") && body.get("quality") === "low" && body.getAll("image[]").length === 1);
   const prompt = body.get("prompt");
-  for (const trecho of [/exatamente assim[^\n]*"CADA UM COM SEUS PROBLEMA"/, /Ema de costas/, /visibly different from the reference/, /LETTERS: every letter is one complete/, /no wider than 38%/, /ORGANIC EDGES/]) assert.match(prompt, trecho);
-  assert.doesNotMatch(prompt, /no wider than 32%|fills the whole canvas/);
+  for (const trecho of [/exatamente assim[^\n]*"CADA UM COM SEUS PROBLEMA"/, /Ema de costas/, /visibly different from the reference/, /LETTERS: every letter is one complete/, /no máximo 70% da largura e da altura desse lado/, /about 26% of the canvas width/, /Letras: pretas\n/, /ORGANIC EDGES/]) assert.match(prompt, trecho);
+  assert.doesNotMatch(prompt, /pretas, grandes|fills the whole canvas/);
   assert.equal(linha.situacao, "gerada");
   assert.deepEqual(linha.ideia.campos, []);
 
