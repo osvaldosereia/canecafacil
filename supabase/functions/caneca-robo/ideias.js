@@ -144,7 +144,9 @@ export function ideiaDaImagem({ fiel, campos, pessoa }, categorias) {
     campos: normalizarCampos(troca.map((c, i) => ({ ...c, id: `r${i + 1}`, obrigatorio: true, resposta: "ambos", area: null }))),
   };
 }
-export const comandosDaImagem = (f) => [f.assunto, f.leitura && `O que há na referência: ${f.leitura}`, `Técnica: ${f.estilo}`, `Cores: ${f.cores}`, f.textos.length > 0 && `Letras: ${semLetraGrande(f.letras)}`].filter(Boolean);
+/** Imagem que é uma frase ou palavra desenhada: anexada, o gerador copia o tamanho das letras. Estas saem só da descrição que a IA já fez dela. */
+export const soLetra = (f) => f.textos.length > 0 && /(^|[^\p{L}])(frases?|palavras?|letras?|lettering|tipogr[\p{L}]*|sauda[\p{L}]*|vers[ií]culos?|cita[\p{L}]*)(?![\p{L}])/iu.test(`${f.assunto} ${f.estilo}`);
+export const comandosDaImagem = (f) => [f.assunto, f.leitura && `${soLetra(f) ? "Elementos da arte" : "O que há na referência"}: ${semLetraGrande(f.leitura, true)}`, `Técnica: ${f.estilo}`, `Cores: ${f.cores}`, f.textos.length > 0 && `Letras: ${semLetraGrande(f.letras)}`].filter(Boolean);
 /** Arruma as estratégias da IA: sem repetidas nem vazias. */
 export function lerEstrategias(r, quantas) {
   const curto = (v, n) => String(v ?? "").trim().slice(0, n);

@@ -9,7 +9,7 @@ import { normalizarConfig } from "../../../site/lib/acervo.js";
 import { acelerado, andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia, ritmo } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, env, guardarPublico, linksDasArtes } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
-import { ACABAMENTO, ACABAMENTO_DA_ESTAMPA, letraNaMedida, comandosDaImagem, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasAreas, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia } from "./ideias.js";
+import { ACABAMENTO, ACABAMENTO_DA_ESTAMPA, letraNaMedida, comandosDaImagem, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasAreas, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia, soLetra } from "./ideias.js";
 
 const IMAGEM = { model: "gpt-image-2.6-flare", quality: "low" };
 const CABECA = "gpt-6-luna";
@@ -147,7 +147,7 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
       .map((outra) => `${env("SUPABASE_URL")}/storage/v1/object/public/caneca-facil/${outra}/arte.webp`);
     const doDono = { sorteio, opcoes, irmas: irmas.map((i: Pedido) => i.ideia).filter((i: Pedido) => i?.titulo) };
 
-    const inspiracao = await linkDaInspiracao(pedida);
+    const inspiracao = sorteio.fiel && soLetra(sorteio.fiel) ? undefined : await linkDaInspiracao(pedida);
     let ideia, visual;
     if (sorteio.fiel) {
       ideia = ideiaDaImagem(sorteio, categorias);

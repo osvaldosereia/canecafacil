@@ -312,3 +312,10 @@ test("canecas de presente: título, nome e frase; o cliente troca a foto e o nom
   }
   assert.doesNotMatch(letraNaMedida(["Oi", "Ana"], "Ana"), /is taller/);
 });
+
+test("imagem que é só uma frase desenhada não vai anexada; a de figura com texto vai", async () => {
+  const { soLetra } = await import("../supabase/functions/caneca-robo/ideias.js");
+  const f = (assunto, estilo, textos = ["Oi"]) => soLetra({ assunto, estilo, textos });
+  assert.ok(f("Frase sobre Deus e fé", "doodles") && f("Palavra LOVE com flores", "vetor") && f("Coração com Jesus", "formas chapadas, com lettering retrô") && f("Saudação Hi", "3D"));
+  assert.ok(!f("Gato preto com café", "Ilustração cartoon") && !f("Frase", "lettering", []));
+});
