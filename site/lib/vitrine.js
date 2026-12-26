@@ -28,14 +28,14 @@ const PRECO_MAX = 100000;
 const texto = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 const lista = (v, n, tamanho) => [...new Set((Array.isArray(v) ? v : []).map((x) => texto(x, tamanho)).filter(Boolean))].slice(0, n);
 export const emPreco = (centavos) => `R$ ${(centavos / 100).toFixed(2).replace(".", ",")}`;
+export const precoValido = (v) => Number.isInteger(v) && v >= PRECO_MIN && v <= PRECO_MAX;
 /** "24,90" vira 2490; fora do razoável, null. */
 export function lerPreco(v) {
   const limpo = String(v ?? "").replace(/[R$\s]/g, "");
   if (!/^\d+([.,]\d{1,2})?$/.test(limpo)) return null;
   const centavos = Math.round(Number(limpo.replace(",", ".")) * 100);
-  return centavos >= PRECO_MIN && centavos <= PRECO_MAX ? centavos : null;
+  return precoValido(centavos) ? centavos : null;
 }
-const precoValido = (v) => Number.isInteger(v) && v >= PRECO_MIN && v <= PRECO_MAX;
 
 const FILTROS_INICIAIS = [
   { id: "personalizaveis", nome: "Personalizáveis", regra: "personalizavel" },
@@ -87,9 +87,10 @@ export function comPrecos(vitrine, novos) {
   }) });
 }
 
+/** `preco_proprio`: o que a equipe deu só para esta caneca. Sem ele, vale o número de personalizações. */
 export function precoDe(m, { precos, promocao }) {
   const tipos = new Set(m.personalizar.map((c) => c.tipo)).size;
-  const normal = [precos.sem, precos.um][tipos] ?? precos.dois;
+  const normal = m.preco_proprio ?? [precos.sem, precos.um][tipos] ?? precos.dois;
   const naPromocao = promocao.canecas.includes(m.id) || promocao.categorias.includes(m.categoria);
   return naPromocao ? Math.min(normal, precos.promocao) : normal; // promoção nunca encarece
 }
@@ -134,9 +135,10 @@ export function marcar(marcados, filtro) {
   return [...marcados.filter((f) => !(dePreco(f) && dePreco(filtro))), filtro];
 }
 
-/** Ids das canecas vendidas, da mais para a menos. */
-export function maisVendidas(pedidos) {
+/** Quantas unidades de cada caneca: [[id, quantas], …], da mais vendida para a menos. */
+export function contarVendas(pedidos) {
   const conta = new Map();
   for (const p of pedidos) if (p.situacao !== "cancelado") for (const i of p.itens ?? []) if (i.modelo) conta.set(i.modelo, (conta.get(i.modelo) || 0) + (i.qtd || 1));
-  return [...conta].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  return [...conta].sort((a, b) => b[1] - a[1]);
 }
+export const maisVendidas = (pedidos) => contarVendas(pedidos).map(([id]) => id);

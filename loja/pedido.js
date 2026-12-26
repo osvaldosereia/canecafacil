@@ -49,3 +49,45 @@ export function conferirDados(d = {}) {
   const falha = regras.find(([, certo]) => !certo);
   return { cliente, endereco, campo: falha?.[0] ?? "", erro: falha?.[2] ?? "" };
 }
+
+// ---------- gestão ----------
+const PAGAS = new Set(["pago", "produzido", "enviado", "entregue"]);
+const valor = (p) => p.total + (p.frete || 0);
+
+/** Clientes tirados dos pedidos (do mais novo para o mais antigo), um por CPF, com os dados da última compra. */
+export function juntarClientes(pedidos) {
+  const clientes = new Map();
+  for (const p of pedidos) {
+    const c = clientes.get(p.cliente.cpf) ?? { ...p.cliente, endereco: p.endereco, pedidos: [], gasto: 0 };
+    c.pedidos.push(p);
+    if (PAGAS.has(p.situacao) && !p.teste) c.gasto += valor(p);
+    clientes.set(p.cliente.cpf, c);
+  }
+  return [...clientes.values()];
+}
+
+/** Vendas pagas desde `desde`, sem os pedidos de teste. */
+export function somarVendas(pedidos, desde) {
+  const vendas = pedidos.filter((p) => PAGAS.has(p.situacao) && !p.teste && new Date(p.criado_em) >= desde);
+  return { pedidos: vendas.length, canecas: vendas.reduce((s, p) => s + p.itens.reduce((n, i) => n + i.qtd, 0), 0), total: vendas.reduce((s, p) => s + valor(p), 0) };
+}
+
+/** Dados da loja que saem como remetente na etiqueta. */
+export function normalizarLoja(l) {
+  const v = l && typeof l === "object" ? l : {};
+  return {
+    nome: limpo(v.nome, 80), documento: digitos(v.documento).slice(0, 14), telefone: digitos(v.telefone).slice(0, 13), email: limpo(v.email, 120).toLowerCase(),
+    cep: digitos(v.cep).slice(0, 8), rua: limpo(v.rua, 120), numero: limpo(v.numero, 20), complemento: limpo(v.complemento, 80),
+    bairro: limpo(v.bairro, 80), cidade: limpo(v.cidade, 80), uf: UFS.includes(limpo(v.uf, 2).toUpperCase()) ? limpo(v.uf, 2).toUpperCase() : "",
+  };
+}
+export const lojaCompleta = (l) => Boolean(l.nome && l.cep.length === 8 && l.rua && l.numero && l.cidade && l.uf);
+
+/** Tabela para abrir no Excel. Texto que começaria uma fórmula ganha um apóstrofo. */
+export function emPlanilha(linhas) {
+  const celula = (v) => {
+    const t = String(v ?? "");
+    return `"${(typeof v !== "number" && /^[=+\-@\t\r]/.test(t) ? "'" + t : t).replaceAll('"', '""')}"`;
+  };
+  return "\ufeff" + linhas.map((l) => l.map(celula).join(";")).join("\r\n");
+}

@@ -2,8 +2,9 @@
 
 import { $, aparelho, el, lembrar, pedir, recado } from "./base.js";
 import { emReais, guardar, itensDoCarrinho, resumir } from "./carrinho.js";
+import { buscarCep } from "./cep.js";
 import { blobParaBase64 } from "./lib/imagem.js";
-import { ETAPAS, MAX_ARTES, SITUACOES, UFS, conferirDados, digitos } from "./pedido.js";
+import { ETAPAS, MAX_ARTES, SITUACOES, UFS, conferirDados } from "./pedido.js";
 
 const linha = (nome, valor, total) => el("div", { class: total ? "l tot" : "l" }, el("span", {}, nome), el("span", {}, valor));
 const frete = (centavos) => (centavos === null ? "a calcular" : centavos ? emReais(centavos) : "Grátis");
@@ -18,18 +19,6 @@ function meusPedidos(novo) {
 
 // ---------- finalizar ----------
 const campo = (nome, rotulo, props = {}) => el("label", { class: props.largo ? "largo-campo" : null }, rotulo, el("input", { name: nome, autocomplete: "on", ...props, largo: null }));
-
-async function buscarCep(form) {
-  const cep = digitos(form.cep.value);
-  if (cep.length !== 8 || form.dataset.cep === cep) return;
-  form.dataset.cep = cep;
-  try {
-    const r = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json();
-    if (r.erro || form.dataset.cep !== cep) return;
-    for (const [nome, valor] of [["rua", r.logradouro], ["bairro", r.bairro], ["cidade", r.localidade], ["uf", r.uf]]) if (valor) form[nome].value = valor;
-    if (!form.numero.value && r.logradouro) form.numero.focus();
-  } catch { /* sem a busca, a pessoa digita */ }
-}
 
 export function telaFinalizar(tela) {
   const itens = itensDoCarrinho();

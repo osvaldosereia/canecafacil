@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Pedidos | Caneca Fácil</title>
+  <title>Admin | Caneca Fácil</title>
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="../icone.svg" type="image/svg+xml">
@@ -16,11 +16,15 @@
 <body>
   <!-- ICONES -->
   <header class="topo">
+    <button type="button" id="abrir-menu" aria-controls="menu" aria-expanded="false" aria-label="Abrir o menu" hidden><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
     <strong class="marca"><img src="../icone.svg" alt="" width="30" height="30">Caneca Fácil</strong>
-    <nav class="abas" id="abas" aria-label="Áreas do admin" hidden></nav>
   </header>
+  <nav class="menu" id="menu" aria-label="Menu do admin" hidden></nav>
+  <div id="fundo-menu" class="fundo-menu"></div>
   <main id="tela"><p class="mini">Abrindo…</p></main>
   <!-- IMPRESSAO -->
+  <!-- PERGUNTA -->
+  <dialog id="janela" class="janela"><form method="dialog"><button class="fechar" aria-label="Fechar"><svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg></button></form><div id="janela-conteudo"></div></dialog>
   <div id="aviso" class="toast" popover="manual" role="status"></div>
   <div id="folha-impressao" class="folha-impressao"></div>
   <script type="module" src="admin.js"></script>

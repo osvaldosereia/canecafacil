@@ -20,6 +20,7 @@ import { normalizarTags } from "./lib/modelo.js";
 import { abrirModelo, ligarModelo } from "./modelo.js";
 import { fotosDaCaneca, fotosDeVitrine } from "./lib/giro.js";
 import { barraDeRolagem, el, icone, aviso, ocupado, perguntar, escolherParte, ligarJanelas } from "./ui.js";
+import { marcarMenu, montarMenu } from "./menu.js";
 
 const MAX_INSPIRACOES = 4;
 
@@ -43,8 +44,9 @@ const estado = {
 };
 
 // ---------- navegação ----------
+const ABAS = ["criar", "vitrine", "ajustes"];
 function irPara(aba) {
-  for (const b of document.querySelectorAll("[data-aba]")) b.setAttribute("aria-selected", String(b.dataset.aba === aba));
+  marcarMenu(aba);
   for (const s of document.querySelectorAll(".aba")) s.hidden = s.id !== `aba-${aba}`;
   if (location.hash !== `#${aba}`) history.replaceState(null, "", `#${aba}`);
   if (aba === "vitrine") renderVitrine();
@@ -470,7 +472,7 @@ function criarVideoDaEdicao(arte) {
     },
     falhou() {
       if (estado.videoVindo === this) trocarVideo(null);
-      aviso(this.id ? `O vídeo de "${this.nome}" não foi guardado. Crie-o pela Vitrine.`
+      aviso(this.id ? `O vídeo de "${this.nome}" não foi guardado. Crie-o pelo Acervo de artes.`
         : this.blob ? "O vídeo não foi guardado em Artes criadas. Ele será guardado quando você salvar no acervo."
           : "O vídeo não foi criado. Tente de novo pelo botão Vídeo girando.", true);
     },
@@ -545,7 +547,7 @@ function renderMockup() {
   $("#foto-3d").setAttribute("aria-pressed", String(!ia));
   $("#foto-ia").setAttribute("aria-pressed", String(ia));
   $("#foto-recado").textContent = ia
-    ? "Feita pela OpenAI: cada foto é uma imagem paga. A Vitrine guarda as fotos que estão aparecendo."
+    ? "Feita pela OpenAI: cada foto é uma imagem paga. O acervo guarda as fotos que estão aparecendo."
     : "Feita neste aparelho, com a arte exata. A realista usa a OpenAI e é paga.";
   $("#mockup-fotos").replaceChildren(...ladosComArte().filter(() => pronto).map((lado) => {
     const foto = fotoDoLado(lado);
@@ -651,7 +653,7 @@ async function salvarNoAcervo(evento) {
       videoNaFila({
         id: item.id, blob: estado.video,
         pronto: (blob) => guardarNaVitrine(item.id, blob),
-        falhou: () => aviso(`"${titulo}" foi salvo, mas sem o vídeo. Crie-o de novo pela Vitrine.`, true),
+        falhou: () => aviso(`"${titulo}" foi salvo, mas sem o vídeo. Crie-o de novo pelo Acervo de artes.`, true),
       });
     }
     novaCriacao();
@@ -747,21 +749,19 @@ function renderVitrine() {
   if (!tags.some(([t]) => t === estado.filtro.tag)) estado.filtro.tag = "";
   $("#tags-usadas").replaceChildren(...tags.map(([t]) => el("option", { value: t })));
   const { filtro } = estado;
-  const botao = (rotulo, ativo, mudar) => el("button", { type: "button", class: ativo ? "ativo" : "", "aria-pressed": String(ativo), onclick: () => { mudar(); renderVitrine(); } }, rotulo);
-  const chip = (rotulo, valor) => botao(rotulo, filtro.categoria === valor && (valor || !(filtro.modelos || filtro.tag)), () => {
-    filtro.categoria = valor;
-    if (!valor) Object.assign(filtro, { modelos: false, tag: "" }); // "Todas" limpa tudo
-  });
-  $("#chips-categorias").hidden = !itens.length;
-  $("#chips-categorias").replaceChildren(
-    chip(`Todas (${itens.length})`, ""),
-    ...(modelos ? [botao(`No site (${modelos})`, filtro.modelos, () => { filtro.modelos = !filtro.modelos; })] : []),
-    ...categorias.map((c) => chip(`${c} (${contagem[c]})`, c)),
-    ...tags.map(([t, n]) => botao(`#${t} (${n})`, filtro.tag === t, () => { filtro.tag = filtro.tag === t ? "" : t; })),
-  );
+  if (filtro.categoria && !contagem[filtro.categoria]) filtro.categoria = "";
+  const lista = (rotulo, opcoes, valor, mudar) => el("select", { "aria-label": rotulo, onchange: (e) => { mudar(e.target.value); renderVitrine(); $(`#filtros-acervo [aria-label="${rotulo}"]`).focus(); } },
+    opcoes.map(([v, t]) => el("option", { value: v, selected: v === valor }, t)));
+  const filtrando = filtro.categoria || filtro.tag || filtro.modelos || filtro.busca;
+  $("#filtros-acervo").hidden = !itens.length;
+  $("#filtros-acervo").replaceChildren(
+    lista("Categoria", [["", "Todas as categorias"], ...categorias.sort((a, b) => a.localeCompare(b)).map((c) => [c, `${c} (${contagem[c]})`])], filtro.categoria, (v) => { filtro.categoria = v; }),
+    lista("Tag", [["", "Todas as tags"], ...tags.map(([t, n]) => [t, `${t} (${n})`])], filtro.tag, (v) => { filtro.tag = v; }),
+    lista("Onde aparece", [["", "No site e fora dele"], ["site", `Só no site (${modelos})`]], filtro.modelos ? "site" : "", (v) => { filtro.modelos = Boolean(v); }),
+    ...(filtrando ? [el("button", { type: "button", class: "link", onclick: () => { Object.assign(filtro, { categoria: "", tag: "", modelos: false, busca: "" }); $("#busca").value = ""; renderVitrine(); } }, "Limpar filtros")] : []));
   const filtrados = filtrarItens(itens, estado.filtro);
   $("#vitrine-info").textContent = !itens.length
-    ? (estado.carregado ? "Nenhuma arte salva ainda. Crie a primeira na aba Criar." : "Carregando…")
+    ? (estado.carregado ? "Nenhuma arte salva ainda. Crie a primeira em Criar arte." : "Carregando…")
     : !filtrados.length ? "Nenhuma arte com essa busca."
       : filtrados.length < itens.length ? `${filtrados.length} de ${itens.length} artes` : "";
   $("#vitrine").replaceChildren(...filtrados.map((item) => {
@@ -896,7 +896,7 @@ async function salvarDetalhe(item, titulo, categoria, tags) {
 }
 
 async function excluirItem(item) {
-  if (!await perguntar({ titulo: `Excluir "${item.titulo}"?`, texto: "A arte sai da Vitrine para toda a equipe.", ok: "Excluir", perigo: true })) return;
+  if (!await perguntar({ titulo: `Excluir "${item.titulo}"?`, texto: "A arte sai do acervo e do site para toda a equipe.", ok: "Excluir", perigo: true })) return;
   await ocupado("Excluindo…", async () => {
     await chamar({ acao: "excluir", id: item.id });
     estado.itens = estado.itens.filter((x) => x.id !== item.id);
@@ -1008,7 +1008,8 @@ function renderTudo() {
 }
 
 function ligarEventos() {
-  for (const b of document.querySelectorAll("[data-aba]")) b.addEventListener("click", () => irPara(b.dataset.aba));
+  montarMenu({ nasArtes: true });
+  addEventListener("hashchange", () => { const aba = location.hash.slice(1); if (ABAS.includes(aba)) irPara(aba); });
   for (const b of document.querySelectorAll("[data-ir-passo]")) b.addEventListener("click", () => { irPasso(b.dataset.irPasso); window.scrollTo(0, 0); });
   ligarJanelas();
 
@@ -1115,7 +1116,7 @@ ligarCatalogo({
 });
 localStorage.removeItem("caneca.token"); // o token antigo do GitHub não é mais usado
 const pedida = /^#arte=([0-9a-z-]{8,40})$/.exec(location.hash)?.[1]; // link do admin para uma arte
-irPara(pedida ? "vitrine" : ["criar", "vitrine", "ajustes"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "criar");
+irPara(pedida ? "vitrine" : ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "criar");
 document.querySelectorAll(".grupos").forEach(barraDeRolagem);
 irPasso("pedido");
 renderAlvo();
@@ -1123,6 +1124,6 @@ renderTudo();
 carregarDados().then(() => {
   const item = pedida && estado.itens.find((i) => i.id === pedida);
   if (item) abrirDetalhe(item);
-  else if (pedida) aviso("Esta arte não está mais na Vitrine.", true);
+  else if (pedida) aviso("Esta arte não está mais no acervo.", true);
 });
 carregarCatalogo();

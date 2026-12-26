@@ -88,7 +88,7 @@ export function escolherParte() {
 }
 
 export function ligarJanelas() {
-  $("#ocupado").addEventListener("cancel", (e) => e.preventDefault());
+  $("#ocupado")?.addEventListener("cancel", (e) => e.preventDefault());
   // clicar fora fecha
   for (const janela of document.querySelectorAll("dialog.janela, dialog.pergunta")) {
     let fora = false; // o clique precisa começar e terminar fora (arrastar um controle não fecha)

@@ -61,7 +61,7 @@ const pedir = async (corpo, origem = "https://www.canecafacil.com.br") => {
 let sessao;
 
 test("sem login nada aparece", async () => {
-  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "vitrine", "vitrine_salvar", "robo", "robo_mudar", "robo_agora", "robo_mostrar", "robo_ideia_nova", "robo_imagem", "robo_planejar", "robo_ideia", "robo_ideia_apagar"]) {
+  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "vitrine", "vitrine_salvar", "pedido", "pedido_excluir", "produtos", "produtos_mudar", "produtos_excluir", "loja", "loja_salvar", "robo", "robo_mudar", "robo_agora", "robo_mostrar", "robo_ideia_nova", "robo_imagem", "robo_planejar", "robo_ideia", "robo_ideia_apagar"]) {
     for (const s of [undefined, "f".repeat(48), "x&vence=gt.0"]) assert.equal((await pedir({ acao, sessao: s, id: PEDIDO })).status, 401, acao);
   }
   assert.equal((await pedir({ acao: "pedidos" }, "https://outro.example")).status, 403);
@@ -88,7 +88,9 @@ test("entrar: senha certa, errada e limite de tentativas", async () => {
 
 test("pedidos: lista com links, muda a situação com histórico e recusa situação inventada", async () => {
   const { pedidos } = (await pedir({ acao: "pedidos", sessao })).dados;
-  assert.match(pedidos[0].itens[0].arte, /^https:\/\/x\.test\/storage\/v1\/s\//);
+  assert.equal(pedidos[0].itens[0].arte, null); // o link só vem ao abrir o pedido
+  const aberto = (await pedir({ acao: "pedido", sessao, id: PEDIDO })).dados.pedido;
+  assert.match(aberto.itens[0].arte, /^https:\/\/x\.test\/storage\/v1\/s\//);
   const r = await pedir({ acao: "mudar", sessao, id: PEDIDO, situacao: "enviado", rastreio: " AB123 " });
   assert.equal(r.dados.pedido.situacao, "enviado");
   assert.equal(tabelas.caneca_facil_pedidos[0].rastreio, "AB123");
@@ -184,6 +186,42 @@ test("vitrine: o dono muda preços e filtros, e o que vem errado não é gravado
     assert.equal((await pedir({ acao: "vitrine", sessao })).dados.vitrine.precos.sem, sem);
   }
   assert.equal((await pedir({ acao: "vitrine_salvar", sessao })).status, 400);
+});
+
+test("pedido: frete, correção dos dados e exclusão com as artes", async () => {
+  const id = "c".repeat(48);
+  tabelas.caneca_facil_pedidos.push({ id, numero: 1009, situacao: "novo", historico: [], itens: [{ arte: "y/1-arte.webp", foto: "y/1-foto.webp" }], rastreio: "", observacao: "", total: 1990, frete: null, cliente: {}, endereco: {} });
+  assert.equal((await pedir({ acao: "mudar", sessao, id, frete: 1890 })).dados.pedido.frete, 1890);
+  assert.equal((await pedir({ acao: "mudar", sessao, id, frete: null })).dados.pedido.frete, null);
+  for (const frete of [-1, "10", 1.5]) assert.equal((await pedir({ acao: "mudar", sessao, id, frete })).status, 400);
+  const dados = { nome: "Maria Silva", cpf: "529.982.247-25", whatsapp: "65999990000", email: "m@exemplo.com", cep: "01310100", rua: "Rua A", numero: "1", bairro: "Centro", cidade: "Cuiabá", uf: "mt" };
+  assert.equal((await pedir({ acao: "mudar", sessao, id, dados })).dados.pedido.endereco.uf, "MT");
+  assert.equal((await pedir({ acao: "mudar", sessao, id, dados: { ...dados, cpf: "1" } })).status, 400);
+  arquivos.length = 0;
+  assert.equal((await pedir({ acao: "pedido_excluir", sessao, id: "c&x=1" })).status, 400);
+  assert.equal((await pedir({ acao: "pedido_excluir", sessao, id })).status, 200);
+  assert.ok(!tabelas.caneca_facil_pedidos.some((p) => p.id === id) && tabelas.caneca_facil_pedidos.some((p) => p.id === PEDIDO));
+  assert.deepEqual(arquivos.map((a) => a[2][0]).sort(), ["y/1-arte.webp", "y/1-foto.webp"]);
+  assert.equal((await pedir({ acao: "pedido", sessao, id })).status, 404);
+});
+
+test("produtos: muda um ou vários, com preço próprio, e exclui; loja: guarda o remetente", async () => {
+  const antes = tabelas.caneca_facil_artes;
+  tabelas.caneca_facil_artes = ["aaaaaaaa-1", "aaaaaaaa-2"].map((id) => ({ id, titulo: id, categoria: "", tags: [], personalizar: [], modelo: true, excluida_em: null, preco: null }));
+  const [um, dois] = tabelas.caneca_facil_artes;
+  assert.equal((await pedir({ acao: "produtos_mudar", sessao, ids: [um.id], titulo: " Novo ", tags: "#Café, café", preco: 3490 })).status, 200);
+  assert.deepEqual([um.titulo, um.tags, um.preco, dois.preco], ["Novo", ["café"], 3490, null]);
+  await pedir({ acao: "produtos_mudar", sessao, ids: [um.id, dois.id], modelo: false, categoria: "Pet", preco: null });
+  assert.deepEqual([um.modelo, dois.modelo, dois.categoria, um.preco], [false, false, "Pet", null]);
+  for (const erro of [{ ids: [um.id, dois.id], titulo: "X" }, { ids: [um.id], preco: 5 }, { ids: [], modelo: true }, { ids: ["x)&id=gt.0"], modelo: true }, { ids: [um.id] }, { ids: Array(101).fill(um.id), modelo: true }])
+    assert.equal((await pedir({ acao: "produtos_mudar", sessao, ...erro })).status, 400, JSON.stringify(erro).slice(0, 60));
+  await pedir({ acao: "produtos_excluir", sessao, ids: [dois.id] });
+  assert.deepEqual((await pedir({ acao: "produtos", sessao })).dados.produtos.map((p) => p.id), [um.id]);
+  tabelas.caneca_facil_artes = antes;
+  await pedir({ acao: "loja_salvar", sessao, loja: { nome: "Loja", cep: "01310-100", uf: "sp", outro: "x" } });
+  const { loja } = (await pedir({ acao: "loja", sessao })).dados;
+  assert.deepEqual([loja.nome, loja.cep, loja.uf, loja.outro], ["Loja", "01310100", "SP", undefined]);
+  assert.equal((await pedir({ acao: "vitrine", sessao })).dados.vitrine.precos.sem, 2290); // os preços continuam lá
 });
 
 test("equipe: só o dono convida; quem é removido perde o acesso na hora", async () => {

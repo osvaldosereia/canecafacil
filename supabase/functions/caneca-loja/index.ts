@@ -39,10 +39,10 @@ const EXEMPLOS = [
     campo("personagem", "Churrasqueiro", "senhor de bigode branco, chapéu e avental vermelho", [0, 0, 0.38, 1], FOTO, false)]),
 ];
 
-type Modelo = { id: string; titulo: string; categoria: string; tags: string[]; personalizar: unknown; medidas: { largura: number; altura: number }; arte: string; miniatura: string | null; fotos?: string[] };
+type Modelo = { id: string; titulo: string; categoria: string; tags: string[]; personalizar: unknown; medidas: { largura: number; altura: number }; arte: string; miniatura: string | null; fotos?: string[]; preco_proprio?: number | null };
 
 async function lerModelos(): Promise<Modelo[]> {
-  const linhas = await bancoTudo("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,medidas,fotos:fotos_loja&modelo=is.true&excluida_em=is.null&order=criado_em.desc,id");
+  const linhas = await bancoTudo("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,medidas,fotos:fotos_loja,preco_proprio:preco&modelo=is.true&excluida_em=is.null&order=criado_em.desc,id");
   if (!linhas.length) return EXEMPLOS;
   return linhas.map((l: Modelo) => ({ ...l, medidas: l.medidas ?? { largura: 210, altura: 95 }, arte: `${l.id}/arte.webp`, miniatura: `${l.id}/miniatura.webp` }));
 }
@@ -51,8 +51,8 @@ async function lerModelos(): Promise<Modelo[]> {
 async function lerLoja() {
   const [linhas, vitrine] = await Promise.all([lerModelos(), lerVitrine()]);
   const modelos = linhas.map((l) => {
-    const m = { ...l, personalizar: normalizarCampos(l.personalizar) };
-    return { ...m, preco: precoDe(m, vitrine) };
+    const { preco_proprio, ...m } = { ...l, personalizar: normalizarCampos(l.personalizar) };
+    return { ...m, preco: precoDe({ ...m, preco_proprio }, vitrine) };
   });
   return { modelos, vitrine };
 }

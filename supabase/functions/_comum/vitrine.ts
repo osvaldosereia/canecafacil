@@ -1,5 +1,5 @@
 // Preços e filtros da loja, lidos do banco.
-import { maisVendidas, normalizarVitrine } from "../../../site/lib/vitrine.js";
+import { contarVendas, normalizarVitrine } from "../../../site/lib/vitrine.js";
 import { banco, bancoTudo } from "./base.ts";
 
 export async function lerVitrine() {
@@ -8,5 +8,6 @@ export async function lerVitrine() {
 }
 
 /** Só pedidos de verdade contam. */
-export const lerVendidas = async (): Promise<string[]> =>
-  maisVendidas(await bancoTudo("caneca_facil_pedidos?select=itens,situacao&teste=eq.false&order=criado_em,id"));
+export const lerVendas = async (): Promise<[string, number][]> =>
+  contarVendas(await bancoTudo("caneca_facil_pedidos?select=itens,situacao&teste=eq.false&order=criado_em,id"));
+export const lerVendidas = async () => (await lerVendas()).map(([id]) => id);

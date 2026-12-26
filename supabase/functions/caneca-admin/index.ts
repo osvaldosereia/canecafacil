@@ -1,10 +1,10 @@
 // Admin do Caneca Fácil: login da equipe e pedidos. A equipe é só deste sistema (não usa o auth do Supabase).
 
-import { SITUACOES } from "../../../loja/pedido.js";
+import { SITUACOES, conferirDados, normalizarLoja } from "../../../loja/pedido.js";
 import { MAX_IDEIAS, MAX_POR_IDEIA, andamento, normalizarDetalhes, normalizarOpcoes, orientacoesDe } from "../../../site/lib/robo.js";
-import { normalizarCampos } from "../../../site/lib/modelo.js";
-import { normalizarVitrine } from "../../../site/lib/vitrine.js";
-import { lerVendidas, lerVitrine } from "../_comum/vitrine.ts";
+import { normalizarCampos, normalizarTags } from "../../../site/lib/modelo.js";
+import { normalizarVitrine, precoValido } from "../../../site/lib/vitrine.js";
+import { lerVendas, lerVendidas, lerVitrine } from "../_comum/vitrine.ts";
 import { Erro, apagarArte, atender, banco, bancoTudo, conexao, contar, env, guardarArte, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente, emailLigado } from "../_comum/email.ts";
 
@@ -128,19 +128,52 @@ async function comLinks(linhas: Linha[]) {
 }
 
 async function listar() {
-  const [linhas, [ajustes]] = await Promise.all([
-    banco("caneca_facil_pedidos?select=*&order=criado_em.desc&limit=200"), banco("caneca_facil_ajustes?select=dados&id=eq.1"),
-  ]);
-  return { pedidos: await comLinks(linhas), config: ajustes?.dados ?? null, emailLigado: emailLigado() };
+  // sem os links das artes, que são muitos e vencem: eles vêm quando o pedido é aberto
+  const pedidos = (await bancoTudo("caneca_facil_pedidos?select=*&order=criado_em.desc,id")).map((p: Linha) => ({ ...p, itens: p.itens.map((i) => ({ ...i, arte: null, foto: null })) }));
+  return { pedidos, emailLigado: emailLigado() };
+}
+
+const idDoPedido = (v: unknown) => {
+  if (typeof v !== "string" || !/^[0-9a-f]{48}$/.test(v)) throw new Erro(400, "Pedido inválido.");
+  return v;
+};
+
+async function lerPedido(id: string) {
+  const [linha] = await banco(`caneca_facil_pedidos?select=*&id=eq.${id}`);
+  if (!linha) throw new Erro(404, "Pedido não encontrado.");
+  return linha;
+}
+
+/** Um pedido com os links das artes e as medidas do papel, para imprimir. */
+async function abrirPedido(pedido: Pedido) {
+  const [linha, [ajustes]] = await Promise.all([lerPedido(idDoPedido(pedido.id)), banco("caneca_facil_ajustes?select=dados&id=eq.1")]);
+  return { pedido: (await comLinks([linha]))[0], config: ajustes?.dados ?? null };
+}
+
+/** Apaga de vez: o pedido, as artes e as fotos do cliente. */
+async function excluirPedido(pedido: Pedido) {
+  const linha: Linha = await lerPedido(idDoPedido(pedido.id));
+  await banco(`caneca_facil_pedidos?id=eq.${linha.id}`, undefined, "DELETE");
+  const arquivos = linha.itens.flatMap((i) => [i.arte, i.foto]).filter((c): c is string => Boolean(c));
+  await Promise.all(arquivos.map((c) => apagarArte(c).catch((e) => console.error("[caneca] arquivo do pedido", e))));
+  return {};
 }
 
 async function mudar(pedido: Pedido, pessoa: Pessoa) {
-  if (typeof pedido.id !== "string" || !/^[0-9a-f]{48}$/.test(pedido.id)) throw new Erro(400, "Pedido inválido.");
-  const [atual] = await banco(`caneca_facil_pedidos?select=*&id=eq.${pedido.id}`);
-  if (!atual) throw new Erro(404, "Pedido não encontrado.");
+  const atual = await lerPedido(idDoPedido(pedido.id));
   const mudancas: Record<string, unknown> = {};
   if (typeof pedido.rastreio === "string") mudancas.rastreio = texto(pedido.rastreio, 60);
   if (typeof pedido.observacao === "string") mudancas.observacao = texto(pedido.observacao, 1000);
+  if (pedido.frete !== undefined) {
+    const frete = pedido.frete as number | null;
+    if (frete !== null && !(Number.isInteger(frete) && frete >= 0 && frete <= 100000)) throw new Erro(400, "Confira o valor do frete.");
+    mudancas.frete = frete;
+  }
+  if (pedido.dados !== undefined) {
+    const { cliente, endereco, erro } = conferirDados(pedido.dados as Record<string, unknown>);
+    if (erro) throw new Erro(400, erro);
+    Object.assign(mudancas, { cliente, endereco });
+  }
   if (pedido.situacao !== undefined && pedido.situacao !== atual.situacao) {
     if (!Object.hasOwn(SITUACOES, String(pedido.situacao))) throw new Erro(400, "Situação inválida.");
     mudancas.situacao = pedido.situacao;
@@ -265,7 +298,7 @@ const planejar = () => chamarRobo({ acao: "planejar" })().catch(robo);
 // ---------- vitrine: preços e filtros ----------
 async function vitrine() {
   const [dados, vendidas, canecas] = await Promise.all([lerVitrine(), lerVendidas(),
-    bancoTudo("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar&modelo=eq.true&excluida_em=is.null&order=criado_em.desc,id")]);
+    bancoTudo("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,preco_proprio:preco&modelo=eq.true&excluida_em=is.null&order=criado_em.desc,id")]);
   return { vitrine: dados, vendidas, canecas: canecas.map((c: Pedido) => ({ ...c, personalizar: normalizarCampos(c.personalizar) })) };
 }
 
@@ -275,6 +308,52 @@ async function salvarVitrine(pedido: Pedido) {
   const linhas = await banco("caneca_facil_vitrine?id=eq.1", { dados }, "PATCH");
   if (!linhas.length) await banco("caneca_facil_vitrine", { id: 1, dados });
   return { vitrine: dados };
+}
+
+// ---------- produtos ----------
+async function produtos() {
+  const [vitrine, vendas, linhas] = await Promise.all([lerVitrine(), lerVendas(),
+    bancoTudo("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,modelo,criado_em,preco_proprio:preco&excluida_em=is.null&order=criado_em.desc,id")]);
+  return { vitrine, vendas: Object.fromEntries(vendas), produtos: linhas.map((p: Pedido) => ({ ...p, personalizar: normalizarCampos(p.personalizar) })) };
+}
+
+async function mudarProdutos(ids: unknown, mudancas: Record<string, unknown>) {
+  if (!Array.isArray(ids) || !ids.length || ids.length > 100 || !ids.every((id) => typeof id === "string" && /^[0-9a-z-]{8,40}$/.test(id))) throw new Erro(400, "Escolha de 1 a 100 produtos.");
+  const linhas = await banco(`caneca_facil_artes?id=in.(${ids.join(",")})&excluida_em=is.null`, mudancas, "PATCH");
+  if (!linhas.length) throw new Erro(404, "Estes produtos foram excluídos.");
+  return {};
+}
+
+/** Muda um produto ou vários de uma vez. O título é de um só. */
+function editarProdutos(pedido: Pedido, pessoa: Pessoa) {
+  const mudancas: Record<string, unknown> = {};
+  if (pedido.titulo !== undefined) {
+    mudancas.titulo = texto(pedido.titulo, 120);
+    if (!mudancas.titulo || (pedido.ids as unknown[])?.length !== 1) throw new Erro(400, "Escreva o título do produto.");
+  }
+  if (pedido.categoria !== undefined) mudancas.categoria = texto(pedido.categoria, 60);
+  if (pedido.tags !== undefined) mudancas.tags = normalizarTags(pedido.tags);
+  if (pedido.modelo !== undefined) mudancas.modelo = pedido.modelo === true;
+  if (pedido.preco !== undefined) {
+    if (!pessoa.dono) throw new Erro(403, "Só o dono da loja muda preços.");
+    if (pedido.preco !== null && !precoValido(pedido.preco)) throw new Erro(400, "Confira o preço.");
+    mudancas.preco = pedido.preco;
+  }
+  if (!Object.keys(mudancas).length) throw new Erro(400, "Nada para mudar.");
+  return mudarProdutos(pedido.ids, mudancas);
+}
+
+// ---------- dados da loja ----------
+async function lerLoja() {
+  const [linha] = await banco("caneca_facil_vitrine?select=loja&id=eq.1");
+  return { loja: normalizarLoja(linha?.loja) };
+}
+
+async function salvarLoja(pedido: Pedido) {
+  const loja = normalizarLoja(pedido.loja);
+  const linhas = await banco("caneca_facil_vitrine?id=eq.1", { loja }, "PATCH");
+  if (!linhas.length) await banco("caneca_facil_vitrine", { id: 1, loja });
+  return { loja };
 }
 
 /** Mostra ou esconde do site uma caneca feita pelo robô. */
@@ -292,7 +371,14 @@ atender({
   eu: comLogin(async (_, pessoa) => ({ pessoa: publica(pessoa) })),
   sair: async (pedido) => { await banco(`caneca_facil_sessoes?chave=eq.${await resumo(String(pedido.sessao))}`, undefined, "DELETE"); return {}; },
   pedidos: comLogin(listar),
+  pedido: comLogin(abrirPedido),
   mudar: comLogin(mudar),
+  pedido_excluir: soDono(excluirPedido),
+  produtos: comLogin(produtos),
+  produtos_mudar: comLogin(async (pedido, pessoa) => editarProdutos(pedido, pessoa)),
+  produtos_excluir: comLogin((pedido) => mudarProdutos(pedido.ids, { excluida_em: new Date().toISOString() })),
+  loja: comLogin(lerLoja),
+  loja_salvar: soDono(salvarLoja),
   robo: comLogin(robo),
   robo_mudar: soDono(mudarRobo),
   robo_agora: soDono(chamarRobo({ acao: "criar", agora: true })),

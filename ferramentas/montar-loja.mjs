@@ -19,9 +19,10 @@ const trecho = (inicio, fim) => {
 };
 const pagina = (await ler("loja/admin/index.html"))
   .replace("<!-- ICONES -->", () => trecho("<svg hidden>", "\n  </svg>"))
-  .replace("<!-- IMPRESSAO -->", () => trecho('<dialog id="impressao"', "</dialog>"));
+  .replace("<!-- IMPRESSAO -->", () => trecho('<dialog id="impressao"', "</dialog>"))
+  .replace("<!-- PERGUNTA -->", () => trecho('<dialog id="pergunta"', "</dialog>"));
 await writeFile(new URL("admin/index.html", saida), pagina);
-for (const arquivo of ["style.css", "ui.js", "impressao.js"]) {
+for (const arquivo of ["style.css", "ui.js", "impressao.js", "menu.js"]) {
   await writeFile(new URL("admin/" + arquivo, saida), (await ler("site/" + arquivo)).replaceAll('"./lib/', '"../lib/'));
 }
 await cp(new URL("site/", raiz), new URL("admin/artes/", saida), { recursive: true });

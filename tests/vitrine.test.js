@@ -1,6 +1,7 @@
 // Preços e filtros da loja.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { emPlanilha, juntarClientes, lojaCompleta, normalizarLoja, somarVendas } from "../loja/pedido.js";
 import { comPrecos, doFiltro, filtrarVitrine, filtrosComCaneca, lerPreco, maisVendidas, marcar, normalizarVitrine, precoDe } from "../site/lib/vitrine.js";
 
 const nome = { tipo: "nome" };
@@ -14,6 +15,7 @@ const f = (regra, valor) => ({ id: regra, regra, valor });
 test("preço pelo número de tipos de personalização, e promoção nunca encarece", () => {
   assert.deepEqual(modelos.map((x) => x.preco), [2990, 1990, 2490, 1990]); // dois nomes são um tipo só
   assert.equal(precoDe(m("x", "", [nome, { tipo: "frase" }, { tipo: "data" }]), padrao), 2990);
+  assert.equal(precoDe({ ...m("x", "", [nome]), preco_proprio: 3990 }, padrao), 3990);
   const promo = normalizarVitrine({ precos: { sem: 1500 }, promocao: { categorias: ["Pet"], canecas: ["c"] } });
   assert.deepEqual(modelos.map((x) => precoDe(x, promo)), [1990, 1500, 1990, 1500]);
 });
@@ -55,4 +57,13 @@ test("o que vem estragado é consertado ou sai", () => {
   assert.deepEqual(normalizarVitrine({ filtros: [] }).filtros, []); // apagar todos é uma escolha
   assert.deepEqual(["24,90", "R$ 24.9", "24", "0", "abc", "1.000,00", ""].map(lerPreco), [2490, 2490, 2400, null, null, null, null]);
   assert.deepEqual(maisVendidas([{ itens: [{ modelo: "a", qtd: 1 }, { modelo: "b", qtd: 3 }] }, { situacao: "cancelado", itens: [{ modelo: "a", qtd: 9 }] }]), ["b", "a"]);
+});
+
+test("gestão: clientes por CPF, vendas sem os testes e planilha sem fórmula", () => {
+  const p = (numero, cpf, mais) => ({ numero, cliente: { cpf, nome: `N${numero}` }, endereco: {}, itens: [{ qtd: 2 }], total: 4000, frete: 1000, situacao: "pago", criado_em: "2026-12-20T12:00:00Z", ...mais });
+  const pedidos = [p(4, "1"), p(3, "2", { teste: true }), p(2, "1", { situacao: "cancelado" }), p(1, "1", { criado_em: "2026-01-01T12:00:00Z" })];
+  assert.deepEqual(juntarClientes(pedidos).map((c) => [c.nome, c.pedidos.length, c.gasto]), [["N4", 3, 10000], ["N3", 1, 0]]);
+  assert.deepEqual(somarVendas(pedidos, new Date("2026-12-01")), { pedidos: 1, canecas: 2, total: 5000 });
+  assert.equal(emPlanilha([["=1+1", 'a"b', 3]]), '\ufeff"\'=1+1";"a""b";"3"');
+  assert.ok(!lojaCompleta(normalizarLoja(null)) && lojaCompleta(normalizarLoja({ nome: "L", cep: "01310100", rua: "R", numero: "1", cidade: "C", uf: "SP" })));
 });
