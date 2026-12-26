@@ -10,12 +10,13 @@ const amanha = new Date(Date.now() + 864e5).toISOString();
 const tabelas = {
   caneca_facil_equipe: [{ id: "00000000-0000-4000-8000-000000000001", nome: "Ana", email: "ana@exemplo.com", dono: true, senha: null, convite: resumo(CONVITE), convite_vence: amanha }],
   caneca_facil_robo_ajustes: [{ id: 1, ligado: false, publicar: false, chave: "segredo", opcoes: {} }], caneca_facil_robo: [], caneca_facil_robo_ideias: [],
-  caneca_facil_sessoes: [], caneca_facil_ajustes: [], caneca_facil_artes: [],
+  caneca_facil_sessoes: [], caneca_facil_ajustes: [], caneca_facil_vitrine: [], caneca_facil_artes: [],
   caneca_facil_pedidos: [{ id: PEDIDO, numero: 1001, situacao: "novo", historico: [], itens: [{ arte: "x/1-arte.webp", foto: null }], rastreio: "", observacao: "", total: 2990, frete: null, teste: false, emails: [], cliente: { nome: "Zé Silva", email: "ze@exemplo.com" }, endereco: { cidade: "Natal", uf: "RN" } }],
 };
 const contagem = {};
 const filtros = (url) => [...url.searchParams].filter(([k]) => !["select", "order", "limit", "offset"].includes(k)).map(([k, v]) => {
   if (v === "not.is.null") return (l) => l[k] != null;
+  if (v === "is.null") return (l) => l[k] == null;
   if (v.startsWith("in.(")) return (l) => v.slice(4, -1).split(",").includes(l[k]);
   const [, op, valor] = /^(eq|gt|lt)\.(.*)$/.exec(v);
   return (l) => (op === "eq" ? String(l[k]) === valor : op === "gt" ? l[k] > valor : l[k] < valor);
@@ -60,7 +61,7 @@ const pedir = async (corpo, origem = "https://www.canecafacil.com.br") => {
 let sessao;
 
 test("sem login nada aparece", async () => {
-  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "robo", "robo_mudar", "robo_agora", "robo_mostrar", "robo_ideia_nova", "robo_imagem", "robo_planejar", "robo_ideia", "robo_ideia_apagar"]) {
+  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "vitrine", "vitrine_salvar", "robo", "robo_mudar", "robo_agora", "robo_mostrar", "robo_ideia_nova", "robo_imagem", "robo_planejar", "robo_ideia", "robo_ideia_apagar"]) {
     for (const s of [undefined, "f".repeat(48), "x&vence=gt.0"]) assert.equal((await pedir({ acao, sessao: s, id: PEDIDO })).status, 401, acao);
   }
   assert.equal((await pedir({ acao: "pedidos" }, "https://outro.example")).status, 403);
@@ -170,6 +171,19 @@ test("robô: imagem de inspiração entra na fila, fica no bucket privado e some
   assert.equal((await pedir({ acao: "robo_imagem", sessao, imagem: jpg })).status, 200);
   [tabelas.caneca_facil_robo_ideias, tabelas.caneca_facil_robo] = antes;
   chamouRobo = false;
+});
+
+test("vitrine: o dono muda preços e filtros, e o que vem errado não é gravado", async () => {
+  const inicial = (await pedir({ acao: "vitrine", sessao })).dados;
+  assert.equal(inicial.vitrine.precos.sem, 1990);
+  assert.ok(Array.isArray(inicial.canecas) && Array.isArray(inicial.vendidas));
+  for (const sem of [2190, 2290]) { // a primeira vez cria a linha, a segunda muda
+    const r = await pedir({ acao: "vitrine_salvar", sessao, vitrine: { precos: { sem }, filtros: [{ id: "1", nome: "Fé", regra: "tag", valor: "Jesus" }, { id: "2", nome: "X", regra: "nada" }] } });
+    assert.deepEqual(r.dados.vitrine.filtros, [{ id: "1", nome: "Fé", regra: "tag", valor: "jesus", ativo: true }]);
+    assert.equal(tabelas.caneca_facil_vitrine.length, 1);
+    assert.equal((await pedir({ acao: "vitrine", sessao })).dados.vitrine.precos.sem, sem);
+  }
+  assert.equal((await pedir({ acao: "vitrine_salvar", sessao })).status, 400);
 });
 
 test("equipe: só o dono convida; quem é removido perde o acesso na hora", async () => {

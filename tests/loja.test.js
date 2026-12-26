@@ -6,6 +6,7 @@ import { relacionadas } from "../site/lib/relacionadas.js";
 
 const chamadas = [];
 let linhas = [];
+let vitrineGravada = null;
 let cheia = null;
 let openai;
 let gravado = null;
@@ -28,6 +29,7 @@ globalThis.fetch = async (url, opcoes = {}) => {
     if (opcoes.method === "POST") { gravado = { ...JSON.parse(opcoes.body), numero: 1001, situacao: "novo", rastreio: "", teste: true, emails: [] }; return Response.json([gravado]); }
     return Response.json(gravado && url.includes(gravado.id) ? [gravado] : []);
   }
+  if (url.includes("caneca_facil_vitrine")) return Response.json(vitrineGravada ? [{ dados: vitrineGravada }] : []);
   if (url.includes("caneca_facil_artes")) return Response.json(linhas);
   throw new Error("pedido inesperado: " + url);
 };
@@ -58,7 +60,7 @@ test("vitrine: exemplos só enquanto não há modelo de verdade, e sem dados int
   assert.deepEqual(modelos[1].personalizar, []);
   assert.equal(modelos[0].arte, "a1/arte.webp");
   assert.deepEqual(modelos[0].medidas, { largura: 210, altura: 95 });
-  assert.match(chamadas[0].url, /modelo=is\.true&excluida_em=is\.null/);
+  assert.match(chamadas.find((c) => c.url.includes("caneca_facil_artes")).url, /modelo=is\.true&excluida_em=is\.null/);
   assert.equal((await pedir(pedido({ modelo: "a2" }))).status, 400);
   assert.ok(!chamouIA() && !contagens().length, "caneca sem campos não gasta tentativa nem IA");
 });
@@ -117,6 +119,7 @@ test("carrinho: 10 canecas dão R$ 299,00 e frete grátis; rascunho vence, item 
   assert.deepEqual(resumir([{ qtd: 1 }, { qtd: 2 }]), { quantas: 3, total: 8970, falta: 20930, progresso: 0.3 });
   assert.equal(resumir([{ qtd: 9 }]).falta, 2990);
   assert.deepEqual(resumir([{ qtd: 10 }]), { quantas: 10, total: 29900, falta: 0, progresso: 1 });
+  assert.equal(resumir([{ qtd: 2, preco: 1990 }, { qtd: 1, preco: 2490 }, { qtd: 1 }]).total, 9460); // carrinho antigo, sem preço
   assert.match(emReais(29900), /R\$\s299,00/);
   assert.deepEqual([0, 5, 200, NaN].map(ajustarQtd), [1, 5, 99, 1]);
   const antiga = { criada: 0 };
@@ -128,7 +131,7 @@ const dados = { nome: "Maria da Silva", cpf: "529.982.247-25", whatsapp: "+55 (6
 const compra = (mais = {}) => ({ acao: "pedir", aparelho, dados, itens: [{ titulo: "Pai", resumo: ["Nome: Zé"], qtd: 2, medidas: { largura: 210, altura: 95 }, arte: WEBP, foto: WEBP }], ...mais });
 
 test("pedido: o servidor calcula o total, guarda as artes e o link não mostra dados pessoais", async () => {
-  const r = await pedir(compra({ total: 1 }));
+  const r = await pedir(compra({ total: 5980 }));
   assert.equal(r.status, 200, JSON.stringify(r.dados));
   assert.match(r.dados.id, /^[0-9a-f]{48}$/);
   assert.equal(gravado.total, 5980);
@@ -145,6 +148,30 @@ test("pedido: o servidor calcula o total, guarda as artes e o link não mostra d
   assert.equal((await pedir({ acao: "acompanhar", id: "x&select=*" })).status, 404);
   await pedir(compra({ itens: [{ ...compra().itens[0], qtd: 10 }] }));
   assert.equal(gravado.frete, 0);
+});
+
+test("pedido: cada caneca pelo preço do nosso cadastro; preço que mudou avisa antes de gravar", async () => {
+  const antes = linhas;
+  linhas = [
+    { id: "z0", titulo: "Pronta", categoria: "Pet", tags: [], medidas: null, personalizar: [] },
+    { id: "z1", titulo: "Nome", categoria: "", tags: [], medidas: null, personalizar: [{ id: "n", tipo: "nome", rotulo: "Nome" }] },
+    { id: "z2", titulo: "Nome e pet", categoria: "", tags: [], medidas: null, personalizar: [{ id: "n", tipo: "nome", rotulo: "Nome" }, { id: "p", tipo: "personagem", rotulo: "Pet" }] },
+  ];
+  const { itens: [item] } = compra();
+  const itens = ["z0", "z1", "z2"].map((modelo) => ({ ...item, modelo, qtd: 1, preco: 1 }));
+  assert.equal((await pedir(compra({ itens, total: 7470 }))).status, 200);
+  assert.deepEqual(gravado.itens.map((i) => i.preco), [1990, 2490, 2990]);
+  assert.equal(gravado.total, 7470);
+  vitrineGravada = { precos: { sem: 2190 } };
+  gravado = null;
+  assert.equal((await pedir(compra({ itens, total: 7470 }))).status, 409);
+  assert.equal(gravado, null);
+  assert.ok(!chamadas.some((c) => c.url.includes("/storage/")));
+  const loja = (await pedir({ acao: "modelos" })).dados;
+  assert.deepEqual(loja.modelos.map((m) => m.preco), [2190, 2490, 2990]);
+  assert.ok(loja.filtros.length && loja.padrao === 2990 && Array.isArray(loja.vendidas));
+  vitrineGravada = null;
+  linhas = antes;
 });
 
 test("pedido: a arte do Safari vem em JPEG e é guardada como JPEG", async () => {

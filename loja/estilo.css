@@ -36,7 +36,8 @@ input,textarea,select{font:16px Figtree,sans-serif;width:100%;min-height:48px;bo
 .fatos b{display:block;font:600 20px Fredoka,sans-serif}.fatos span{font-size:15px}
 .sec{padding-block:clamp(38px,5vw,68px)}
 .topo-sec{display:flex;flex-wrap:wrap;gap:14px 30px;align-items:end;justify-content:space-between;margin-bottom:22px}
-.topo-sec input{max-width:290px}
+
+.procura{display:flex;flex-wrap:wrap;gap:10px;flex:0 1 540px}.procura>*{flex:1 1 220px;min-width:0;width:auto}
 .chips{display:flex;gap:9px;overflow-x:auto;padding:3px 3px 12px;margin-inline:-3px}
 .chips button{flex:none;min-height:44px;padding:9px 17px;border-radius:99px}
 .chips [aria-pressed=true]{background:var(--tinta);border-color:var(--tinta);color:#fff}
@@ -114,7 +115,7 @@ fieldset{border:0;border-bottom:1px solid var(--linha);margin:0;padding:22px 0}l
 nav{display:none}.capa .dentro{grid-template-columns:1fr;padding-top:34px}.trio{height:min(88vw,460px);margin-top:4px}.trio .a{top:12%}
 .capa p{max-width:none;font-size:18px}.capa .forte{width:100%}
 .fatos .dentro{grid-template-columns:1fr 1fr}.grade{grid-template-columns:1fr 1fr;gap:22px 14px}
-.topo-sec input{max-width:none}.par,.duv,.prod,.duas,.g2,footer .dentro{grid-template-columns:minmax(0,1fr)}
+.par,.duv,.prod,.duas,.g2,footer .dentro{grid-template-columns:minmax(0,1fr)}
 .palco{position:relative;top:0;margin-inline:calc(-1*max(20px,3vw));border-radius:0}.giro{width:min(86%,400px)}
 .item{grid-template-columns:100px 1fr;gap:14px;align-items:start}.item>strong{grid-column:2}
 .sacola{margin-left:auto}

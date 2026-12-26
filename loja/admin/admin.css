@@ -43,3 +43,11 @@ details.cartao { margin-top: .75rem; } details.cartao > summary { cursor: pointe
 .inspiracao { width: 88px; height: 88px; object-fit: cover; border-radius: 9px; background: var(--linha); } .gente > img:first-child { margin-right: 0; } .gente > .sobre { flex: 1 1 180px; margin-right: auto; }
 .escolher { position: relative; cursor: pointer; margin: .5rem 0; } .escolher input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; } .escolher:focus-within { outline: 3px solid var(--cor); outline-offset: 2px; }
 .acelerado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; border-top: 1px solid var(--linha); margin-top: .75rem; padding-top: .75rem; } .acelerado p { margin: 0; }
+.filtro-form { flex: 1 1 100%; background: var(--fundo, #f6f7f9); border-radius: 11px; padding: 1rem; margin-top: .5rem; }
+.filtro-form > div { margin-bottom: .9rem; } .escolha { margin-top: .5rem; } .cartao form h3 { margin: 1rem 0 .4rem; }
+@media (max-width: 640px) { .filtro-form .grade-campos { grid-template-columns: 1fr; } }
+.marcas { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-bottom: 1rem; } .marcas label, .escolha label { display: flex; gap: .6rem; align-items: center; min-height: var(--toque); cursor: pointer; }
+.marcas input, .escolha input { width: 20px; min-height: 20px; height: 20px; flex: none; margin: 0; }
+.escolha { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .25rem 1rem; max-height: 340px; overflow-y: auto; border: 1px solid var(--linha); border-radius: 11px; padding: .5rem .75rem; }
+.escolha img { width: 84px; aspect-ratio: 210 / 95; object-fit: cover; border-radius: 6px; background: var(--linha); flex: none; } .escolha span { overflow-wrap: anywhere; min-width: 0; }
+.filtros-da-loja { margin-top: .75rem; }

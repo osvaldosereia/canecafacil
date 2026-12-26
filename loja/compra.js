@@ -75,7 +75,7 @@ async function enviar(form, itens, erro, botao) {
   botao.textContent = "Enviando as artes…";
   try {
     const { id, numero, email } = await pedir({
-      acao: "pedir", aparelho, dados,
+      acao: "pedir", aparelho, dados, total: resumir(itens).total,
       itens: await Promise.all(itens.map(async (i) => ({
         modelo: i.modelo, titulo: i.titulo, resumo: i.resumo, qtd: i.qtd, medidas: i.medidas, arte: await blobParaBase64(i.arte),
         foto: i.foto?.type === "image/webp" ? await blobParaBase64(i.foto) : null, // o Safari não cria WebP

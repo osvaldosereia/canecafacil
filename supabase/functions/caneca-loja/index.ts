@@ -8,6 +8,8 @@ import { resumir, ajustarQtd } from "../../../loja/carrinho.js";
 import { MAX_ARTES, conferirDados } from "../../../loja/pedido.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, guardarArte, linksDasArtes, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente } from "../_comum/email.ts";
+import { lerVendidas, lerVitrine } from "../_comum/vitrine.ts";
+import { precoDe } from "../../../site/lib/vitrine.js";
 
 const MODELO_IA = "gpt-image-2.6-flare";
 const LIMITES = { aparelho: 3, conexao: 9, loja: 60 }; // personalizações por dia
@@ -45,8 +47,21 @@ async function lerModelos(): Promise<Modelo[]> {
   return linhas.map((l: Modelo) => ({ ...l, medidas: l.medidas ?? { largura: 210, altura: 95 }, arte: `${l.id}/arte.webp`, miniatura: `${l.id}/miniatura.webp` }));
 }
 
-/** O que o cliente precisa ver de cada modelo. */
-const publico = (m: Modelo) => ({ ...m, personalizar: normalizarCampos(m.personalizar) });
+/** Os modelos como o cliente vê, já com o preço de cada um. */
+async function lerLoja() {
+  const [linhas, vitrine] = await Promise.all([lerModelos(), lerVitrine()]);
+  const modelos = linhas.map((l) => {
+    const m = { ...l, personalizar: normalizarCampos(l.personalizar) };
+    return { ...m, preco: precoDe(m, vitrine) };
+  });
+  return { modelos, vitrine };
+}
+
+/** Os filtros vão só com o que a loja usa; `padrao` é o preço de uma caneca que saiu da loja e ainda está num carrinho. */
+async function mostrarLoja() {
+  const [{ modelos, vitrine }, vendidas] = await Promise.all([lerLoja(), lerVendidas()]);
+  return { modelos, filtros: vitrine.filtros.filter((f: { ativo: boolean }) => f.ativo), vendidas: vendidas.slice(0, 200), padrao: vitrine.precos.dois };
+}
 
 function lerAparelho(v: unknown) {
   if (typeof v !== "string" || !/^[0-9a-f-]{36}$/.test(v)) throw new Erro(400, "Atualize a página e tente de novo.");
@@ -151,17 +166,22 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
       resumo: (Array.isArray(i.resumo) ? i.resumo : []).slice(0, 12).map((r: unknown) => texto(r, 400)).filter(Boolean),
     };
   });
+  // o título e o preço vêm do nosso cadastro, não do navegador
+  const { modelos, vitrine } = await lerLoja();
+  const prontos = itens.map((i) => {
+    const m = modelos.find((x) => x.id === i.modelo);
+    return { ...i, titulo: m?.titulo ?? i.titulo, preco: m?.preco ?? vitrine.precos.dois };
+  });
+  const { total, falta } = resumir(prontos);
+  if (Number.isFinite(pedido.total) && pedido.total !== total) throw new Erro(409, "O preço de uma das canecas mudou. Atualize a página para ver o valor novo antes de finalizar.");
   const limites = {
     ["p" + lerAparelho(pedido.aparelho)]: LIMITES_PEDIDO.aparelho, ["pip:" + await conexao(req)]: LIMITES_PEDIDO.conexao, pedidos: LIMITES_PEDIDO.loja,
   };
   if (await contar(limites)) throw new Erro(429, "Muitos pedidos hoje. Tente de novo amanhã.");
   try {
-    // o título vem do nosso cadastro, não do navegador, porque vai no e-mail
-    const [modelos] = await Promise.all([lerModelos(), ...arquivos.map(([caminho, { bytes, tipo }]) => guardarArte(caminho, bytes, tipo))]);
-    for (const i of itens) i.titulo = modelos.find((m) => m.id === i.modelo)?.titulo ?? i.titulo;
-    const { total, falta } = resumir(itens);
+    await Promise.all(arquivos.map(([caminho, { bytes, tipo }]) => guardarArte(caminho, bytes, tipo)));
     const [linha] = await banco("caneca_facil_pedidos", {
-      id, cliente, endereco, itens, total, frete: falta ? null : 0,
+      id, cliente, endereco, itens: prontos, total, frete: falta ? null : 0,
       historico: [{ situacao: "novo", em: new Date().toISOString() }],
     });
     return { id, numero: linha.numero, email: await avisarCliente(linha) === "enviado" };
@@ -186,7 +206,7 @@ async function acompanhar(pedido: Record<string, unknown>) {
 }
 
 atender({
-  modelos: async () => ({ modelos: (await lerModelos()).map(publico) }),
+  modelos: mostrarLoja,
   restantes: async (pedido) => ({ restantes: await restantes(lerAparelho(pedido.aparelho)) }),
   personalizar,
   pedir: fazerPedido,

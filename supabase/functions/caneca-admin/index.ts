@@ -2,6 +2,9 @@
 
 import { SITUACOES } from "../../../loja/pedido.js";
 import { MAX_IDEIAS, MAX_POR_IDEIA, andamento, normalizarDetalhes, normalizarOpcoes, orientacoesDe } from "../../../site/lib/robo.js";
+import { normalizarCampos } from "../../../site/lib/modelo.js";
+import { normalizarVitrine } from "../../../site/lib/vitrine.js";
+import { lerVendidas, lerVitrine } from "../_comum/vitrine.ts";
 import { Erro, apagarArte, atender, banco, bancoTudo, conexao, contar, env, guardarArte, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente, emailLigado } from "../_comum/email.ts";
 
@@ -259,6 +262,21 @@ const chamarRobo = (corpo: Pedido) => async () => {
 /** Se o robô não responder agora, ele planeja sozinho na hora de criar. */
 const planejar = () => chamarRobo({ acao: "planejar" })().catch(robo);
 
+// ---------- vitrine: preços e filtros ----------
+async function vitrine() {
+  const [dados, vendidas, canecas] = await Promise.all([lerVitrine(), lerVendidas(),
+    bancoTudo("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar&modelo=eq.true&excluida_em=is.null&order=criado_em.desc,id")]);
+  return { vitrine: dados, vendidas, canecas: canecas.map((c: Pedido) => ({ ...c, personalizar: normalizarCampos(c.personalizar) })) };
+}
+
+async function salvarVitrine(pedido: Pedido) {
+  if (!pedido.vitrine || typeof pedido.vitrine !== "object") throw new Erro(400, "Nada para salvar.");
+  const dados = normalizarVitrine(pedido.vitrine);
+  const linhas = await banco("caneca_facil_vitrine?id=eq.1", { dados }, "PATCH");
+  if (!linhas.length) await banco("caneca_facil_vitrine", { id: 1, dados });
+  return { vitrine: dados };
+}
+
 /** Mostra ou esconde do site uma caneca feita pelo robô. */
 async function mostrarDoRobo(pedido: Pedido) {
   if (typeof pedido.id !== "string" || !/^[0-9a-f-]{36}$/.test(pedido.id)) throw new Erro(400, "Arte inválida.");
@@ -284,6 +302,8 @@ atender({
   robo_ideia: soDono(mudarIdeia),
   robo_ideia_apagar: soDono(apagarIdeia),
   robo_mostrar: comLogin(mostrarDoRobo),
+  vitrine: soDono(vitrine),
+  vitrine_salvar: soDono(salvarVitrine),
   equipe: soDono(equipe),
   convidar: soDono(convidar),
   remover: soDono(remover),

@@ -10,10 +10,10 @@ import { urlArquivo } from "./lib/nuvem.js";
 import { $, aparelho, el, lembrar, pedir, recado } from "./base.js";
 import { telaFinalizar, telaMeusPedidos, telaPedido } from "./compra.js";
 import { ampliar } from "./ampliar.js";
+import { filtrarVitrine, filtrosComCaneca, marcar } from "./lib/vitrine.js";
 import { relacionadas } from "./lib/relacionadas.js";
-import { abrirCarrinho, ajustarQtd, artesDoModelo, emReais, guardaNoAparelho, guardar, itensDoCarrinho, resumir } from "./carrinho.js";
+import { abrirCarrinho, ajustarQtd, artesDoModelo, darPrecos, emReais, guardaNoAparelho, guardar, itensDoCarrinho, resumir } from "./carrinho.js";
 
-const PRECO = emReais(resumir([{ qtd: 1 }]).total);
 const CORES = ["#ffd25e", "#f7b6c8", "#a9cdfb", "#b9e3a4", "#f5a27a", "#9fd8d2", "#eadcc9"];
 const TENTATIVAS = 3;
 
@@ -36,6 +36,10 @@ const paraBlob = (canvas) => new Promise((ok, falha) => canvas.toBlob((b) => (b 
 
 // ---------- vitrine ----------
 let modelos = [];
+let filtros = []; // os que a equipe montou no admin
+let vendidas = [];
+let marcados = [];
+let precosDeHoje = false; // a lista nova já chegou
 let carregando;
 let categoria = "";
 let busca = "";
@@ -103,23 +107,43 @@ function cartao(m) {
   // o dedo ou o mouse em cima já adianta o que a página da caneca usa
   const adiantar = () => { aquecer3d(); baixarArte(m.arte).catch(() => {}); };
   return el("a", { class: "card", href: `#modelo/${m.id}`, onpointerdown: adiantar, onfocus: adiantar, onpointerenter: (e) => { if (e.pointerType === "mouse") adiantar(); } }, quadro,
-    el("h3", {}, m.titulo), el("span", { class: "t" }, oQueTroca(m)), el("strong", {}, PRECO));
+    el("h3", {}, m.titulo), el("span", { class: "t" }, oQueTroca(m)), el("strong", {}, emReais(m.preco)));
 }
 
 const POR_VEZ = 24;
 let visiveis = POR_VEZ;
 let filtroVisto = "|";
 
+function limparFiltros() {
+  marcados = [];
+  categoria = busca = $("#busca").value = "";
+  renderVitrine();
+}
+
+function renderFiltros() {
+  const visiveis = filtrosComCaneca(modelos, filtros, vendidas);
+  marcados = marcados.map((f) => visiveis.find((v) => v.id === f.id)).filter(Boolean); // a equipe pode ter mudado o filtro
+  const caixa = $("#filtros");
+  const emFoco = [...caixa.children].indexOf(document.activeElement); // quem usa o teclado não perde o lugar
+  const chip = (nome, ligado, aoTocar) => el("button", { type: "button", "aria-pressed": String(ligado), onclick: () => { aoTocar(); renderVitrine(); } }, nome);
+  caixa.replaceChildren(...(visiveis.length ? [chip("Todas", !marcados.length, () => { marcados = []; }),
+    ...visiveis.map((f) => chip(f.nome, marcados.includes(f), () => { marcados = marcar(marcados, f); }))] : []));
+  if (emFoco >= 0) caixa.children[emFoco]?.focus({ preventScroll: true });
+}
+
 function renderVitrine() {
   const categorias = [...new Set(modelos.map((m) => m.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  $("#categorias").replaceChildren(...(categorias.length > 1 ? ["", ...categorias] : []).map((c) =>
-    el("button", { type: "button", "aria-pressed": String(c === categoria), onclick: () => { categoria = c; renderVitrine(); } }, c || "Todas")));
+  if (!categorias.includes(categoria)) categoria = "";
+  $("#categoria").hidden = categorias.length < 2;
+  $("#categoria").replaceChildren(...["", ...categorias].map((c) => el("option", { value: c, selected: c === categoria }, c || "Todas as categorias")));
+  renderFiltros();
   olheiro.disconnect();
-  const achados = filtrarItens(modelos, { busca, categoria });
-  const filtro = `${categoria}|${busca}`;
+  const achados = filtrarItens(filtrarVitrine(modelos, marcados, vendidas), { busca, categoria });
+  const filtro = `${categoria}|${busca}|${marcados.map((f) => f.id)}`;
   if (filtro !== filtroVisto) { filtroVisto = filtro; visiveis = POR_VEZ; }
   $("#grade").replaceChildren(...(achados.length ? achados.slice(0, visiveis).map(cartao)
-    : [el("p", { class: "vazio" }, modelos.length ? "Nenhum modelo com essa busca. Tente outra palavra." : "Os modelos estão chegando. Volte em breve.")]));
+    : [modelos.length ? el("div", { class: "vazio" }, el("p", {}, "Nenhuma caneca com essa combinação."),
+      el("button", { type: "button", onclick: limparFiltros }, "Ver todas as canecas")) : el("p", { class: "vazio" }, "Os modelos estão chegando. Volte em breve.")]));
   $("#mais").hidden = achados.length <= visiveis;
   $("#mais").textContent = `Ver mais canecas (${achados.length - visiveis})`;
   $("#mais").onclick = () => {
@@ -130,12 +154,20 @@ function renderVitrine() {
   };
 }
 
+let lojaVista = "";
+let padrao;
+function receberLoja(r, original) {
+  ({ modelos, filtros = [], vendidas = [], padrao } = r);
+  lojaVista = original;
+}
+const precificar = () => darPrecos((id) => modelos.find((m) => m.id === id)?.preco ?? padrao);
+
 function carregarModelos() {
   carregando ??= pedir({ acao: "modelos" }).then((r) => {
-    const novos = JSON.stringify(r.modelos);
-    if (modelos.length && novos === JSON.stringify(modelos)) return;
-    modelos = r.modelos;
-    lembrar("caneca-modelos", novos);
+    const novos = JSON.stringify(r);
+    precosDeHoje = true;
+    if (novos !== lojaVista) { receberLoja(r, novos); lembrar("caneca-loja", novos); lembrar("caneca-modelos", ""); }
+    precificar();
     renderVitrine();
   });
   return carregando.catch((e) => {
@@ -149,8 +181,10 @@ function carregarModelos() {
 /** Quem já veio vê na hora os modelos da última visita, enquanto chega a lista nova. */
 function mostrarUltimaVisita() {
   try {
-    modelos = JSON.parse(lembrar("caneca-modelos")) || [];
-    if (modelos.length) renderVitrine();
+    const guardada = lembrar("caneca-loja");
+    if (!guardada) return;
+    receberLoja(JSON.parse(guardada), guardada);
+    renderVitrine();
   } catch { modelos = []; }
 }
 
@@ -273,7 +307,7 @@ function telaDoModelo(a) {
       el("div", { class: "palco", style: `background:${corDe(modelo)}` }, t.giro, el("div", { class: "ver" }, t.sozinha, t.lupa), t.barras[0], el("button", { type: "button", class: "arte", "aria-label": "Ver a arte aberta de perto", onclick: () => verDePerto(a, "arte") }, t.arte), t.gerando),
       el("div", {},
         el("h1", { tabindex: "-1", style: "font-size:clamp(30px,4vw,42px)" }, modelo.titulo),
-        el("p", { class: "preco" }, PRECO, " ", el("small", {}, "caneca de cerâmica, 350 ml")),
+        el("p", { class: "preco" }, emReais(modelo.preco), " ", el("small", {}, "caneca de cerâmica, 350 ml")),
         troca && el("form", { class: "campos", novalidate: true, onsubmit: (e) => { e.preventDefault(); gerar(a); } },
           modelo.personalizar.map((c) => campoDoCliente(a, c)), t.linhaAceite, t.erro, t.gerar, t.tentativas),
         t.pronto)),
@@ -447,7 +481,7 @@ async function gerar(a) {
     // se o aparelho não der conta de travar, vale a arte como a IA mandou
     const pronta = travar ? await travarResto(arte, daIA, travar).catch((erro) => { console.error(erro); return daIA; }) : daIA;
     const registro = {
-      id: crypto.randomUUID(), modelo: id, titulo, resumo, medidas, criada: Date.now(), qtd: 0,
+      id: crypto.randomUUID(), modelo: id, titulo, resumo, medidas, criada: Date.now(), qtd: 0, preco: a.modelo.preco,
       arte: pronta, foto: null,
     };
     await guardar(registro);
@@ -508,7 +542,7 @@ async function abrirPronta(a) {
     await vestirCaneca(a, arte, urlArquivo(modelo.arte));
     if (a !== aberto) return;
     a.escolhida = { registro: artesDoModelo(modelo.id).find((r) => !r.resumo.length)
-      ?? { id: crypto.randomUUID(), modelo: modelo.id, titulo: modelo.titulo, resumo: [], medidas: modelo.medidas, criada: Date.now(), qtd: 0, arte, foto: null } };
+      ?? { id: crypto.randomUUID(), modelo: modelo.id, titulo: modelo.titulo, resumo: [], medidas: modelo.medidas, criada: Date.now(), qtd: 0, preco: modelo.preco, arte, foto: null } };
     a.tela.versoes.hidden = true;
     a.tela.pronto.hidden = false;
   } catch (erro) { if (a === aberto) recado(erro.message); }
@@ -567,6 +601,16 @@ function renderCarrinho() {
 
 // ---------- navegação ----------
 const titulo = document.title;
+
+/** O carrinho aberto direto espera os preços de hoje. Se não vierem, valem os últimos; o servidor confere no fim. */
+async function esperarPrecos(tela) {
+  const lugar = $(tela === "carrinho" ? "#carrinho" : "#compra");
+  lugar.replaceChildren(el("p", { class: "sec" }, "Abrindo o carrinho…"));
+  await carregarModelos().catch(() => {});
+  precosDeHoje = true;
+  if (location.hash === `#${tela}`) navegar();
+}
+
 function navegar() {
   $("#recado").hidden = true;
   const destino = location.hash.slice(1);
@@ -583,6 +627,7 @@ function navegar() {
   renderSacola();
   document.title = { carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Meus pedidos" }[tela]?.concat(" | Caneca Fácil") || titulo;
   if (tela !== "inicio") {
+    if (["carrinho", "finalizar"].includes(tela) && !precosDeHoje) { esperarPrecos(tela); return; }
     if (tela === "carrinho") renderCarrinho();
     if (tela === "finalizar") telaFinalizar($("#compra"));
     if (tela === "pedidos") telaMeusPedidos($("#compra"));
@@ -594,6 +639,7 @@ function navegar() {
   if (mudou || !destino) (document.getElementById(destino) || document.body).scrollIntoView();
 }
 
+$("#categoria").addEventListener("change", (e) => { categoria = e.target.value; renderVitrine(); });
 $("#busca").addEventListener("input", (e) => { busca = e.target.value; renderVitrine(); });
 addEventListener("hashchange", navegar);
 // evita perder uma arte ao fechar a página sem querer
@@ -601,6 +647,7 @@ addEventListener("beforeunload", (e) => { if (aberto?.ocupado || (aberto?.versoe
 mostrarUltimaVisita();
 carregarModelos().catch(() => {}); // sem esperar o carrinho
 await abrirCarrinho();
+if (modelos.length) precificar(); // a lista pode ter chegado antes do carrinho
 renderSacola();
 // favoritos de quando a ferramenta de artes ficava neste endereço
 if (/^#(criar|vitrine|ajustes)$/.test(location.hash)) location.replace(`admin/artes/${location.hash}`);
