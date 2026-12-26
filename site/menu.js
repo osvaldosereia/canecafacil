@@ -37,11 +37,22 @@ export function montarMenu({ nasArtes = false, sair } = {}) {
       sair && el("button", { type: "button", onclick: sair }, icone("sair"), "Sair")));
   document.body.classList.add("com-menu");
   $("#menu").hidden = $("#abrir-menu").hidden = false;
+  montarAbas(endereco);
+}
+
+// no celular, o que se usa toda hora fica embaixo, ao alcance do polegar
+const ABAS = [["inicio", "Início", "casa"], ["pedidos", "Pedidos", "sacola"], ["produtos", "Produtos", "caneca"], ["criar", "Criar arte", "criar"]];
+function montarAbas(endereco) {
+  $("#abas")?.remove();
+  document.body.append(el("nav", { class: "abas", id: "abas", "aria-label": "Atalhos" },
+    ABAS.map(([nome, rotulo, desenho]) => el("a", { href: endereco(nome), "data-aba": nome }, icone(desenho), el("span", {}, rotulo))),
+    el("button", { type: "button", "data-aba": "menu", "aria-controls": "menu", onclick: abrir }, icone("menu"), el("span", {}, "Menu"))));
 }
 
 export function esconderMenu() {
   fechar();
   document.body.classList.remove("com-menu");
+  $("#abas")?.remove();
   $("#menu").hidden = $("#abrir-menu").hidden = true;
 }
 
@@ -49,6 +60,9 @@ export function marcarMenu(nome) {
   for (const a of document.querySelectorAll("#menu [data-menu]")) {
     if (a.dataset.menu === nome) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   }
+  // no celular, o que não tem atalho próprio fica em "Menu"
+  const aba = ABAS.some(([n]) => n === nome) ? nome : "menu";
+  for (const a of document.querySelectorAll("#abas [data-aba]")) if (a.dataset.aba === aba) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   fechar();
 }
 
@@ -57,6 +71,11 @@ export function contarNoMenu(nome, n) {
   const a = $(`#menu [data-menu="${nome}"]`);
   a?.querySelector("b")?.remove();
   if (n) a?.append(el("b", { "aria-label": `${n} esperando` }, String(n)));
+  const aba = $(`#abas [data-aba="${nome}"]`);
+  aba?.querySelector("b")?.remove();
+  if (n) aba?.append(el("b", {}, String(n)));
+  // o que espera em uma tela sem atalho aparece como um ponto no "Menu"
+  $('#abas [data-aba="menu"]')?.classList.toggle("tem-aviso", [...document.querySelectorAll("#menu [data-menu] b")].some((b) => !ABAS.some(([x]) => x === b.parentNode.dataset.menu)));
 }
 
 // ---------- no celular, o menu abre por cima ----------
@@ -64,13 +83,16 @@ function fechar(devolverFoco = false) {
   if (!document.body.classList.contains("menu-aberto")) return;
   document.body.classList.remove("menu-aberto");
   $("#abrir-menu").setAttribute("aria-expanded", "false");
-  if (devolverFoco) $("#abrir-menu").focus();
+  $('#abas [data-aba="menu"]')?.setAttribute("aria-expanded", "false");
+  if (devolverFoco) ($('#abas [data-aba="menu"]')?.offsetWidth ? $('#abas [data-aba="menu"]') : $("#abrir-menu")).focus();
 }
-$("#abrir-menu").addEventListener("click", () => {
+function abrir() {
+  $('#abas [data-aba="menu"]')?.setAttribute("aria-expanded", "true");
   document.body.classList.add("menu-aberto");
   $("#abrir-menu").setAttribute("aria-expanded", "true");
   $("#menu a").focus({ preventScroll: true });
-});
+}
+$("#abrir-menu").addEventListener("click", abrir);
 $("#fundo-menu").addEventListener("click", () => fechar());
 $("#menu").addEventListener("click", (e) => { if (e.target.closest("a")) fechar(); });
 addEventListener("keydown", (e) => { if (e.key === "Escape") fechar(true); });

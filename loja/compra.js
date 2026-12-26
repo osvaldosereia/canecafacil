@@ -51,7 +51,7 @@ export function telaFinalizar(tela) {
       itens.map((i) => linha(`${i.qtd} × ${i.titulo}`, emReais(resumir([i]).total))),
       c.desconto > 0 && linha(c.motivo, `− ${emReais(c.desconto)}`), presenteAtual() && linha("Embalagem de presente", c.embalagem ? emReais(c.embalagem) : "Grátis"),
       linha("Frete", frete(falta ? null : 0)), linha(falta ? "Total sem o frete" : "Total", emReais(total), true),
-      erro, botao, el("p", { class: "tent" }, `Seus dados são usados só para produzir e entregar ${quantas === 1 ? "a caneca" : "as canecas"}.`)));
+      erro, el("div", { class: "barra-fim" }, el("p", {}, el("small", {}, falta ? "Total sem o frete" : "Total"), el("strong", {}, emReais(total))), botao), el("p", { class: "tent" }, `Seus dados são usados só para produzir e entregar ${quantas === 1 ? "a caneca" : "as canecas"}.`)));
   if (itens.length > MAX_ARTES) {
     botao.disabled = true;
     erro.hidden = false;
@@ -101,6 +101,8 @@ async function enviar(form, itens, erro, botao) {
     erro.textContent = e.message + ([404, 410].includes(e.status) && cupomAtual() ? " Tire o cupom no carrinho e finalize de novo." : "");
     botao.disabled = false;
     botao.textContent = "Fazer pedido de teste";
+    erro.scrollIntoView({ block: "center" });
+    recado(erro.textContent);
   }
 }
 

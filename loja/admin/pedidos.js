@@ -128,7 +128,7 @@ function renderPedido(p, config) {
           comRastreio && el("label", { class: "campo" }, "Código de rastreio", rastreio),
           emailLigado && el("label", { class: "marcar" }, avisar, "Avisar o cliente por e-mail"),
           el("div", { class: "botoes" },
-            seguinte && botao(SITUACOES[p.situacao].acao, () => mudar({ situacao: seguinte, avisar: avisar.checked, ...(comRastreio && { rastreio: rastreio.value }) }, `Agora está em "${SITUACOES[seguinte].equipe}".`), { classe: "primario" }),
+            seguinte && botao(SITUACOES[p.situacao].acao, () => mudar({ situacao: seguinte, avisar: avisar.checked, ...(comRastreio && { rastreio: rastreio.value }) }, `Agora está em "${SITUACOES[seguinte].equipe}".`), { classe: "primario acao-fixa" }),
             p.situacao === "enviado" && botao("Salvar rastreio", () => mudar({ rastreio: rastreio.value, avisar: avisar.checked }, "Rastreio salvo."))),
           escolha("Mudar para outra situação", Object.entries(SITUACOES).map(([s, { equipe }]) => [s, equipe]), p.situacao, { onchange: (ev) => comBotao(ev.target, () => mudar({ situacao: ev.target.value, avisar: avisar.checked }, "Situação salva.")) }),
           el("h3", {}, "Histórico"),

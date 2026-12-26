@@ -149,3 +149,42 @@ nav{display:none}.capa .dentro{grid-template-columns:1fr;padding-top:34px}.trio{
 .medicao{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--linha);box-shadow:0 -6px 24px #2b150926;padding:14px max(20px,3vw);display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:center;z-index:8}
 @media(max-width:820px){.avaliacoes{grid-template-columns:minmax(0,1fr)}.nova-data{grid-template-columns:1fr 1fr}.nova-data>:first-child,.nova-data>button{grid-column:1/-1}}
 .propria{padding-top:32px}.propria .chamada{margin-block:16px 24px}.foto-grande{width:100%;height:auto;border-radius:24px}.propria .tent{margin-top:12px}
+/* celular com cara de aplicativo */
+.abas,.voltar,.titulo-tela,.barra-compra,.barra-fim>p,.mais-tela{display:none}
+@media(max-width:820px){
+:root{--topo:56px;--abas:calc(60px + env(safe-area-inset-bottom));--fundo-livre:var(--abas)}
+html{-webkit-tap-highlight-color:transparent;scroll-padding-top:calc(var(--topo) + 8px)}
+body[data-tela]{padding-bottom:var(--fundo-livre)}
+body[data-tela=personalizar],body[data-tela=finalizar]{--fundo-livre:calc(76px + env(safe-area-inset-bottom))}
+header .dentro{min-height:var(--topo);gap:8px}.logo{font-size:20px}.logo svg{width:32px;height:32px}
+.voltar{display:inline-flex;border:0;padding:0;width:44px;margin-left:-10px}.voltar svg,.abas svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.titulo-tela{display:block;font:600 19px Fredoka,sans-serif;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-tela]:not([data-tela=inicio]) header .logo,body[data-tela]:not([data-tela=inicio]) .aviso,body[data-tela]:not([data-tela=personalizar]) .sacola,body[data-tela] .volta[href="#modelos"],body[data-tela] footer{display:none}
+.abas{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;inset:auto 0 0;height:var(--abas);padding-bottom:env(safe-area-inset-bottom);background:#fff;border-top:1px solid var(--linha);z-index:7;gap:0}
+.abas a{display:grid;justify-items:center;align-content:center;gap:2px;font-size:12px;font-weight:600;color:var(--suave);padding:0;position:relative;min-width:0}
+.abas a:hover{color:var(--suave)}.abas a[aria-current]{color:var(--cor)}.abas a[aria-current] svg{background:var(--pele);border-radius:99px;width:52px;padding:2px 14px;height:28px}.abas svg{height:28px;padding:2px 0}
+.abas b{position:absolute;top:5px;left:calc(50% + 6px);background:var(--cor);color:#fff;border-radius:99px;min-width:18px;padding:0 5px;font-size:11px;line-height:18px;text-align:center}
+body[data-tela=personalizar] .abas,body[data-tela=finalizar] .abas,body:has(textarea:focus,input:not([type=checkbox],[type=radio],[type=range],[type=file]):focus) .abas{display:none}
+main>:not([hidden]){animation:entrar .18s ease-out}
+button:active,.bt:active,.card:active,.abas a:active,.linha-mais:active{opacity:.65}
+/* início mais curto */
+.capa .dentro{padding-top:18px}.capa h1{font-size:30px;margin-bottom:8px}.capa p{font-size:16px;margin-bottom:14px}.trio{height:min(62vw,340px)}
+.fatos .dentro{display:flex;overflow-x:auto;gap:22px;padding-block:12px;scrollbar-width:none}.fatos .dentro>div{flex:0 0 46%}
+.sec{padding-block:28px}
+/* busca e filtros presos no alto */
+.topo-sec{display:contents}#modelos h2{margin-bottom:8px}
+.procura{position:sticky;top:var(--topo);z-index:4;background:#fff;flex-wrap:nowrap;padding:8px 0}.procura>*{flex:1 1 0}
+.chips{position:sticky;top:calc(var(--topo) + 64px);z-index:4;background:#fff;margin-inline:calc(-1*max(20px,3vw));padding:3px max(20px,3vw) 8px;scrollbar-width:none}
+/* barras de compra */
+.barra-compra,.barra-fim{display:flex;align-items:center;gap:14px;position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--linha);padding:12px max(16px,3vw) calc(12px + env(safe-area-inset-bottom))}
+.barra-compra p,.barra-fim>p{display:grid;line-height:1.2;white-space:nowrap}.barra-fim>p{display:grid}.barra-compra small,.barra-fim small{font-size:12px;color:var(--suave)}.barra-compra strong,.barra-fim strong{font:600 20px Fredoka,sans-serif}
+.barra-compra button,.barra-fim .forte{flex:1}
+.ok .lin .escuro{display:none}
+#carrinho .barra-fim{bottom:var(--abas);padding-bottom:12px}#carrinho .duas{padding-bottom:110px}#carrinho h1{display:none}
+.duas{padding-block:16px 40px}.duas h1{display:none}.pedido h1{font-size:28px}
+.recado{bottom:calc(var(--fundo-livre) + 12px)}body[data-tela=carrinho] .recado{bottom:calc(var(--abas) + 90px)}.medicao{bottom:var(--fundo-livre);z-index:8}
+/* tela Mais */
+.mais-tela{display:grid;gap:18px}.mais-tela h1,.texto h1{display:none}.texto h2:first-of-type{margin-top:0}.lista-mais{display:grid;gap:0}.linha-mais{display:flex;justify-content:space-between;align-items:center;min-height:54px;border-bottom:1px solid var(--linha);font-weight:600;text-decoration:none;padding:0}
+.linha-mais::after{content:"›";font-size:24px;color:var(--suave)}.instalar{display:grid;gap:8px}
+}
+@keyframes entrar{from{opacity:0}}

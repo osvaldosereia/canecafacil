@@ -2,7 +2,10 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Caneca Fácil">
+<link rel="manifest" href="site.webmanifest">
 <title>Caneca Fácil: canecas personalizadas com nome e foto</title>
 <meta name="description" content="Escolha um modelo, troque o nome e a foto e veja a sua caneca pronta antes de comprar.">
 <meta name="robots" content="noindex">
@@ -19,6 +22,7 @@
 <body>
 <div class="aviso"><div class="dentro"><span>Loja em teste: os pedidos não são de verdade.</span><span id="oferta" hidden></span></div></div>
 <header><div class="dentro">
+<button type="button" id="voltar" class="voltar" aria-label="Voltar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><strong id="titulo-tela" class="titulo-tela" hidden></strong>
 <a class="logo" href="#"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#c2410c"/><path d="M9 11h14v11a4 4 0 0 1-4 4h-6a4 4 0 0 1-4-4zM23 14h2a3.5 3.5 0 0 1 0 7h-2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/></svg>Caneca Fácil</a>
 <nav><a href="#modelos">Modelos</a><a href="#como">Como funciona</a><a href="#duvidas">Dúvidas</a><a href="#empresas" hidden>Empresas e festas</a></nav>
 <a class="bt sacola" id="sacola" href="#carrinho" aria-label="Carrinho"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg><b id="quantas">0</b></a>
@@ -49,6 +53,7 @@
 <div><b>Loja</b><a href="#modelos">Modelos</a><a href="#como">Como funciona</a><a href="#empresas" hidden>Empresas e festas</a></div>
 <div><b>Ajuda</b><a href="#pedidos">Meus pedidos</a><a href="#duvidas">Dúvidas comuns</a><a href="#trocas">Trocas e devoluções</a><a href="#entrega">Prazos e entrega</a><a href="#privacidade">Privacidade</a><div id="contato"></div><a href="admin/" rel="nofollow">Área da equipe</a></div>
 </div></footer>
+<nav class="abas" id="abas" aria-label="Navegação"><a href="#" data-aba="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5 10v11h5v-6h4v6h5V10"/></svg><span>Início</span></a><a href="#modelos" data-aba="modelos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h11v10a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 9h2a3 3 0 0 1 0 6h-2"/></svg><span>Modelos</span></a><a href="#carrinho" data-aba="carrinho"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6zM9 10V6a3 3 0 0 1 6 0v4"/></svg><b id="quantas-aba" hidden></b><span>Carrinho</span></a><a href="#pedidos" data-aba="pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Pedidos</span></a><a href="#mais" data-aba="mais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Mais</span></a></nav>
 <div class="recado" id="recado" role="status" hidden></div>
 </body>
 </html>

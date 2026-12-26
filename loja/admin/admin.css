@@ -83,7 +83,7 @@ details.cartao { margin-top: .75rem; } details.cartao > summary { cursor: pointe
 .escolha { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .25rem 1rem; max-height: 340px; overflow-y: auto; border: 1px solid var(--linha); border-radius: 11px; padding: .5rem .75rem; }
 .escolha img { width: 84px; aspect-ratio: 210 / 95; object-fit: cover; border-radius: 6px; background: var(--linha); flex: none; } .escolha span { overflow-wrap: anywhere; min-width: 0; }
 @media (max-width: 900px) {
-  .topo { position: sticky; } .duas-colunas, .produto-janela { grid-template-columns: minmax(0, 1fr); gap: 1rem; } .lote { top: 4.2rem; padding: .6rem .75rem; }
+  .topo { position: sticky; } .duas-colunas, .produto-janela { grid-template-columns: minmax(0, 1fr); gap: 1rem; } .lote { top: .5rem; padding: .6rem .75rem; }
 }
 @media (max-width: 640px) {
   .cartao.lista { padding-inline: 1rem; }

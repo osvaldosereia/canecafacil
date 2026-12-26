@@ -13,7 +13,7 @@ import { ampliar } from "./ampliar.js";
 import { filtrarVitrine, filtrosComCaneca, marcar } from "./lib/vitrine.js";
 import { relacionadas } from "./lib/relacionadas.js";
 import { abrirCarrinho, ajustarQtd, artesDoModelo, darPrecos, emReais, guardaNoAparelho, guardar, itensDoCarrinho, resumir } from "./carrinho.js";
-import { avaliacoesDa, estrelas, notaDa, renderAvaliacoesDoInicio, renderRodape, telaEmpresas, telaPagina } from "./ajuda.js";
+import { avaliacoesDa, estrelas, notaDa, renderAvaliacoesDoInicio, renderRodape, telaEmpresas, telaMais, telaPagina } from "./ajuda.js";
 import { paginaDaCaneca } from "./endereco.js";
 import { contarVisita, medir, prepararMedicao } from "./medir.js";
 import { MAX_MENSAGEM, codigoDeCupom, descreverCupom, frasesDasOfertas, proximaOferta } from "./ofertas.js";
@@ -340,6 +340,13 @@ function telaDoModelo(a) {
         troca && el("form", { class: "campos", novalidate: true, onsubmit: (e) => { e.preventDefault(); gerar(a); } },
           modelo.personalizar.map((c) => campoDoCliente(a, c)), t.linhaAceite, t.erro, t.gerar, t.tentativas),
         t.pronto)),
+    el("div", { class: "barra-compra" }, el("p", {}, el("small", {}, "Cada caneca"), el("strong", {}, emReais(modelo.preco))),
+      t.comprar = el("button", { type: "button", class: "forte", onclick: () => {
+        if (!t.pronto.hidden) { colocarNoCarrinho(a); if (!t.confere.checked) t.confere.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+        const campos = $(".campos", $("#personalizar"));
+        campos?.scrollIntoView({ block: "start", behavior: "smooth" });
+        campos?.querySelector("input, textarea, select")?.focus({ preventScroll: true });
+      } }, troca ? "Personalizar" : "Colocar no carrinho")),
     ...kitsDa(modelo).map((k) => el("section", { class: "parecidas" }, el("h2", {}, k.nome), el("p", {}, `Leve junto com ${k.outras.length === 1 ? "esta caneca" : "estas canecas"} e ganhe ${k.desconto}% de desconto no kit.`), el("div", { class: "grade" }, k.outras.map(cartao)))),
     avaliacoesDa(modelo.id),
     parecidas.length ? el("section", { class: "parecidas", "aria-labelledby": "parecidas" },
@@ -464,6 +471,7 @@ function renderTentativas(a) {
 function renderVersoes(a) {
   const { versoes, pronto, confere } = a.tela;
   pronto.hidden = !a.versoes.length;
+  if (a.versoes.length) a.tela.comprar.textContent = "Colocar no carrinho";
   confere.checked = false; // cada versão precisa de uma conferência
   versoes.hidden = a.versoes.length < 2;
   versoes.replaceChildren(...a.versoes.map((v, i) => el("button", {
@@ -588,6 +596,8 @@ let fotosDoCarrinho = [];
 function renderSacola() {
   const { quantas } = resumir(itensDoCarrinho());
   $("#quantas").textContent = quantas;
+  $("#quantas-aba").textContent = quantas;
+  $("#quantas-aba").hidden = !quantas;
   $("#sacola").setAttribute("aria-label", quantas === 1 ? "Carrinho, 1 caneca" : `Carrinho, ${quantas} canecas`);
 }
 
@@ -609,7 +619,7 @@ function renderResumo() {
   const { quantas, falta, progresso } = c;
   renderSacola();
   const proxima = proximaOferta(quantas, loja.vendas);
-  $("#resumo").replaceChildren(
+  $("#resumo").replaceChildren(...[ // sem o filtro, o navegador escreve "false" e "null" na tela
     el("h2", {}, "Resumo"),
     el("p", {}, ...(falta ? ["Faltam ", el("strong", {}, emReais(falta)), " para o frete grátis"] : [el("strong", {}, "Você ganhou frete grátis")])),
     el("div", { class: "meta" }, el("i", { style: `width:${progresso * 100}%` })),
@@ -620,7 +630,7 @@ function renderResumo() {
     el("div", { class: "l" }, el("span", {}, "Frete"), el("span", {}, falta ? "a calcular" : "Grátis")),
     el("div", { class: "l tot" }, el("span", {}, falta ? "Total sem o frete" : "Total"), el("span", {}, emReais(c.total))),
     caixaDoCupom(c), loja.vendas.presente !== null && caixaDoPresente(),
-    el("a", { class: "bt forte largo", href: "#finalizar" }, "Finalizar compra"));
+    el("div", { class: "barra-fim" }, el("p", {}, el("small", {}, falta ? "Total sem o frete" : "Total"), el("strong", {}, emReais(c.total))), el("a", { class: "bt forte largo", href: "#finalizar" }, "Finalizar compra"))].filter(Boolean));
 }
 
 function caixaDoCupom(c) {
@@ -699,28 +709,47 @@ async function esperarLoja(destino) {
   if (location.hash === `#${destino}`) navegar();
 }
 
+/** No celular: aba marcada, seta de voltar e nome da tela. */
+const NOMES_NO_TOPO = { personalizar: "Sua caneca", carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Meus pedidos", empresas: "Empresas e festas", mais: "Mais" };
+let posicao = -1; // quantas telas da loja ficaram para trás
+function marcarTela(tela, destino) {
+  if (history.state?.posicao === undefined) history.replaceState({ posicao: posicao + 1 }, "");
+  posicao = history.state.posicao;
+  const nome = tela === "pagina" ? PAGINAS[destino] : NOMES_NO_TOPO[tela];
+  document.body.dataset.tela = tela;
+  $("#voltar").hidden = $("#titulo-tela").hidden = !nome;
+  $("#titulo-tela").textContent = nome ?? "";
+  const aba = tela === "inicio" ? (destino === "modelos" ? "modelos" : "inicio") : { carrinho: "carrinho", pedidos: "pedidos", pedido: "pedidos", mais: "mais", pagina: "mais", empresas: "mais" }[tela];
+  for (const a of document.querySelectorAll("#abas a")) if (a.dataset.aba === aba) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+}
+$("#voltar").addEventListener("click", () => {
+  if (posicao > 0) history.back();
+  else location.hash = { pagina: "mais", empresas: "mais", pedido: "pedidos", finalizar: "carrinho" }[document.body.dataset.tela] ?? "modelos";
+});
+
 function navegar() {
   $("#recado").hidden = true;
   const destino = location.hash.slice(1);
   const id = destino.startsWith("modelo/") && destino.slice(7);
-  const tela = destino.startsWith("pedido/") ? "pedido" : id ? "personalizar" : { carrinho: "carrinho", finalizar: "finalizar", pedidos: "pedidos", empresas: "empresas" }[destino] || (Object.hasOwn(PAGINAS, destino) ? "pagina" : "inicio");
+  const tela = destino.startsWith("pedido/") ? "pedido" : id ? "personalizar" : { mais: "mais", carrinho: "carrinho", finalizar: "finalizar", pedidos: "pedidos", empresas: "empresas" }[destino] || (Object.hasOwn(PAGINAS, destino) ? "pagina" : "inicio");
   const mudou = $("#inicio").hidden;
   $("#inicio").hidden = tela !== "inicio";
   $("#personalizar").hidden = tela !== "personalizar";
   $("#carrinho").hidden = tela !== "carrinho";
-  $("#compra").hidden = !["pedido", "finalizar", "pedidos", "empresas", "pagina"].includes(tela);
+  $("#compra").hidden = !["pedido", "finalizar", "pedidos", "empresas", "pagina", "mais"].includes(tela);
+  marcarTela(tela, destino);
   $("#compra").replaceChildren(); // não deixa dados pessoais na página
   if (id) { scrollTo(0, 0); abrirModelo(id); return; }
   fecharModelo();
   renderSacola();
-  document.title = { carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Meus pedidos", empresas: "Canecas para empresas e festas", pagina: PAGINAS[destino] }[tela]?.concat(" | Caneca Fácil") || titulo;
+  document.title = { carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Meus pedidos", empresas: "Canecas para empresas e festas", mais: "Mais", pagina: PAGINAS[destino] }[tela]?.concat(" | Caneca Fácil") || titulo;
   if (tela !== "inicio") {
     if (["carrinho", "finalizar"].includes(tela) && !precosDeHoje) { esperarPrecos(tela); return; }
     if (tela === "carrinho") renderCarrinho();
     if (tela === "finalizar") telaFinalizar($("#compra"));
-    if (["empresas", "pagina"].includes(tela)) {
+    if (["empresas", "pagina", "mais"].includes(tela)) {
       if (!precosDeHoje) { esperarLoja(destino); return; }
-      if (tela === "empresas") telaEmpresas($("#compra")); else telaPagina($("#compra"), destino);
+      if (tela === "empresas") telaEmpresas($("#compra")); else if (tela === "mais") telaMais($("#compra")); else telaPagina($("#compra"), destino);
     }
     if (tela === "pedidos") telaMeusPedidos($("#compra"));
     if (tela === "pedido") telaPedido($("#compra"), destino.slice(7));

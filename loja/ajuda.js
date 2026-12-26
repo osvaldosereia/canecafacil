@@ -38,6 +38,27 @@ export function renderRodape() {
   for (const a of document.querySelectorAll('a[href="#empresas"]')) a.hidden = loja.vendas.empresas === null;
 }
 
+// ---------- tela "Mais", no celular ----------
+let convite = null; // o navegador oferece instalar a loja
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); convite = e; const b = $("#instalar"); if (b) b.hidden = false; });
+addEventListener("appinstalled", () => { convite = null; const b = $("#instalar"); if (b) b.hidden = true; });
+
+export function telaMais(tela) {
+  const c = loja.contato;
+  const item = (href, texto) => el("a", { class: "linha-mais", href }, texto);
+  const instalada = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const iphone = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  tela.replaceChildren(el("div", { class: "sec mais-tela" }, el("h1", { tabindex: "-1" }, "Mais"),
+    el("nav", { class: "lista-mais", "aria-label": "Ajuda" }, item("#como", "Como funciona"), item("#duvidas", "Dúvidas comuns"), loja.vendas.empresas !== null && item("#empresas", "Empresas e festas"),
+      Object.entries(PAGINAS).map(([n, t]) => item(`#${n}`, t))),
+    contato().length > 0 && el("p", { class: "contatos" }, contato()),
+    !instalada && el("div", { class: "instalar" },
+      el("button", { type: "button", id: "instalar", class: "forte largo", hidden: !convite, onclick: async () => { const c = convite; convite = null; $("#instalar").hidden = true; await c?.prompt(); } }, "Instalar a loja no celular"),
+      iphone && el("p", { class: "tent" }, "Para ter a loja na tela inicial: toque em Compartilhar e depois em Adicionar à Tela de Início.")),
+    c && el("p", { class: "tent" }, [c.nome, documento(c.documento), c.endereco].filter(Boolean).join(", ")),
+    el("a", { class: "linha-mais", href: "admin/" }, "Área da equipe")));
+}
+
 export function telaPagina(tela, nome) {
   const linhas = contato();
   tela.replaceChildren(el("div", { class: "sec texto" }, el("h1", { tabindex: "-1" }, PAGINAS[nome]), lerPagina(textoDaPagina(nome, loja.vendas)).map(([tag, t]) => el(tag, {}, t)),
