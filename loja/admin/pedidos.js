@@ -51,13 +51,35 @@ function baixarPedidos(lista) {
   ]));
 }
 
+/** No computador, o próximo passo do pedido fica na própria lista. */
+function linhaComAcao(p) {
+  const seguinte = proxima(p.situacao);
+  return el("div", { class: "pedido-rapido" }, linhaDoPedido(p), seguinte && botao(SITUACOES[p.situacao].acao, () => avancar(p, seguinte), { nome: `${SITUACOES[p.situacao].acao}: pedido ${p.numero}` }));
+}
+
+async function avancar(p, seguinte) {
+  const envio = seguinte === "enviado";
+  const resposta = await perguntar({
+    titulo: `${SITUACOES[p.situacao].acao}: pedido ${p.numero}?`, ok: SITUACOES[p.situacao].acao,
+    texto: `${p.cliente.nome}.${emailLigado ? " O cliente é avisado por e-mail." : ""}${envio ? " Escreva o código de rastreio, se tiver." : ""}`,
+    ...(envio && { campo: p.rastreio, maximo: 60 }),
+  });
+  if (resposta === false || resposta === null) return;
+  const r = await pedir({ acao: "mudar", id: p.id, situacao: seguinte, avisar: emailLigado, ...(envio && { rastreio: resposta }) });
+  const altura = scrollY;
+  await telaPedidos();
+  scrollTo(0, altura);
+  if (r.email === "falhou") aviso("Salvo, mas o e-mail ao cliente não saiu.", true);
+  else aviso(`Pedido ${p.numero} agora está em "${SITUACOES[seguinte].equipe}".`);
+}
+
 export async function telaPedidos() {
   await lerPedidos();
   const chips = el("div", { class: "filtros", role: "group", "aria-label": "Situação" });
   const achados = () => pedidos.filter((p) => (!filtro || p.situacao === filtro) && acha(p, busca));
   const { lugar, atualizar } = comResultado(() => {
     const lista = achados();
-    if (lista.length) return el("div", { class: "cartao lista" }, aosPoucos(lista, linhaDoPedido));
+    if (lista.length) return el("div", { class: "cartao lista" }, aosPoucos(lista, linhaComAcao));
     return pedidos.length ? el("p", { class: "mini" }, "Nenhum pedido encontrado.") : vazio("Nenhum pedido ainda", "Os pedidos feitos na loja aparecem aqui.");
   });
   const renderChips = () => chips.replaceChildren(...[["", `Todos (${pedidos.length})`], ...Object.entries(SITUACOES).map(([s, { equipe }]) => [s, `${equipe} (${pedidos.filter((p) => p.situacao === s).length})`])]
