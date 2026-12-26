@@ -1,6 +1,6 @@
 // Personalização de uma arte: assinalar o que o cliente pode trocar e testar como ele vai ver.
 
-import { TIPOS, RESPOSTAS, MAX_CAMPOS, aceitaFoto, novoCampo, normalizarCampos, faltaNoCampo, erroNasRespostas, montarPersonalizacao } from "./lib/modelo.js";
+import { TIPOS, RESPOSTAS, MAX_CAMPOS, aceitaFoto, novoCampo, normalizarCampos, faltaNoCampo, QUEM, pedeQuem, erroNasRespostas, montarPersonalizacao } from "./lib/modelo.js";
 import { areaNaImagem } from "./lib/marca.js";
 import { blobParaBase64, base64ParaBlob, marcarAreas, prepararInspiracao } from "./lib/imagem.js";
 import { pixelsDaArte } from "./lib/medidas.js";
@@ -144,6 +144,8 @@ function formularioDoCliente(campos, respostas) {
     return el("div", { class: "campo-cliente" },
       el("label", { for: id }, c.rotulo + (c.obrigatorio ? "" : " (opcional)")),
       el("p", { id: `${id}-dica`, class: "mini" }, c.instrucao),
+      pedeQuem(c) ? el("select", { "aria-label": `${c.rotulo}: quem vai no desenho?`, onchange: (e) => { r.quem = e.target.value; } },
+        el("option", { value: "" }, "Quem vai no desenho?"), Object.entries(QUEM).map(([valor, nome]) => el("option", { value: valor }, nome))) : null,
       aceitaFoto(c) ? el("div", { class: "botoes" },
         el("label", { class: "botao-arquivo" }, icone("imagem"), "Escolher foto",
           el("input", { type: "file", accept: "image/*", class: "escondido", onchange: async (e) => {

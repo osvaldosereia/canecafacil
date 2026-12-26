@@ -212,6 +212,18 @@ test("vídeo: a arte deixa a alça livre e começa pelo início dela", () => {
   assert.ok(voltaDaArte(400).arco <= Math.PI * 2);
 });
 
+test("personagem: quem vai no desenho muda o corpo e o gênero das palavras; no pet não pergunta", () => {
+  const [pessoa, pet] = normalizarCampos([{ id: "p", tipo: "personagem", rotulo: "Professora ou professor", atual: "professora de óculos" }, { id: "g", tipo: "personagem", rotulo: "Seu gato" }]);
+  assert.match(erroNasRespostas([pessoa], { p: { foto: true } }), /quem vai no desenho/);
+  assert.match(erroNasRespostas([pessoa], { p: { foto: true, quem: "constructor" } }), /quem vai no desenho/);
+  assert.equal(erroNasRespostas([pet], { g: { foto: true } }), "");
+  const { prompt } = montarPersonalizacao([pessoa], { p: { foto: true, quem: "homem" } });
+  assert.match(prompt, /MAN or BOY/);
+  assert.match(prompt, /"Professora" becomes "Professor"/);
+  assert.match(montarPersonalizacao([pessoa], { p: { texto: "loira", quem: "mulher" } }).prompt, /WOMAN or GIRL/);
+  assert.doesNotMatch(montarPersonalizacao([pet], { g: { foto: true, quem: "homem" } }).prompt, /MAN or BOY/);
+});
+
 test("personalização: só o que foi respondido muda; texto é coberto, personagem vai com foto", () => {
   const area = { x: 0.1, y: 0.2, w: 0.3, h: 0.1 };
   const campos = normalizarCampos([
@@ -222,7 +234,7 @@ test("personalização: só o que foi respondido muda; texto é coberto, persona
   ]);
   assert.equal(campos.length, 3);
   assert.match(erroNasRespostas(campos, { a: { texto: "Lia" } }), /Pessoa/);
-  const respostas = { a: { texto: "Lia" }, b: { texto: "", foto: "foto" }, c: { texto: " " } };
+  const respostas = { a: { texto: "Lia" }, b: { texto: "", foto: "foto", quem: "homem" }, c: { texto: " " } };
   assert.equal(erroNasRespostas(campos, respostas), "");
   const { prompt, marcas, fotos } = montarPersonalizacao(campos, respostas);
   assert.deepEqual(marcas, [{ area, cor: "#ff00ff" }]);

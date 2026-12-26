@@ -5,7 +5,7 @@ import { filtrarItens } from "./lib/acervo.js";
 import { PX_VITRINE, aquecer3d, fotosDaCena, montarCaneca } from "./lib/giro.js";
 import { base64ParaBlob, blobParaBase64, marcarAreas, prepararInspiracao, travarResto } from "./lib/imagem.js";
 import { ladoDaArte, pixelsDaArte } from "./lib/medidas.js";
-import { TIPOS, aceitaFoto, podeTirar, erroNasRespostas, montarPersonalizacao } from "./lib/modelo.js";
+import { TIPOS, QUEM, pedeQuem, aceitaFoto, podeTirar, erroNasRespostas, montarPersonalizacao } from "./lib/modelo.js";
 import { urlArquivo } from "./lib/nuvem.js";
 import { $, aparelho, el, lembrar, pedir, recado } from "./base.js";
 import { telaFinalizar, telaMeusPedidos, telaPedido } from "./compra.js";
@@ -229,10 +229,13 @@ function campoDoCliente(a, c) {
     r.tirar = entrada.disabled = e.target.checked; // o que já estava escrito volta se a pessoa desmarcar
     if (r.tirar) mostrarErro(a, "");
   } }), "Quero a caneca sem nome");
+  const quem = pedeQuem(c) && el("div", { class: "quem-vai", role: "radiogroup", "aria-label": `${c.rotulo}: quem vai no desenho?` },
+    el("span", {}, "Quem vai no desenho?"), Object.entries(QUEM).map(([valor, nome]) => el("label", {},
+      el("input", { type: "radio", name: `quem-${c.id}`, value: valor, onchange: () => { r.quem = valor; mostrarErro(a, ""); } }), nome)));
   return el("div", { class: "campo" },
     el("label", { for: id }, c.rotulo + (c.obrigatorio ? "" : " (opcional)")),
     el("small", { id: `${id}-dica` }, c.instrucao),
-    comFoto && campoFoto(a, r, c.rotulo), entrada, semNome);
+    quem, comFoto && campoFoto(a, r, c.rotulo), entrada, semNome);
 }
 
 function campoFoto(a, r, rotulo) {
@@ -502,7 +505,7 @@ async function gerar(a) {
   a.tela.gerando.hidden = false;
   a.tela.giro.scrollIntoView({ block: "center", behavior: "smooth" });
   const inicio = Date.now();
-  const resumo = personalizar.map((c) => [c.rotulo, a.respostas[c.id].tirar ? "sem nome" : a.respostas[c.id].texto.trim() || (a.respostas[c.id].foto ? "foto enviada" : "")])
+  const resumo = personalizar.map((c) => [c.rotulo, a.respostas[c.id].tirar ? "sem nome" : [a.respostas[c.id].texto.trim() || (a.respostas[c.id].foto ? "foto enviada" : ""), QUEM[a.respostas[c.id].quem]?.toLowerCase()].filter(Boolean).join(", ")])
     .filter(([, valor]) => valor).map(([rotulo, valor]) => `${rotulo}: ${valor}`);
   const relogio = setInterval(() => { a.tela.andamento.style.width = `${95 * (1 - Math.exp((inicio - Date.now()) / 22000))}%`; }, 300);
   try {
@@ -511,7 +514,7 @@ async function gerar(a) {
     const blobs = [await marcarAreas(arte, marcas), ...enviadas, ...(original ? [await marcarAreas(arte, [])] : [])];
     const r = await pedir({
       acao: "personalizar", modelo: id, aparelho,
-      respostas: Object.fromEntries(Object.entries(a.respostas).map(([k, v]) => [k, { texto: v.tirar ? "" : v.texto, foto: Boolean(v.foto), tirar: Boolean(v.tirar) }])),
+      respostas: Object.fromEntries(Object.entries(a.respostas).map(([k, v]) => [k, { texto: v.tirar ? "" : v.texto, foto: Boolean(v.foto), tirar: Boolean(v.tirar), quem: v.quem }])),
       imagens: await Promise.all(blobs.map(blobParaBase64)),
       tamanho: pixelsDaArte(medidas.largura, medidas.altura).tamanho,
     });

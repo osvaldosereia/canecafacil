@@ -55,6 +55,22 @@ export function normalizarTags(entrada) {
     .slice(0, 15);
 }
 
+/** Quem o cliente quer no desenho: define o corpo, a roupa e o gênero das palavras da arte. */
+export const QUEM = { homem: "Homem ou menino", mulher: "Mulher ou menina", varios: "Mais de uma pessoa", animal: "Animal" };
+/** Campos de personagem pedem essa marcação; nos que são só de bicho ela não faz sentido. */
+export const pedeQuem = (campo) => campo.tipo === "personagem" && !/\b(pet|cachorr\w*|cao|caes|gat[oa]s?|gatinh\w*|bichinho|bicho|animal)\b/.test(semAcento(`${campo.rotulo} ${campo.atual}`).toLowerCase());
+const GENERO = {
+  homem: { pessoa: "a MAN or BOY (male)", forma: "masculine", exemplos: '"Professora" becomes "Professor", "Mãe" becomes "Pai", "Vovó" becomes "Vovô", "Rainha" becomes "Rei"' },
+  mulher: { pessoa: "a WOMAN or GIRL (female)", forma: "feminine", exemplos: '"Professor" becomes "Professora", "Pai" becomes "Mãe", "Vovô" becomes "Vovó", "Rei" becomes "Rainha"' },
+};
+function sobreQuem(quem) {
+  if (quem === "animal") return "The new character is an ANIMAL.";
+  if (quem === "varios") return "The new character is MORE THAN ONE PERSON: draw every person of the customer's photo or description, each with their own sex and age.";
+  const g = GENERO[quem];
+  if (!g) return "";
+  return `IMPORTANT: the new character is ${g.pessoa}. This overrides the original drawing: draw the WHOLE character with that sex (head, hair, shoulders, body shape, neck, arms and hands), and adapt the clothes and accessories to the ${g.forma} version, keeping their colors, the style, the pose and the objects held. Nothing of the body of the old character remains. Also, every Portuguese word anywhere in the artwork that refers to this character and has grammatical gender must be rewritten in the ${g.forma} form, with the same lettering style (for example ${g.exemplos}), even if it is not listed here. Words about other people stay.`;
+}
+
 /** O nome é o único que o cliente pode tirar da arte em vez de trocar. */
 export const podeTirar = (campo) => campo.tipo === "nome";
 const respondido = (r) => Boolean(r && (texto(r.texto, 300) || r.foto || r.tirar));
@@ -65,6 +81,8 @@ export function erroNasRespostas(campos, respostas) {
   if (falta) return aceitaFoto(falta) && falta.resposta === "foto" ? `Envie a foto em "${falta.rotulo}".` : `Preencha "${falta.rotulo}".`;
   const semFoto = campos.find((c) => c.resposta === "foto" && respondido(respostas[c.id]) && !respostas[c.id].foto);
   if (semFoto) return `Envie a foto em "${semFoto.rotulo}".`;
+  const semQuem = campos.find((c) => pedeQuem(c) && (texto(respostas[c.id]?.texto, 300) || respostas[c.id]?.foto) && !Object.hasOwn(QUEM, respostas[c.id].quem ?? ""));
+  if (semQuem) return `Marque em "${semQuem.rotulo}" quem vai no desenho.`;
   if (!campos.some((c) => respondido(respostas[c.id]))) return "Preencha pelo menos um campo.";
   if (campos.filter((c) => respostas[c.id]?.foto).length > MAX_FOTOS) return `Envie no máximo ${MAX_FOTOS} fotos.`;
   return "";
@@ -114,6 +132,7 @@ export function montarPersonalizacao(campos, respostas) {
         partes.push("If this same character is repeated in the artwork, replace EVERY copy of it with the new one, each keeping its own pose, and leave no copy of the old character.");
       }
       if (novo) partes.push(`Customer description (Portuguese), only about this element: "${novo}".`);
+      if (pedeQuem(c)) partes.push(sobreQuem(respostas[c.id].quem));
     }
     return partes.join(" ");
   });
@@ -122,7 +141,7 @@ export function montarPersonalizacao(campos, respostas) {
   const original = marcas.length > 0 && fotos.length < MAX_FOTOS;
   const prompt = [
     "Image 1 is an approved print artwork for a mug. Personalize it by changing ONLY the items listed below.",
-    "Everything else stays identical: composition, other characters, background, decorations, colors, style and any other text.",
+    "Everything else stays identical: composition, other characters, background, decorations, colors, style and any other text, except where an item below says otherwise.",
     "ITEMS TO CHANGE:\n" + trocas.map((t, i) => `${i + 1}. ${t}`).join("\n"),
     original && `Image ${fotos.length + 2} is the same artwork before the markers. Use it ONLY to copy, for each covered text, the exact fill color, outline, font, size, slant and small ornaments around it: a pink text stays pink, a green text stays green. The old words under the markers must not appear.`,
     "Letters are clean and solid, filled with one flat color, with no scratches, inner lines, stains, holes or leftover marks. Between words there is only empty space: never a dot, dash or ornament.",
