@@ -1,11 +1,12 @@
 // Admin do Caneca Fácil: login da equipe e pedidos. A equipe é só deste sistema (não usa o auth do Supabase).
 
+import { normalizarCupom, normalizarVendas } from "../../../loja/ofertas.js";
 import { SITUACOES, conferirDados, normalizarLoja } from "../../../loja/pedido.js";
 import { MAX_IDEIAS, MAX_POR_IDEIA, andamento, normalizarDetalhes, normalizarOpcoes, orientacoesDe } from "../../../site/lib/robo.js";
 import { normalizarCampos, normalizarTags } from "../../../site/lib/modelo.js";
 import { normalizarVitrine, precoValido } from "../../../site/lib/vitrine.js";
-import { lerVendas, lerVendidas, lerVitrine } from "../_comum/vitrine.ts";
-import { Erro, apagarArte, atender, banco, bancoTudo, conexao, contar, env, guardarArte, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
+import { lerAjustes, lerVendas, lerVendidas, lerVitrine } from "../_comum/vitrine.ts";
+import { Erro, apagarArte, apagarPublico, atender, banco, bancoTudo, conexao, contar, env, guardarArte, guardarPublico, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente, emailLigado } from "../_comum/email.ts";
 
 const DIAS_SESSAO = 30;
@@ -153,8 +154,10 @@ async function abrirPedido(pedido: Pedido) {
 /** Apaga de vez: o pedido, as artes e as fotos do cliente. */
 async function excluirPedido(pedido: Pedido) {
   const linha: Linha = await lerPedido(idDoPedido(pedido.id));
+  const avaliacoes: Array<{ id: string; foto: string | null }> = await banco(`caneca_facil_avaliacoes?select=id,foto&pedido=eq.${linha.id}`);
+  if (avaliacoes.length) await banco(`caneca_facil_avaliacoes?id=in.(${avaliacoes.map((a) => a.id).join(",")})`, { foto: null, pedido: null }, "PATCH"); // a cópia publicada continua na loja
   await banco(`caneca_facil_pedidos?id=eq.${linha.id}`, undefined, "DELETE");
-  const arquivos = linha.itens.flatMap((i) => [i.arte, i.foto]).filter((c): c is string => Boolean(c));
+  const arquivos = [...linha.itens.flatMap((i) => [i.arte, i.foto]), ...avaliacoes.map((a) => a.foto)].filter((c): c is string => Boolean(c));
   await Promise.all(arquivos.map((c) => apagarArte(c).catch((e) => console.error("[caneca] arquivo do pedido", e))));
   return {};
 }
@@ -169,6 +172,7 @@ async function mudar(pedido: Pedido, pessoa: Pessoa) {
     if (frete !== null && !(Number.isInteger(frete) && frete >= 0 && frete <= 100000)) throw new Erro(400, "Confira o valor do frete.");
     mudancas.frete = frete;
   }
+  if (pedido.lembrado === true) mudancas.extras = { ...(atual.extras ?? {}), lembrado_em: new Date().toISOString() };
   if (pedido.dados !== undefined) {
     const { cliente, endereco, erro } = conferirDados(pedido.dados as Record<string, unknown>);
     if (erro) throw new Erro(400, erro);
@@ -356,6 +360,130 @@ async function salvarLoja(pedido: Pedido) {
   return { loja };
 }
 
+// ---------- ofertas, cupons e páginas ----------
+async function vendas() {
+  const [{ vendas, vitrine }, canecas] = await Promise.all([lerAjustes(), bancoTudo("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,preco_proprio:preco&modelo=eq.true&excluida_em=is.null&order=criado_em.desc,id")]);
+  return { vendas, vitrine, canecas };
+}
+
+/** Cada tela grava só a parte dela. */
+async function salvarVendas(pedido: Pedido) {
+  if (!pedido.vendas || typeof pedido.vendas !== "object" || Array.isArray(pedido.vendas)) throw new Erro(400, "Nada para salvar.");
+  const novas = normalizarVendas({ ...(await lerAjustes()).vendas, ...pedido.vendas });
+  const linhas = await banco("caneca_facil_vitrine?id=eq.1", { vendas: novas }, "PATCH");
+  if (!linhas.length) await banco("caneca_facil_vitrine", { id: 1, vendas: novas });
+  return { vendas: novas };
+}
+
+async function cupons() {
+  const [lista, usados] = await Promise.all([banco("caneca_facil_cupons?select=*&order=criado_em.desc"),
+    bancoTudo("caneca_facil_pedidos?select=cupom:extras->>cupom&extras->>cupom=not.is.null&situacao=neq.cancelado&order=criado_em,id")]);
+  return { cupons: lista.map((c: Pedido) => ({ ...c, usos: usados.filter((u: Pedido) => u.cupom === c.codigo).length })) };
+}
+
+async function salvarCupom(pedido: Pedido) {
+  const { cupom, erro } = normalizarCupom(pedido.cupom);
+  if (erro) throw new Erro(400, erro);
+  const { codigo, ...resto } = cupom;
+  const mudou = pedido.novo === true ? [] : await banco(`caneca_facil_cupons?codigo=eq.${codigo}`, resto, "PATCH");
+  if (!mudou.length) {
+    if ((await banco(`caneca_facil_cupons?select=codigo&codigo=eq.${codigo}`)).length) throw new Erro(409, `Já existe um cupom ${codigo}.`);
+    await banco("caneca_facil_cupons", cupom);
+  }
+  return cupons();
+}
+
+async function excluirCupom(pedido: Pedido) {
+  if (typeof pedido.codigo !== "string" || !/^[A-Z0-9]{3,20}$/.test(pedido.codigo)) throw new Erro(400, "Cupom inválido.");
+  await banco(`caneca_facil_cupons?codigo=eq.${pedido.codigo}`, undefined, "DELETE");
+  return cupons();
+}
+
+// ---------- avaliações ----------
+const idUnico = (v: unknown) => {
+  if (typeof v !== "string" || !/^[0-9a-f-]{36}$/.test(v)) throw new Erro(400, "Registro inválido.");
+  return v;
+};
+
+async function avaliacoes() {
+  const lista: Array<{ foto: string | null }> = await bancoTudo("caneca_facil_avaliacoes?select=*&order=criado_em.desc,id");
+  const links = await linksDasArtes(lista.map((a) => a.foto).filter((f): f is string => Boolean(f)));
+  return { avaliacoes: lista.map((a) => ({ ...a, foto: a.foto ? links[a.foto] ?? null : null })) };
+}
+
+/** Publicar copia a foto para o endereço público; esconder apaga a cópia. */
+async function publicarAvaliacao(pedido: Pedido) {
+  const id = idUnico(pedido.id);
+  const [a] = await banco(`caneca_facil_avaliacoes?select=*&id=eq.${id}`);
+  if (!a) throw new Erro(404, "Esta avaliação foi excluída.");
+  let fotoPublica: string | null = null;
+  if (pedido.publica === true) {
+    if (a.teste) throw new Erro(409, "É a avaliação de um pedido de teste: não pode aparecer na loja.");
+    fotoPublica = a.foto_publica;
+    if (a.foto && !fotoPublica && pedido.foto !== false) {
+      const arquivo = await fetch((await linksDasArtes([a.foto]))[a.foto]);
+      if (!arquivo.ok) throw new Erro(502, "Não consegui abrir a foto. Tente de novo.");
+      const tipo = a.foto.endsWith(".jpg") ? "image/jpeg" : "image/webp";
+      fotoPublica = `avaliacoes/${id}.${tipo === "image/jpeg" ? "jpg" : "webp"}`;
+      await guardarPublico(fotoPublica, new Uint8Array(await arquivo.arrayBuffer()), tipo);
+    }
+  }
+  await banco(`caneca_facil_avaliacoes?id=eq.${id}`, { publica: pedido.publica === true, foto_publica: fotoPublica }, "PATCH");
+  if (a.foto_publica && !fotoPublica) await apagarPublico(a.foto_publica);
+  return avaliacoes();
+}
+
+async function excluirAvaliacao(pedido: Pedido) {
+  const [a] = await banco(`caneca_facil_avaliacoes?id=eq.${idUnico(pedido.id)}`, undefined, "DELETE");
+  if (a?.foto) await apagarArte(a.foto);
+  if (a?.foto_publica) await apagarPublico(a.foto_publica);
+  return avaliacoes();
+}
+
+// ---------- orçamentos, lembretes e visitas ----------
+const orcamentos = async () => ({ orcamentos: await bancoTudo("caneca_facil_orcamentos?select=*&order=criado_em.desc,id") });
+
+async function mudarOrcamento(pedido: Pedido) {
+  const mudancas: Record<string, unknown> = {};
+  if (["novo", "respondido", "fechado", "perdido"].includes(String(pedido.situacao))) mudancas.situacao = pedido.situacao;
+  if (typeof pedido.anotacao === "string") mudancas.anotacao = texto(pedido.anotacao, 1000);
+  if (!Object.keys(mudancas).length) throw new Erro(400, "Nada para mudar.");
+  if (!(await banco(`caneca_facil_orcamentos?id=eq.${idUnico(pedido.id)}`, mudancas, "PATCH")).length) throw new Erro(404, "Este orçamento foi excluído.");
+  return orcamentos();
+}
+async function excluirOrcamento(pedido: Pedido) {
+  await banco(`caneca_facil_orcamentos?id=eq.${idUnico(pedido.id)}`, undefined, "DELETE");
+  return orcamentos();
+}
+
+async function lembretes() {
+  await banco(`caneca_facil_carrinhos?mudou_em=lt.${new Date(Date.now() - 30 * 864e5).toISOString()}`, undefined, "DELETE");
+  const [carrinhos, datas] = await Promise.all([bancoTudo("caneca_facil_carrinhos?select=*&order=mudou_em.desc,id"), bancoTudo("caneca_facil_datas?select=*&order=mes,dia,id")]);
+  return { carrinhos, datas };
+}
+
+/** Marca que a equipe já falou com o cliente, ou tira da lista. */
+async function mudarLembrete(pedido: Pedido) {
+  const tabela = pedido.tipo === "carrinho" ? "caneca_facil_carrinhos" : pedido.tipo === "data" ? "caneca_facil_datas" : null;
+  if (!tabela) throw new Erro(400, "Lembrete inválido.");
+  const caminho = `${tabela}?id=eq.${idUnico(pedido.id)}`;
+  if (pedido.tirar === true) await banco(caminho, undefined, "DELETE");
+  else await banco(caminho, { lembrado_em: new Date().toISOString() }, "PATCH");
+  return lembretes();
+}
+
+/** Visitas dos últimos 30 dias: [{ dia, modelo, total }]. */
+async function visitas() {
+  const desde = new Date(Date.now() - 30 * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const linhas: Array<{ dia: string; modelo: string; total: number }> = await bancoTudo(`caneca_facil_visitas?select=dia,modelo,total&dia=gt.${desde}&order=dia.desc,modelo`);
+  const porModelo = new Map<string, number>();
+  for (const v of linhas) if (v.modelo) porModelo.set(v.modelo, (porModelo.get(v.modelo) ?? 0) + v.total);
+  const vistas = [...porModelo].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const titulos: Array<{ id: string; titulo: string }> = vistas.length ? await banco(`caneca_facil_artes?select=id,titulo&id=in.(${vistas.map(([id]) => id).join(",")})`) : [];
+  const [orcamentosNovos, avaliacoesNovas] = await Promise.all([banco("caneca_facil_orcamentos?select=id&situacao=eq.novo"), banco("caneca_facil_avaliacoes?select=id&publica=eq.false&teste=eq.false")]);
+  return { esperando: { orcamentos: orcamentosNovos.length, avaliacoes: avaliacoesNovas.length }, dias: linhas.filter((v) => !v.modelo).map(({ dia, total }) => ({ dia, total })), vistas: vistas.map(([id, total]) => ({ id, total, titulo: titulos.find((t) => t.id === id)?.titulo ?? "Caneca excluída" })) };
+}
+
 /** Mostra ou esconde do site uma caneca feita pelo robô. */
 async function mostrarDoRobo(pedido: Pedido) {
   if (typeof pedido.id !== "string" || !/^[0-9a-f-]{36}$/.test(pedido.id)) throw new Erro(400, "Arte inválida.");
@@ -379,6 +507,20 @@ atender({
   produtos_excluir: comLogin((pedido) => mudarProdutos(pedido.ids, { excluida_em: new Date().toISOString() })),
   loja: comLogin(lerLoja),
   loja_salvar: soDono(salvarLoja),
+  vendas: comLogin(vendas),
+  vendas_salvar: soDono(salvarVendas),
+  cupons: soDono(cupons),
+  cupom_salvar: soDono(salvarCupom),
+  cupom_excluir: soDono(excluirCupom),
+  avaliacoes: comLogin(avaliacoes),
+  avaliacao_publicar: comLogin(publicarAvaliacao),
+  avaliacao_excluir: soDono(excluirAvaliacao),
+  orcamentos: comLogin(orcamentos),
+  orcamento_mudar: comLogin(mudarOrcamento),
+  orcamento_excluir: soDono(excluirOrcamento),
+  lembretes: comLogin(lembretes),
+  lembrete_mudar: comLogin(mudarLembrete),
+  visitas: comLogin(visitas),
   robo: comLogin(robo),
   robo_mudar: soDono(mudarRobo),
   robo_agora: soDono(chamarRobo({ acao: "criar", agora: true })),

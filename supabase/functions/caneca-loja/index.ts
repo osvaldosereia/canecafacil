@@ -4,11 +4,13 @@
 
 import { MAX_TOTAL } from "../../../site/lib/medidas.js"; // o mesmo teto que o site usa ao calcular o tamanho
 import { erroNasRespostas, montarPersonalizacao, normalizarCampos } from "../../../site/lib/modelo.js";
-import { resumir, ajustarQtd } from "../../../loja/carrinho.js";
-import { MAX_ARTES, conferirDados } from "../../../loja/pedido.js";
+import { ajustarQtd } from "../../../loja/carrinho.js";
+import { dataValida } from "../../../loja/datas.js";
+import { MAX_MENSAGEM, calcular, codigoDeCupom } from "../../../loja/ofertas.js";
+import { MAX_ARTES, conferirDados, digitos, lojaNoRodape } from "../../../loja/pedido.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, guardarArte, linksDasArtes, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente } from "../_comum/email.ts";
-import { lerVendidas, lerVitrine } from "../_comum/vitrine.ts";
+import { lerAjustes, lerVendidas } from "../_comum/vitrine.ts";
 import { precoDe } from "../../../site/lib/vitrine.js";
 
 const MODELO_IA = "gpt-image-2.6-flare";
@@ -49,18 +51,19 @@ async function lerModelos(): Promise<Modelo[]> {
 
 /** Os modelos como o cliente vê, já com o preço de cada um. */
 async function lerLoja() {
-  const [linhas, vitrine] = await Promise.all([lerModelos(), lerVitrine()]);
+  const [linhas, { vitrine, vendas, loja }] = await Promise.all([lerModelos(), lerAjustes()]);
   const modelos = linhas.map((l) => {
     const { preco_proprio, ...m } = { ...l, personalizar: normalizarCampos(l.personalizar) };
     return { ...m, preco: precoDe({ ...m, preco_proprio }, vitrine) };
   });
-  return { modelos, vitrine };
+  return { modelos, vitrine, vendas, loja };
 }
 
 /** Os filtros vão só com o que a loja usa; `padrao` é o preço de uma caneca que saiu da loja e ainda está num carrinho. */
 async function mostrarLoja() {
-  const [{ modelos, vitrine }, vendidas] = await Promise.all([lerLoja(), lerVendidas()]);
-  return { modelos, filtros: vitrine.filtros.filter((f: { ativo: boolean }) => f.ativo), vendidas: vendidas.slice(0, 200), padrao: vitrine.precos.dois };
+  const [{ modelos, vitrine, vendas, loja }, vendidas, avaliacoes] = await Promise.all([lerLoja(), lerVendidas(),
+    banco("caneca_facil_avaliacoes?select=modelo,titulo,nome,nota,texto,foto:foto_publica,em:criado_em&publica=is.true&order=criado_em.desc&limit=300")]);
+  return { modelos, vendas, contato: lojaNoRodape(loja), avaliacoes, filtros: vitrine.filtros.filter((f: { ativo: boolean }) => f.ativo), vendidas: vendidas.slice(0, 200), padrao: vitrine.precos.dois };
 }
 
 function lerAparelho(v: unknown) {
@@ -167,13 +170,22 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
     };
   });
   // o título e o preço vêm do nosso cadastro, não do navegador
-  const { modelos, vitrine } = await lerLoja();
+  const { modelos, vitrine, vendas } = await lerLoja();
   const prontos = itens.map((i) => {
     const m = modelos.find((x) => x.id === i.modelo);
     return { ...i, titulo: m?.titulo ?? i.titulo, preco: m?.preco ?? vitrine.precos.dois };
   });
-  const { total, falta } = resumir(prontos);
-  if (Number.isFinite(pedido.total) && pedido.total !== total) throw new Erro(409, "O preço de uma das canecas mudou. Atualize a página para ver o valor novo antes de finalizar.");
+  const cupom = pedido.cupom ? await lerCupom(pedido.cupom, cliente.cpf) : null;
+  const querPresente = pedido.presente && typeof pedido.presente === "object" && vendas.presente !== null;
+  const conta = calcular(prontos, { vendas, cupom, presente: Boolean(querPresente) });
+  const { total, falta } = conta;
+  if (Number.isFinite(pedido.total) && pedido.total !== total) throw new Erro(409, "Um preço ou desconto mudou. Atualize a página para ver o valor novo antes de finalizar.");
+  const extras = {
+    subtotal: conta.subtotal, desconto: conta.desconto, motivo: conta.motivo,
+    // só conta como usado o cupom que deu alguma coisa
+    cupom: cupom && (conta.freteDoCupom || conta.motivo === `Cupom ${cupom.codigo}`) ? cupom.codigo : null,
+    presente: querPresente ? { valor: conta.embalagem, mensagem: texto((pedido.presente as Record<string, unknown>).mensagem, MAX_MENSAGEM) } : null,
+  };
   const limites = {
     ["p" + lerAparelho(pedido.aparelho)]: LIMITES_PEDIDO.aparelho, ["pip:" + await conexao(req)]: LIMITES_PEDIDO.conexao, pedidos: LIMITES_PEDIDO.loja,
   };
@@ -181,9 +193,10 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
   try {
     await Promise.all(arquivos.map(([caminho, { bytes, tipo }]) => guardarArte(caminho, bytes, tipo)));
     const [linha] = await banco("caneca_facil_pedidos", {
-      id, cliente, endereco, itens: prontos, total, frete: falta ? null : 0,
+      id, cliente, endereco, itens: prontos, total, frete: falta ? null : 0, extras,
       historico: [{ situacao: "novo", em: new Date().toISOString() }],
     });
+    await banco(`caneca_facil_carrinhos?id=eq.${pedido.aparelho}`, undefined, "DELETE").catch(() => {});
     return { id, numero: linha.numero, email: await avisarCliente(linha) === "enviado" };
   } catch (erro) {
     await contar(limites, -1).catch(() => {});
@@ -191,17 +204,128 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
   }
 }
 
+// ---------- cupom ----------
+type Cupom = { codigo: string; tipo: string; valor: number; minimo: number; limite: number | null; por_cliente: number | null; vence: string | null; ativo: boolean };
+
+const hojeEmBrasilia = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+/** O cupom, se ainda vale. Os usos são contados nos pedidos: cancelou ou excluiu, o uso volta. */
+async function lerCupom(digitado: unknown, cpf = ""): Promise<Cupom> {
+  const codigo = codigoDeCupom(digitado);
+  const [c]: Cupom[] = codigo.length >= 3 ? await banco(`caneca_facil_cupons?select=*&codigo=eq.${codigo}`) : [];
+  if (!c?.ativo) throw new Erro(404, "Este cupom não existe ou não vale mais.");
+  if (c.vence && c.vence < hojeEmBrasilia()) throw new Erro(410, "Este cupom venceu.");
+  if (c.limite || (c.por_cliente && cpf)) {
+    const usos: Array<{ cpf: string }> = await bancoTudo(`caneca_facil_pedidos?select=cpf:cliente->>cpf&extras->>cupom=eq.${codigo}&situacao=neq.cancelado&order=criado_em,id`);
+    if (c.limite && usos.length >= c.limite) throw new Erro(410, "Este cupom já foi usado por todos os clientes que podiam usar.");
+    if (c.por_cliente && cpf && usos.filter((u) => u.cpf === cpf).length >= c.por_cliente) throw new Erro(410, "Você já usou este cupom.");
+  }
+  return c;
+}
+
+async function verCupom(pedido: Record<string, unknown>, req: Request) {
+  if (await contar({ ["cup:" + await conexao(req)]: 60 })) throw new Erro(429, "Muitas tentativas de cupom. Tente de novo amanhã.");
+  const { codigo, tipo, valor, minimo } = await lerCupom(pedido.codigo);
+  return { cupom: { codigo, tipo, valor, minimo } };
+}
+
+// ---------- contato, orçamento, carrinho e visitas ----------
+function lerContato(p: Record<string, unknown>) {
+  const nome = texto(p.nome, 100);
+  const whatsapp = digitos(p.whatsapp).replace(/^55(?=\d{10,11}$)/, "");
+  const email = texto(p.email, 120).toLowerCase();
+  return { nome, whatsapp: /^[1-9]\d{9,10}$/.test(whatsapp) ? whatsapp : "", email: /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/.test(email) ? email : "" };
+}
+
+async function pedirOrcamento(pedido: Record<string, unknown>, req: Request) {
+  const contato = lerContato(pedido);
+  if (!contato.nome) throw new Erro(400, "Escreva o seu nome.");
+  if (!contato.whatsapp) throw new Erro(400, "Confira o WhatsApp, com o DDD.");
+  if (pedido.email && !contato.email) throw new Erro(400, "Confira o e-mail.");
+  const quantidade = Number(pedido.quantidade);
+  if (!Number.isInteger(quantidade) || quantidade < 2 || quantidade > 100000) throw new Erro(400, "Escreva quantas canecas você quer.");
+  const dia = texto(pedido.para_quando, 10);
+  if (dia && !(/^\d{4}-\d\d-\d\d$/.test(dia) && !Number.isNaN(Date.parse(dia)))) throw new Erro(400, "Confira a data.");
+  if (await contar({ ["orc:" + await conexao(req)]: 5, orcamentos: 60 })) throw new Erro(429, "Recebemos muitos pedidos de orçamento hoje. Tente de novo amanhã.");
+  await banco("caneca_facil_orcamentos", { ...contato, empresa: texto(pedido.empresa, 100), quantidade, para_quando: dia || null, mensagem: texto(pedido.mensagem, 1500) });
+  return {};
+}
+
+/** Compra começada e não terminada, para a equipe lembrar o cliente. `desistir` apaga. */
+async function guardarCarrinho(pedido: Record<string, unknown>, req: Request) {
+  const id = lerAparelho(pedido.aparelho).slice(3);
+  if (pedido.desistir === true) { await banco(`caneca_facil_carrinhos?id=eq.${id}`, undefined, "DELETE"); return {}; }
+  const contato = lerContato(pedido);
+  const itens = (Array.isArray(pedido.itens) ? pedido.itens : []).slice(0, 20).map((i) => ({ modelo: texto(i?.modelo, 40), qtd: ajustarQtd(i?.qtd) })).filter((i) => /^[0-9a-z-]{8,40}$/.test(i.modelo));
+  if (!contato.nome || !(contato.whatsapp || contato.email) || !itens.length) throw new Erro(400, "Nada para guardar.");
+  if (await contar({ ["car:" + id]: 20, ["carip:" + await conexao(req)]: 60 })) return {};
+  const artes: Array<{ id: string; titulo: string }> = await banco(`caneca_facil_artes?select=id,titulo&id=in.(${itens.map((i) => i.modelo).join(",")})`);
+  const total = Number.isInteger(pedido.total) && (pedido.total as number) >= 0 ? Math.min(pedido.total as number, 10_000_000) : 0;
+  const linha = { ...contato, total, mudou_em: new Date().toISOString(), itens: itens.map((i) => ({ ...i, titulo: artes.find((a) => a.id === i.modelo)?.titulo ?? "Caneca" })) };
+  const mudou = await banco(`caneca_facil_carrinhos?id=eq.${id}`, linha, "PATCH");
+  if (!mudou.length) await banco("caneca_facil_carrinhos", { id, ...linha });
+  await banco(`caneca_facil_carrinhos?mudou_em=lt.${new Date(Date.now() - 30 * 864e5).toISOString()}`, undefined, "DELETE");
+  return {};
+}
+
+async function contarVisita(pedido: Record<string, unknown>) {
+  const modelo = texto(pedido.modelo, 40);
+  if (modelo && !/^[0-9a-z-]{8,40}$/.test(modelo)) throw new Erro(400, "Modelo inválido.");
+  await banco("rpc/caneca_facil_visita", { p_modelo: modelo });
+  return {};
+}
+
+// ---------- depois da compra ----------
+async function lerPedido(id: unknown) {
+  if (typeof id !== "string" || !/^[0-9a-f]{48}$/.test(id)) throw new Erro(404, "Pedido não encontrado.");
+  const [p] = await banco(`caneca_facil_pedidos?select=*&id=eq.${id}`);
+  if (!p) throw new Erro(404, "Pedido não encontrado.");
+  return p;
+}
+
+/** Só quem tem o link de um pedido entregue avalia, uma vez por caneca. A equipe publica depois. */
+async function avaliar(pedido: Record<string, unknown>) {
+  const p = await lerPedido(pedido.id);
+  if (p.situacao !== "entregue") throw new Erro(409, "A avaliação abre depois da entrega.");
+  const item = p.itens.find((i: { modelo: string }) => i.modelo === pedido.modelo);
+  if (!item) throw new Erro(400, "Esta caneca não é deste pedido.");
+  const nota = Number(pedido.nota);
+  if (!Number.isInteger(nota) || nota < 1 || nota > 5) throw new Erro(400, "Escolha de 1 a 5 estrelas.");
+  if ((await banco(`caneca_facil_avaliacoes?select=id&pedido=eq.${p.id}&modelo=eq.${item.modelo}`)).length) throw new Erro(409, "Você já avaliou esta caneca. Obrigado!");
+  let foto = null;
+  if (pedido.foto) {
+    const { bytes, tipo } = lerArte(pedido.foto);
+    foto = `${p.id}/avaliacao-${sortear().slice(0, 8)}.${tipo === "image/jpeg" ? "jpg" : "webp"}`;
+    await guardarArte(foto, bytes, tipo);
+  }
+  await banco("caneca_facil_avaliacoes", { pedido: p.id, modelo: item.modelo, titulo: item.titulo, nome: p.cliente.nome.split(" ")[0], nota, texto: texto(pedido.texto, 600), foto, teste: p.teste });
+  return {};
+}
+
+const datasDoPedido = (id: string) => banco(`caneca_facil_datas?select=id,nome,dia,mes&pedido=eq.${id}&order=mes,dia`);
+async function guardarData(pedido: Record<string, unknown>) {
+  const { id } = await lerPedido(pedido.id);
+  if (typeof pedido.tirar === "string" && /^[0-9a-f-]{36}$/.test(pedido.tirar)) {
+    await banco(`caneca_facil_datas?id=eq.${pedido.tirar}&pedido=eq.${id}`, undefined, "DELETE");
+    return { datas: await datasDoPedido(id) };
+  }
+  const [nome, dia, mes] = [texto(pedido.nome, 60), Number(pedido.dia), Number(pedido.mes)];
+  if (!nome) throw new Erro(400, "Escreva de quem é a data.");
+  if (!dataValida(dia, mes)) throw new Erro(400, "Confira o dia e o mês.");
+  if ((await datasDoPedido(id)).length >= 10) throw new Erro(400, "São no máximo 10 datas.");
+  await banco("caneca_facil_datas", { pedido: id, nome, dia, mes });
+  return { datas: await datasDoPedido(id) };
+}
+
 /** O que mostra a página do pedido: nada de CPF, contato nem endereço completo. */
 async function acompanhar(pedido: Record<string, unknown>) {
-  if (typeof pedido.id !== "string" || !/^[0-9a-f]{48}$/.test(pedido.id)) throw new Erro(404, "Pedido não encontrado.");
-  const [p] = await banco(`caneca_facil_pedidos?select=*&id=eq.${pedido.id}`);
-  if (!p) throw new Erro(404, "Pedido não encontrado.");
+  const p = await lerPedido(pedido.id);
+  const [avaliadas, datas] = await Promise.all([banco(`caneca_facil_avaliacoes?select=modelo,nota&pedido=eq.${p.id}`), datasDoPedido(p.id)]);
   const links = await linksDasArtes(p.itens.map((i: { foto: string; arte: string }) => i.foto || i.arte));
   return {
-    numero: p.numero, situacao: p.situacao, total: p.total, frete: p.frete, rastreio: p.rastreio,
+    avaliadas, datas, extras: p.extras ?? {}, numero: p.numero, situacao: p.situacao, total: p.total, frete: p.frete, rastreio: p.rastreio,
     historico: p.historico.map(({ situacao, em }: { situacao: string; em: string }) => ({ situacao, em })),
     nome: p.cliente.nome.split(" ")[0], destino: `${p.endereco.cidade}, ${p.endereco.uf}`,
-    itens: p.itens.map((i: { titulo: string; resumo: string[]; qtd: number; foto: string; arte: string }) => ({ titulo: i.titulo, resumo: i.resumo, qtd: i.qtd, imagem: links[i.foto || i.arte] ?? null })),
+    itens: p.itens.map((i: { modelo: string; titulo: string; resumo: string[]; qtd: number; foto: string; arte: string }) => ({ modelo: i.modelo, titulo: i.titulo, resumo: i.resumo, qtd: i.qtd, imagem: links[i.foto || i.arte] ?? null })),
   };
 }
 
@@ -211,4 +335,10 @@ atender({
   personalizar,
   pedir: fazerPedido,
   acompanhar,
+  cupom: verCupom,
+  orcamento: pedirOrcamento,
+  carrinho: guardarCarrinho,
+  visita: contarVisita,
+  avaliar,
+  data: guardarData,
 });

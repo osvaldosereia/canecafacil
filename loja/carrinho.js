@@ -3,7 +3,7 @@
 // { id, modelo, titulo, resumo, medidas, criada, qtd, preco, arte: Blob, foto: Blob | null }
 
 const PRECO = 2990; // em centavos, para a conta não ter erro de arredondamento; vale até a loja dizer o preço de cada caneca
-const FRETE_GRATIS = 29900;
+export const FRETE_GRATIS = 29900;
 const MAX_QTD = 99;
 const DIAS_RASCUNHO = 7; // arte criada e não comprada some depois disso
 

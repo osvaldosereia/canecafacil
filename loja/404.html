@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Página não encontrada | Caneca Fácil</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icone.svg">
+<link rel="stylesheet" href="/estilo.css">
+<script>
+// caneca nova demais para ter página, ou com o nome trocado: abre direto na loja
+const caneca = /^\/caneca\/(?:.*-)?([0-9a-z]{8})\/?$/.exec(location.pathname);
+if (caneca) location.replace("/#modelo/" + caneca[1]);
+</script>
+</head>
+<body><main class="dentro"><div class="sec vazio"><h1>Página não encontrada</h1><p>O endereço pode ter mudado.</p><a class="bt forte" href="/">Ir para a loja</a></div></main></body>
+</html>

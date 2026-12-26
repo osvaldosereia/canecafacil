@@ -13,6 +13,12 @@ import { ampliar } from "./ampliar.js";
 import { filtrarVitrine, filtrosComCaneca, marcar } from "./lib/vitrine.js";
 import { relacionadas } from "./lib/relacionadas.js";
 import { abrirCarrinho, ajustarQtd, artesDoModelo, darPrecos, emReais, guardaNoAparelho, guardar, itensDoCarrinho, resumir } from "./carrinho.js";
+import { avaliacoesDa, estrelas, notaDa, renderAvaliacoesDoInicio, renderRodape, telaEmpresas, telaPagina } from "./ajuda.js";
+import { paginaDaCaneca } from "./endereco.js";
+import { contarVisita, medir, prepararMedicao } from "./medir.js";
+import { MAX_MENSAGEM, codigoDeCupom, descreverCupom, frasesDasOfertas, proximaOferta } from "./ofertas.js";
+import { PAGINAS } from "./paginas.js";
+import { conta, cupomAtual, guardarCupom, guardarPresente, loja, presenteAtual, receberDados } from "./sacola.js";
 
 const CORES = ["#ffd25e", "#f7b6c8", "#a9cdfb", "#b9e3a4", "#f5a27a", "#9fd8d2", "#eadcc9"];
 const TENTATIVAS = 3;
@@ -107,7 +113,7 @@ function cartao(m) {
   // o dedo ou o mouse em cima já adianta o que a página da caneca usa
   const adiantar = () => { aquecer3d(); baixarArte(m.arte).catch(() => {}); };
   return el("a", { class: "card", href: `#modelo/${m.id}`, onpointerdown: adiantar, onfocus: adiantar, onpointerenter: (e) => { if (e.pointerType === "mouse") adiantar(); } }, quadro,
-    el("h3", {}, m.titulo), el("span", { class: "t" }, oQueTroca(m)), el("strong", {}, emReais(m.preco)));
+    el("h3", {}, m.titulo), el("span", { class: "t" }, oQueTroca(m)), notaDa(m.id) && estrelas(notaDa(m.id).media), el("strong", {}, emReais(m.preco)));
 }
 
 const POR_VEZ = 24;
@@ -158,7 +164,13 @@ let lojaVista = "";
 let padrao;
 function receberLoja(r, original) {
   ({ modelos, filtros = [], vendidas = [], padrao } = r);
+  receberDados(r);
   lojaVista = original;
+  renderRodape();
+  renderAvaliacoesDoInicio();
+  const ofertas = frasesDasOfertas(loja.vendas);
+  $("#oferta").textContent = ofertas.join(". ");
+  $("#oferta").hidden = !ofertas.length;
 }
 const precificar = () => darPrecos((id) => modelos.find((m) => m.id === id)?.preco ?? padrao);
 
@@ -169,6 +181,7 @@ function carregarModelos() {
     if (novos !== lojaVista) { receberLoja(r, novos); lembrar("caneca-loja", novos); lembrar("caneca-modelos", ""); }
     precificar();
     renderVitrine();
+    prepararMedicao();
   });
   return carregando.catch((e) => {
     carregando = null;
@@ -269,7 +282,21 @@ async function colocarNoCarrinho(a) {
   }
   registro.qtd = ajustarQtd(registro.qtd + a.qtd);
   await guardar(registro);
+  medir("carrinho", [{ modelo: registro.modelo, titulo: registro.titulo, qtd: a.qtd, preco: a.modelo.preco }]);
   location.hash = "carrinho";
+}
+
+async function compartilhar(m) {
+  const url = new URL(paginaDaCaneca(m), location.origin).href;
+  try {
+    if (navigator.share && !temMouse) await navigator.share({ title: m.titulo, url });
+    else { await navigator.clipboard.writeText(url); recado("Link copiado."); }
+  } catch (e) { if (e.name !== "AbortError") recado(url); }
+}
+
+/** Kits de que esta caneca faz parte e que ainda estão inteiros na loja. */
+function kitsDa(m) {
+  return loja.vendas.kits.filter((k) => k.canecas.includes(m.id)).map((k) => ({ ...k, outras: k.canecas.filter((id) => id !== m.id).map((id) => modelos.find((x) => x.id === id)) })).filter((k) => k.outras.every(Boolean));
 }
 
 function telaDoModelo(a) {
@@ -308,9 +335,13 @@ function telaDoModelo(a) {
       el("div", {},
         el("h1", { tabindex: "-1", style: "font-size:clamp(30px,4vw,42px)" }, modelo.titulo),
         el("p", { class: "preco" }, emReais(modelo.preco), " ", el("small", {}, "caneca de cerâmica, 350 ml")),
+        frasesDasOfertas(loja.vendas).length > 0 && el("p", { class: "ofertas" }, frasesDasOfertas(loja.vendas).join(". ")),
+        el("button", { type: "button", class: "simples partilha", onclick: () => compartilhar(modelo) }, "Compartilhar esta caneca"),
         troca && el("form", { class: "campos", novalidate: true, onsubmit: (e) => { e.preventDefault(); gerar(a); } },
           modelo.personalizar.map((c) => campoDoCliente(a, c)), t.linhaAceite, t.erro, t.gerar, t.tentativas),
         t.pronto)),
+    ...kitsDa(modelo).map((k) => el("section", { class: "parecidas" }, el("h2", {}, k.nome), el("p", {}, `Leve junto com ${k.outras.length === 1 ? "esta caneca" : "estas canecas"} e ganhe ${k.desconto}% de desconto no kit.`), el("div", { class: "grade" }, k.outras.map(cartao)))),
+    avaliacoesDa(modelo.id),
     parecidas.length ? el("section", { class: "parecidas", "aria-labelledby": "parecidas" },
       el("h2", { id: "parecidas" }, "Você também pode gostar"), el("div", { class: "grade" }, parecidas.map(cartao))) : "");
   ligarGiro(a);
@@ -515,12 +546,15 @@ async function abrirModelo(id) {
   $("#personalizar").replaceChildren(el("p", { class: "sec" }, "Abrindo o modelo…"));
   try { await carregarModelos(); } catch { location.hash = "modelos"; return; }
   if (location.hash !== `#modelo/${id}`) return;
-  const modelo = modelos.find((m) => m.id === id);
+  const modelo = modelos.find((m) => m.id === id) ?? (id.length === 8 && modelos.find((m) => m.id.startsWith(id))); // o endereço da página da caneca só traz o começo do código
+  if (modelo && modelo.id !== id) { location.replace(`#modelo/${modelo.id}`); return; }
   if (!modelo) { location.replace("#modelos"); setTimeout(recado, 100, "Este modelo saiu da loja."); return; }
   const a = (aberto = { modelo, respostas: {}, versoes: [], fotos: [], escolhida: null, restantes: null, cena: null, angulo: 0, giro: { inicio: 0, curso: Math.PI }, qtd: 1, ocupado: false, sozinha: false });
   document.title = `${modelo.titulo} | Caneca Fácil`;
   telaDoModelo(a);
   renderTentativas(a);
+  contarVisita(id);
+  medir("ver", [{ modelo: id, titulo: modelo.titulo, qtd: 1, preco: modelo.preco }]);
   $("h1", $("#personalizar")).focus({ preventScroll: true });
   if (modelo.fotos?.length) a.tela.giro.prepend(el("img", { class: "espera", src: urlArquivo(modelo.fotos[0]), alt: `Caneca ${modelo.titulo}` })); // até o 3D chegar
   if (!modelo.personalizar.length) { await abrirPronta(a); return; }
@@ -571,16 +605,63 @@ function linhaDoCarrinho(item) {
 }
 
 function renderResumo() {
-  const { quantas, total, falta, progresso } = resumir(itensDoCarrinho());
+  const c = conta();
+  const { quantas, falta, progresso } = c;
   renderSacola();
+  const proxima = proximaOferta(quantas, loja.vendas);
   $("#resumo").replaceChildren(
     el("h2", {}, "Resumo"),
     el("p", {}, ...(falta ? ["Faltam ", el("strong", {}, emReais(falta)), " para o frete grátis"] : [el("strong", {}, "Você ganhou frete grátis")])),
     el("div", { class: "meta" }, el("i", { style: `width:${progresso * 100}%` })),
-    el("div", { class: "l" }, el("span", {}, quantas === 1 ? "1 caneca" : `${quantas} canecas`), el("span", {}, emReais(total))),
+    proxima && el("p", { class: "dica" }, proxima),
+    el("div", { class: "l" }, el("span", {}, quantas === 1 ? "1 caneca" : `${quantas} canecas`), el("span", {}, emReais(c.subtotal))),
+    c.desconto > 0 && el("div", { class: "l desconto" }, el("span", {}, c.motivo), el("span", {}, `− ${emReais(c.desconto)}`)),
+    presenteAtual() && el("div", { class: "l" }, el("span", {}, "Embalagem de presente"), el("span", {}, c.embalagem ? emReais(c.embalagem) : "Grátis")),
     el("div", { class: "l" }, el("span", {}, "Frete"), el("span", {}, falta ? "a calcular" : "Grátis")),
-    el("div", { class: "l tot" }, el("span", {}, falta ? "Total sem o frete" : "Total"), el("span", {}, emReais(total))),
+    el("div", { class: "l tot" }, el("span", {}, falta ? "Total sem o frete" : "Total"), el("span", {}, emReais(c.total))),
+    caixaDoCupom(c), loja.vendas.presente !== null && caixaDoPresente(),
     el("a", { class: "bt forte largo", href: "#finalizar" }, "Finalizar compra"));
+}
+
+function caixaDoCupom(c) {
+  const cupom = cupomAtual();
+  if (cupom) {
+    return el("div", { class: "cupom" }, el("p", {}, el("strong", {}, cupom.codigo), `: ${descreverCupom(cupom)}`), c.avisoDoCupom && el("p", { class: "tent" }, c.avisoDoCupom),
+      el("button", { type: "button", class: "simples", onclick: () => { guardarCupom(null); renderResumo(); } }, "Tirar cupom"));
+  }
+  const erro = el("p", { class: "erro", role: "alert", hidden: true });
+  const entrada = el("input", { name: "cupom", maxlength: 24, autocomplete: "off", autocapitalize: "characters", "aria-label": "Código do cupom" });
+  const botao = el("button", { type: "submit" }, "Aplicar");
+  return el("details", { class: "cupom" }, el("summary", {}, "Tenho um cupom"), el("form", { class: "lin", onsubmit: async (e) => {
+    e.preventDefault();
+    if (!codigoDeCupom(entrada.value)) { entrada.focus(); return; }
+    botao.disabled = true;
+    erro.hidden = true;
+    try { guardarCupom((await pedir({ acao: "cupom", codigo: entrada.value })).cupom); renderResumo(); recado("Cupom aplicado."); }
+    catch (falha) { erro.hidden = false; erro.textContent = falha.message; botao.disabled = false; }
+  } }, entrada, botao), erro);
+}
+
+function caixaDoPresente() {
+  const atual = presenteAtual();
+  const mensagem = el("textarea", { rows: 3, maxlength: MAX_MENSAGEM, placeholder: "Ex.: Feliz aniversário, mãe!", oninput: () => guardarPresente({ mensagem: mensagem.value }) }, atual?.mensagem ?? "");
+  return el("div", { class: "presente" }, el("label", { class: "check" }, el("input", { type: "checkbox", id: "presente", checked: Boolean(atual), onchange: (e) => { guardarPresente(e.target.checked ? { mensagem: mensagem.value } : null); renderResumo(); $("#presente").focus(); } }),
+    `É presente: embalagem especial com cartão, ${loja.vendas.presente ? `${emReais(loja.vendas.presente)} por pedido` : "sem custo"}`),
+  atual && el("label", {}, "Mensagem do cartão (opcional)", mensagem));
+}
+
+/** O cupom guardado pode ter vencido desde a última visita. */
+let cupomConferido = false;
+async function conferirCupom() {
+  const cupom = cupomAtual();
+  if (!cupom || cupomConferido) return;
+  cupomConferido = true;
+  try { guardarCupom((await pedir({ acao: "cupom", codigo: cupom.codigo })).cupom); } catch (e) {
+    if (![404, 410].includes(e.status)) return;
+    guardarCupom(null);
+    recado(e.message);
+  }
+  if ($("#resumo")) renderResumo();
 }
 
 function renderCarrinho() {
@@ -595,7 +676,7 @@ function renderCarrinho() {
       el("aside", { class: "resumo", id: "resumo" }))
     : el("div", { class: "sec vazio" }, el("h1", { tabindex: "-1" }, "Seu carrinho está vazio"),
       el("p", {}, "Escolha um modelo e personalize em poucos minutos."), el("a", { class: "bt forte", href: "#modelos" }, "Ver modelos")));
-  if (itens.length) renderResumo();
+  if (itens.length) { renderResumo(); conferirCupom(); }
   else renderSacola();
 }
 
@@ -611,25 +692,36 @@ async function esperarPrecos(tela) {
   if (location.hash === `#${tela}`) navegar();
 }
 
+async function esperarLoja(destino) {
+  $("#compra").replaceChildren(el("p", { class: "sec" }, "Abrindo…"));
+  await carregarModelos().catch(() => {});
+  precosDeHoje = true;
+  if (location.hash === `#${destino}`) navegar();
+}
+
 function navegar() {
   $("#recado").hidden = true;
   const destino = location.hash.slice(1);
   const id = destino.startsWith("modelo/") && destino.slice(7);
-  const tela = destino.startsWith("pedido/") ? "pedido" : id ? "personalizar" : { carrinho: "carrinho", finalizar: "finalizar", pedidos: "pedidos" }[destino] || "inicio";
+  const tela = destino.startsWith("pedido/") ? "pedido" : id ? "personalizar" : { carrinho: "carrinho", finalizar: "finalizar", pedidos: "pedidos", empresas: "empresas" }[destino] || (Object.hasOwn(PAGINAS, destino) ? "pagina" : "inicio");
   const mudou = $("#inicio").hidden;
   $("#inicio").hidden = tela !== "inicio";
   $("#personalizar").hidden = tela !== "personalizar";
   $("#carrinho").hidden = tela !== "carrinho";
-  $("#compra").hidden = !["pedido", "finalizar", "pedidos"].includes(tela);
+  $("#compra").hidden = !["pedido", "finalizar", "pedidos", "empresas", "pagina"].includes(tela);
   $("#compra").replaceChildren(); // não deixa dados pessoais na página
   if (id) { scrollTo(0, 0); abrirModelo(id); return; }
   fecharModelo();
   renderSacola();
-  document.title = { carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Meus pedidos" }[tela]?.concat(" | Caneca Fácil") || titulo;
+  document.title = { carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Meus pedidos", empresas: "Canecas para empresas e festas", pagina: PAGINAS[destino] }[tela]?.concat(" | Caneca Fácil") || titulo;
   if (tela !== "inicio") {
     if (["carrinho", "finalizar"].includes(tela) && !precosDeHoje) { esperarPrecos(tela); return; }
     if (tela === "carrinho") renderCarrinho();
     if (tela === "finalizar") telaFinalizar($("#compra"));
+    if (["empresas", "pagina"].includes(tela)) {
+      if (!precosDeHoje) { esperarLoja(destino); return; }
+      if (tela === "empresas") telaEmpresas($("#compra")); else telaPagina($("#compra"), destino);
+    }
     if (tela === "pedidos") telaMeusPedidos($("#compra"));
     if (tela === "pedido") telaPedido($("#compra"), destino.slice(7));
     scrollTo(0, 0);
@@ -644,6 +736,7 @@ $("#busca").addEventListener("input", (e) => { busca = e.target.value; renderVit
 addEventListener("hashchange", navegar);
 // evita perder uma arte ao fechar a página sem querer
 addEventListener("beforeunload", (e) => { if (aberto?.ocupado || (aberto?.versoes.length && !guardaNoAparelho())) e.preventDefault(); });
+contarVisita();
 mostrarUltimaVisita();
 carregarModelos().catch(() => {}); // sem esperar o carrinho
 await abrirCarrinho();

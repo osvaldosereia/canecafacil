@@ -11,6 +11,7 @@ type Item = { titulo: string; qtd: number };
 export type PedidoGravado = {
   id: string; numero: number; situacao: string; total: number; frete: number | null; rastreio: string; teste: boolean;
   cliente: { nome: string; email: string }; endereco: { cidade: string; uf: string }; itens: Item[];
+  extras?: { desconto?: number; motivo?: string; subtotal?: number; presente?: { valor: number } | null };
   emails?: Array<{ situacao: string; rastreio: string; em: string; ok: boolean }>;
 };
 
@@ -36,7 +37,9 @@ export function montarEmail(p: PedidoGravado) {
   const teste = p.teste ? "Loja em teste: este pedido não é de verdade." : "";
   const linhas = [
     ...p.itens.map((i) => `${i.qtd} × ${i.titulo}`),
-    `Canecas: ${emReais(p.total)}`,
+    `Canecas: ${emReais(p.extras?.subtotal ?? p.total)}`,
+    ...(p.extras?.desconto ? [`Desconto: ${emReais(p.extras.desconto)}`] : []),
+    ...(p.extras?.presente ? [`Embalagem de presente: ${emReais(p.extras.presente.valor)}`] : []),
     `Frete: ${p.frete === null ? "a calcular" : p.frete ? emReais(p.frete) : "Grátis"}`,
     `${p.frete === null ? "Total sem o frete" : "Total"}: ${emReais(p.total + (p.frete ?? 0))}`,
     `Entrega em ${p.endereco.cidade.slice(0, 40)}, ${p.endereco.uf}`,

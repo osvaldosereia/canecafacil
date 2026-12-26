@@ -17,10 +17,10 @@
 <script type="module" src="loja.js"></script>
 </head>
 <body>
-<div class="aviso"><div class="dentro"><span>Loja em teste: os pedidos não são de verdade.</span></div></div>
+<div class="aviso"><div class="dentro"><span>Loja em teste: os pedidos não são de verdade.</span><span id="oferta" hidden></span></div></div>
 <header><div class="dentro">
 <a class="logo" href="#"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#c2410c"/><path d="M9 11h14v11a4 4 0 0 1-4 4h-6a4 4 0 0 1-4-4zM23 14h2a3.5 3.5 0 0 1 0 7h-2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/></svg>Caneca Fácil</a>
-<nav><a href="#modelos">Modelos</a><a href="#como">Como funciona</a><a href="#duvidas">Dúvidas</a></nav>
+<nav><a href="#modelos">Modelos</a><a href="#como">Como funciona</a><a href="#duvidas">Dúvidas</a><a href="#empresas" hidden>Empresas e festas</a></nav>
 <a class="bt sacola" id="sacola" href="#carrinho" aria-label="Carrinho"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg><b id="quantas">0</b></a>
 </div></header>
 <main>
@@ -31,6 +31,7 @@
 <section class="sec" id="modelos"><div class="dentro"><div class="topo-sec"><h2>Escolha seu modelo</h2><div class="procura"><input id="busca" type="search" placeholder="Buscar: mãe, pet, escola…" aria-label="Buscar modelo"><select id="categoria" aria-label="Categoria" hidden></select></div></div>
 <div class="chips" id="filtros" role="group" aria-label="Filtros"></div><div class="grade" id="grade" aria-live="polite"><p class="vazio">Carregando os modelos…</p></div><button type="button" class="mais" id="mais" hidden></button></div></section>
 <section class="sec antes"><div class="dentro"><h2>Você muda só o que quiser</h2><div class="par"><figure><img src="img/pet-arte.webp" alt="Arte original com um golden" loading="lazy"><figcaption>O modelo da vitrine</figcaption></figure><figure><img src="img/thor-arte.webp" alt="Arte com o cachorro Thor" loading="lazy"><figcaption>Personalizado para o Thor</figcaption></figure></div></div></section>
+<section class="sec" id="avaliacoes" hidden><div class="dentro"><h2>Quem comprou contou</h2><div class="avaliacoes" id="lista-avaliacoes"></div></div></section>
 <section class="sec" id="duvidas"><div class="dentro duv"><h2>Dúvidas comuns</h2><div>
 <details><summary>E se eu não gostar da arte?</summary><p>Você tem 3 tentativas por dia e escolhe a versão de que mais gostar. As versões ficam guardadas no seu aparelho por 7 dias.</p></details>
 <details><summary>O que acontece com a foto que eu enviar?</summary><p>Ela é enviada ao serviço de inteligência artificial que desenha a sua arte. A loja não guarda a foto.</p></details>
@@ -44,9 +45,9 @@
 <div id="compra" class="dentro" hidden></div>
 </main>
 <footer><div class="dentro">
-<div><b>Caneca Fácil</b>Canecas de cerâmica de 350 ml, personalizadas.</div>
-<div><b>Loja</b><a href="#modelos">Modelos</a><a href="#como">Como funciona</a></div>
-<div><b>Ajuda</b><a href="#pedidos">Meus pedidos</a><a href="#duvidas">Dúvidas comuns</a><a href="admin/" rel="nofollow">Área da equipe</a></div>
+<div><b>Caneca Fácil</b>Canecas de cerâmica de 350 ml, personalizadas.<div id="empresa"></div></div>
+<div><b>Loja</b><a href="#modelos">Modelos</a><a href="#como">Como funciona</a><a href="#empresas" hidden>Empresas e festas</a></div>
+<div><b>Ajuda</b><a href="#pedidos">Meus pedidos</a><a href="#duvidas">Dúvidas comuns</a><a href="#trocas">Trocas e devoluções</a><a href="#entrega">Prazos e entrega</a><a href="#privacidade">Privacidade</a><div id="contato"></div><a href="admin/" rel="nofollow">Área da equipe</a></div>
 </div></footer>
 <div class="recado" id="recado" role="status" hidden></div>
 </body>

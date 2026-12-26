@@ -1,9 +1,12 @@
 // Finalizar a compra e acompanhar o pedido.
 
 import { $, aparelho, el, lembrar, pedir, recado } from "./base.js";
+import { estrelas } from "./ajuda.js";
 import { emReais, guardar, itensDoCarrinho, resumir } from "./carrinho.js";
 import { buscarCep } from "./cep.js";
-import { blobParaBase64 } from "./lib/imagem.js";
+import { blobParaBase64, prepararInspiracao } from "./lib/imagem.js";
+import { medir } from "./medir.js";
+import { conta, cupomAtual, guardarCupom, guardarPresente, presenteAtual } from "./sacola.js";
 import { ETAPAS, MAX_ARTES, SITUACOES, UFS, conferirDados } from "./pedido.js";
 
 const linha = (nome, valor, total) => el("div", { class: total ? "l tot" : "l" }, el("span", {}, nome), el("span", {}, valor));
@@ -23,17 +26,20 @@ const campo = (nome, rotulo, props = {}) => el("label", { class: props.largo ? "
 export function telaFinalizar(tela) {
   const itens = itensDoCarrinho();
   if (!itens.length) { location.replace("#carrinho"); return; }
-  const { quantas, total, falta } = resumir(itens);
+  const c = conta(itens);
+  const { quantas, total, falta } = c;
+  medir("finalizar", itens, { total });
   const erro = el("p", { class: "erro", role: "alert", hidden: true });
   const botao = el("button", { class: "forte largo", type: "submit" }, "Fazer pedido de teste");
-  const form = el("form", { class: "duas", novalidate: true, oninput: (e) => { if (e.target.hasAttribute("aria-invalid")) { e.target.removeAttribute("aria-invalid"); erro.hidden = true; } }, onsubmit: (e) => { e.preventDefault(); enviar(form, itens, erro, botao); } },
+  const form = el("form", { class: "duas", novalidate: true, oninput: (e) => { if (e.target.hasAttribute("aria-invalid")) { e.target.removeAttribute("aria-invalid"); erro.hidden = true; } }, onsubmit: (e) => { e.preventDefault(); enviar(form, itens, erro, botao); }, onchange: () => lembrarCarrinho(form, itens, total) },
     el("div", {},
       el("h1", { tabindex: "-1" }, "Finalizar compra"),
       el("p", { class: "alerta" }, "A loja está em teste: nada é cobrado e nenhuma caneca é enviada. Use dados inventados."),
       el("fieldset", {}, el("legend", {}, "Seus dados"), el("div", { class: "g2" },
         campo("nome", "Nome completo", { autocomplete: "name", maxlength: 100 }), campo("cpf", "CPF", { inputmode: "numeric", placeholder: "000.000.000-00", maxlength: 14 }),
         campo("whatsapp", "WhatsApp", { type: "tel", autocomplete: "tel-national", placeholder: "(00) 00000-0000", maxlength: 20 }),
-        campo("email", "E-mail", { type: "email", autocomplete: "email", maxlength: 120 }))),
+        campo("email", "E-mail", { type: "email", autocomplete: "email", maxlength: 120 })),
+        el("label", { class: "check aviso-lembrete" }, el("input", { type: "checkbox", name: "sem_lembrete" }), "Se você parar no meio, guardamos o seu contato por até 30 dias para mandar um lembrete. Marque aqui se não quiser.")),
       el("fieldset", {}, el("legend", {}, "Entrega"), el("div", { class: "g2" },
         campo("cep", "CEP", { inputmode: "numeric", autocomplete: "postal-code", placeholder: "00000-000", maxlength: 10, oninput: () => buscarCep(form) }),
         campo("rua", "Rua", { autocomplete: "address-line1", maxlength: 120 }), campo("numero", "Número", { maxlength: 20 }),
@@ -43,6 +49,7 @@ export function telaFinalizar(tela) {
       el("fieldset", {}, el("legend", {}, "Pagamento"), el("p", {}, "Entra quando a loja abrir."))),
     el("aside", { class: "resumo" }, el("h2", {}, "Resumo"),
       itens.map((i) => linha(`${i.qtd} × ${i.titulo}`, emReais(resumir([i]).total))),
+      c.desconto > 0 && linha(c.motivo, `− ${emReais(c.desconto)}`), presenteAtual() && linha("Embalagem de presente", c.embalagem ? emReais(c.embalagem) : "Grátis"),
       linha("Frete", frete(falta ? null : 0)), linha(falta ? "Total sem o frete" : "Total", emReais(total), true),
       erro, botao, el("p", { class: "tent" }, `Seus dados são usados só para produzir e entregar ${quantas === 1 ? "a caneca" : "as canecas"}.`)));
   if (itens.length > MAX_ARTES) {
@@ -51,6 +58,18 @@ export function telaFinalizar(tela) {
     erro.textContent = `São no máximo ${MAX_ARTES} artes diferentes por pedido. Tire algumas do carrinho e faça outro pedido depois.`;
   }
   tela.replaceChildren(form);
+}
+
+let lembrado = "";
+/** Compra começada: a equipe pode lembrar o cliente, se ele não recusar. */
+function lembrarCarrinho(form, itens, total) {
+  const d = Object.fromEntries(new FormData(form));
+  if (d.sem_lembrete) { if (lembrado) { lembrado = ""; pedir({ acao: "carrinho", aparelho, desistir: true }).catch(() => {}); } return; }
+  if (!d.nome.trim() || !(d.whatsapp.replace(/\D/g, "").length >= 10 || /^\S+@\S+\.\S{2,}$/.test(d.email.trim()))) return;
+  const corpo = { nome: d.nome, whatsapp: d.whatsapp, email: d.email, total, itens: itens.map((i) => ({ modelo: i.modelo, qtd: i.qtd })) };
+  if (lembrado === JSON.stringify(corpo)) return;
+  lembrado = JSON.stringify(corpo);
+  pedir({ acao: "carrinho", aparelho, ...corpo }).catch(() => {});
 }
 
 async function enviar(form, itens, erro, botao) {
@@ -64,19 +83,22 @@ async function enviar(form, itens, erro, botao) {
   botao.textContent = "Enviando as artes…";
   try {
     const { id, numero, email } = await pedir({
-      acao: "pedir", aparelho, dados, total: resumir(itens).total,
+      acao: "pedir", aparelho, dados, total: conta(itens).total, cupom: cupomAtual()?.codigo, presente: presenteAtual(),
       itens: await Promise.all(itens.map(async (i) => ({
         modelo: i.modelo, titulo: i.titulo, resumo: i.resumo, qtd: i.qtd, medidas: i.medidas, arte: await blobParaBase64(i.arte),
         foto: i.foto?.type === "image/webp" ? await blobParaBase64(i.foto) : null, // o Safari não cria WebP
       }))),
     });
     meusPedidos({ id, numero, em: Date.now() });
+    medir("comprar", itens, { total: conta(itens).total, numero });
+    guardarCupom(null);
+    guardarPresente(null);
     for (const i of itens) { i.qtd = 0; await guardar(i); }
     location.replace(`#pedido/${id}`);
     if (email) setTimeout(recado, 300, "Enviamos a confirmação para o seu e-mail."); // depois da troca de tela, que limpa o recado
   } catch (e) {
     erro.hidden = false;
-    erro.textContent = e.message;
+    erro.textContent = e.message + ([404, 410].includes(e.status) && cupomAtual() ? " Tire o cupom no carrinho e finalize de novo." : "");
     botao.disabled = false;
     botao.textContent = "Fazer pedido de teste";
   }
@@ -113,9 +135,60 @@ export async function telaPedido(tela, id) {
     el("div", { class: "duas" },
       el("ul", { class: "itens" }, p.itens.map((i) => el("li", { class: "item" }, el("img", { src: i.imagem, alt: "" }),
         el("div", {}, el("h2", {}, `${i.qtd} × ${i.titulo}`), i.resumo.map((r) => el("p", {}, r)))))),
-      el("aside", { class: "resumo" }, el("h2", {}, "Valores"), linha("Canecas", emReais(p.total)), linha("Frete", frete(p.frete)),
-        linha(p.frete === null ? "Total sem o frete" : "Total", emReais(p.total + (p.frete || 0)), true)))));
+      el("aside", { class: "resumo" }, el("h2", {}, "Valores"), linha("Canecas", emReais(p.extras.subtotal ?? p.total)),
+        p.extras.desconto > 0 && linha(p.extras.motivo, `− ${emReais(p.extras.desconto)}`), p.extras.presente && linha("Embalagem de presente", p.extras.presente.valor ? emReais(p.extras.presente.valor) : "Grátis"), linha("Frete", frete(p.frete)),
+        linha(p.frete === null ? "Total sem o frete" : "Total", emReais(p.total + (p.frete || 0)), true))),
+    p.situacao === "entregue" && avaliacoes(id, p), p.situacao !== "cancelado" && datas(id, p.datas)));
   $("h1", tela).focus({ preventScroll: true });
+}
+
+// ---------- avaliar ----------
+function avaliacoes(id, p) {
+  const canecas = [...new Map(p.itens.map((i) => [i.modelo, i])).values()];
+  return el("section", { class: "depois" }, el("h2", {}, "O que você achou?"), canecas.map((i) => {
+    const feita = p.avaliadas.find((a) => a.modelo === i.modelo);
+    if (feita) return el("p", {}, `${i.titulo}: `, estrelas(feita.nota), " Obrigado pela avaliação.");
+    const erro = el("p", { class: "erro", role: "alert", hidden: true });
+    const nome = el("span", {}, "Nenhuma foto");
+    const foto = el("input", { type: "file", accept: "image/*", "aria-label": "Foto da caneca", onchange: () => { nome.textContent = foto.files.length ? "Foto escolhida" : "Nenhuma foto"; } });
+    const form = el("form", { class: "avaliar", onsubmit: async (e) => {
+      e.preventDefault();
+      const d = new FormData(form);
+      erro.hidden = true;
+      e.submitter.disabled = true;
+      try {
+        if (!d.get("nota")) throw new Error("Escolha de 1 a 5 estrelas.");
+        const arquivo = foto.files[0] && await prepararInspiracao(foto.files[0], 1200).catch(() => { throw new Error("Não consegui abrir essa foto. Tente outra, em JPG ou PNG."); });
+        await pedir({ acao: "avaliar", id, modelo: i.modelo, nota: Number(d.get("nota")), texto: d.get("texto"), foto: arquivo ? await blobParaBase64(arquivo) : null });
+        form.replaceWith(el("p", { role: "status" }, `${i.titulo}: obrigado pela avaliação.`));
+      } catch (falha) { erro.hidden = false; erro.textContent = falha.message; e.submitter.disabled = false; }
+    } }, el("h3", {}, i.titulo),
+    el("fieldset", { class: "notas" }, el("legend", {}, "Sua nota"), [5, 4, 3, 2, 1].map((n) => [el("input", { type: "radio", name: "nota", value: n, id: `nota-${i.modelo}-${n}`, "aria-label": `${n} de 5` }), el("label", { for: `nota-${i.modelo}-${n}`, "aria-hidden": "true" }, "★")]).flat()),
+    el("label", {}, "Conte como foi (opcional)", el("textarea", { name: "texto", rows: 3, maxlength: 600 })),
+    el("div", { class: "foto" }, el("label", { class: "bt" }, "Escolher foto", foto), nome),
+    el("p", { class: "tent" }, "A sua avaliação, o seu primeiro nome e a foto podem aparecer na loja."), erro, el("button", { class: "forte", type: "submit" }, "Enviar avaliação"));
+    return form;
+  }));
+}
+
+// ---------- datas para lembrar ----------
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+function datas(id, iniciais) {
+  const lista = el("ul", { class: "lista-pedidos" });
+  const erro = el("p", { class: "erro", role: "alert", hidden: true });
+  const mandar = async (corpo) => {
+    erro.hidden = true;
+    try { mostrar((await pedir({ acao: "data", id, ...corpo })).datas); return true; } catch (e) { erro.hidden = false; erro.textContent = e.message; return false; }
+  };
+  const mostrar = (todas) => lista.replaceChildren(...todas.map((d) => el("li", {}, `${d.nome}, ${d.dia} de ${MESES[d.mes - 1]} `, el("button", { type: "button", class: "simples", "aria-label": `Tirar ${d.nome}`, onclick: () => mandar({ tirar: d.id }) }, "Tirar"))));
+  mostrar(iniciais);
+  const form = el("form", { class: "nova-data", onsubmit: async (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(form));
+    if (await mandar({ nome: d.nome, dia: Number(d.dia), mes: Number(d.mes) })) form.reset();
+  } }, el("label", {}, "De quem é a data", el("input", { name: "nome", required: true, maxlength: 60, placeholder: "Ex.: aniversário da Lia" })), el("label", {}, "Dia", el("input", { name: "dia", type: "number", min: 1, max: 31, required: true })),
+  el("label", {}, "Mês", el("select", { name: "mes" }, MESES.map((m, i) => el("option", { value: i + 1 }, m)))), el("button", { type: "submit" }, "Lembrar"));
+  return el("section", { class: "depois" }, el("h2", {}, "Não esqueça a próxima data"), el("p", {}, "Diga o aniversário de alguém e nós lembramos você antes, pelo WhatsApp do pedido."), lista, form, erro);
 }
 
 export function telaMeusPedidos(tela) {

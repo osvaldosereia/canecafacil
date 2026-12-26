@@ -10,13 +10,16 @@ const amanha = new Date(Date.now() + 864e5).toISOString();
 const tabelas = {
   caneca_facil_equipe: [{ id: "00000000-0000-4000-8000-000000000001", nome: "Ana", email: "ana@exemplo.com", dono: true, senha: null, convite: resumo(CONVITE), convite_vence: amanha }],
   caneca_facil_robo_ajustes: [{ id: 1, ligado: false, publicar: false, chave: "segredo", opcoes: {} }], caneca_facil_robo: [], caneca_facil_robo_ideias: [],
+  caneca_facil_cupons: [], caneca_facil_avaliacoes: [], caneca_facil_carrinhos: [], caneca_facil_orcamentos: [], caneca_facil_datas: [], caneca_facil_visitas: [],
   caneca_facil_sessoes: [], caneca_facil_ajustes: [], caneca_facil_vitrine: [], caneca_facil_artes: [],
   caneca_facil_pedidos: [{ id: PEDIDO, numero: 1001, situacao: "novo", historico: [], itens: [{ arte: "x/1-arte.webp", foto: null }], rastreio: "", observacao: "", total: 2990, frete: null, teste: false, emails: [], cliente: { nome: "Zé Silva", email: "ze@exemplo.com" }, endereco: { cidade: "Natal", uf: "RN" } }],
 };
 const contagem = {};
 const filtros = (url) => [...url.searchParams].filter(([k]) => !["select", "order", "limit", "offset"].includes(k)).map(([k, v]) => {
-  if (v === "not.is.null") return (l) => l[k] != null;
+  if (v === "not.is.null" && !k.includes("->>")) return (l) => l[k] != null;
   if (v === "is.null") return (l) => l[k] == null;
+  if (k.includes("->>")) { const [c, d] = k.split("->>"); return (l) => (v === "not.is.null" ? l[c]?.[d] != null : String(l[c]?.[d]) === v.slice(3)); }
+  if (v.startsWith("neq.")) return (l) => String(l[k]) !== v.slice(4);
   if (v.startsWith("in.(")) return (l) => v.slice(4, -1).split(",").includes(l[k]);
   const [, op, valor] = /^(eq|gt|lt)\.(.*)$/.exec(v);
   return (l) => (op === "eq" ? String(l[k]) === valor : op === "gt" ? l[k] > valor : l[k] < valor);
@@ -27,9 +30,10 @@ const segredos = { SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "s
 const cartas = [];
 const arquivos = [];
 globalThis.Deno = { env: { get: (k) => segredos[k] }, serve: (h) => { handler = h; } };
-globalThis.fetch = async (endereco, { method, body }) => {
+globalThis.fetch = async (endereco, { method, body } = {}) => {
   const url = new URL(endereco);
   if (url.host === "api.resend.com") { cartas.push(JSON.parse(body)); return Response.json({ id: "x" }); }
+  if (url.pathname.startsWith("/storage/v1/s/")) return new Response(new Uint8Array([1, 2]));
   if (url.pathname.includes("/sign/")) return Response.json(JSON.parse(body).paths.map((path) => ({ path, signedURL: "/s/" + path })));
   if (url.pathname.includes("/storage/")) { arquivos.push([method, url.pathname, method === "DELETE" ? JSON.parse(body).prefixes : body.length]); return Response.json({}); }
   const nome = url.pathname.split("/").at(-1);
@@ -61,7 +65,7 @@ const pedir = async (corpo, origem = "https://www.canecafacil.com.br") => {
 let sessao;
 
 test("sem login nada aparece", async () => {
-  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "vitrine", "vitrine_salvar", "pedido", "pedido_excluir", "produtos", "produtos_mudar", "produtos_excluir", "loja", "loja_salvar", "robo", "robo_mudar", "robo_agora", "robo_mostrar", "robo_ideia_nova", "robo_imagem", "robo_planejar", "robo_ideia", "robo_ideia_apagar"]) {
+  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "vitrine", "vitrine_salvar", "pedido", "pedido_excluir", "produtos", "produtos_mudar", "produtos_excluir", "loja", "loja_salvar", "vendas", "vendas_salvar", "cupons", "cupom_salvar", "cupom_excluir", "avaliacoes", "avaliacao_publicar", "avaliacao_excluir", "orcamentos", "orcamento_mudar", "orcamento_excluir", "lembretes", "lembrete_mudar", "visitas", "robo", "robo_mudar", "robo_agora", "robo_mostrar", "robo_ideia_nova", "robo_imagem", "robo_planejar", "robo_ideia", "robo_ideia_apagar"]) {
     for (const s of [undefined, "f".repeat(48), "x&vence=gt.0"]) assert.equal((await pedir({ acao, sessao: s, id: PEDIDO })).status, 401, acao);
   }
   assert.equal((await pedir({ acao: "pedidos" }, "https://outro.example")).status, 403);
@@ -222,6 +226,56 @@ test("produtos: muda um ou vários, com preço próprio, e exclui; loja: guarda 
   const { loja } = (await pedir({ acao: "loja", sessao })).dados;
   assert.deepEqual([loja.nome, loja.cep, loja.uf, loja.outro], ["Loja", "01310100", "SP", undefined]);
   assert.equal((await pedir({ acao: "vitrine", sessao })).dados.vitrine.precos.sem, 2290); // os preços continuam lá
+});
+
+test("cupons: grava, edita, não duplica, conta os usos dos pedidos que valem e recusa o que está errado", async () => {
+  const cupom = { codigo: " volte-10 ", tipo: "porcento", valor: 10, minimo: 5000, por_cliente: 1 };
+  const { cupons } = (await pedir({ acao: "cupom_salvar", sessao, novo: true, cupom })).dados;
+  assert.deepEqual([cupons[0].codigo, cupons[0].usos, cupons[0].ativo, cupons[0].limite], ["VOLTE10", 0, true, null]);
+  assert.equal((await pedir({ acao: "cupom_salvar", sessao, novo: true, cupom })).status, 409);
+  tabelas.caneca_facil_pedidos.push({ id: "1", situacao: "pago", extras: { cupom: "VOLTE10" }, itens: [] }, { id: "2", situacao: "cancelado", extras: { cupom: "VOLTE10" }, itens: [] });
+  // o banco de verdade devolve só a coluna pedida; aqui a conta confere o filtro
+  tabelas.caneca_facil_pedidos.at(-2).cupom = "VOLTE10";
+  assert.equal((await pedir({ acao: "cupom_salvar", sessao, cupom: { ...cupom, codigo: "VOLTE10", valor: 15 } })).dados.cupons[0].usos, 1);
+  assert.equal(tabelas.caneca_facil_cupons[0].valor, 15);
+  for (const erro of [{ codigo: "A" }, { tipo: "constructor" }, { valor: 95 }, { tipo: "valor", valor: 5 }]) assert.equal((await pedir({ acao: "cupom_salvar", sessao, novo: true, cupom: { ...cupom, codigo: "OUTRO", ...erro } })).status, 400, JSON.stringify(erro));
+  assert.equal((await pedir({ acao: "cupom_excluir", sessao, codigo: "x&codigo=neq.y" })).status, 400);
+  assert.deepEqual((await pedir({ acao: "cupom_excluir", sessao, codigo: "VOLTE10" })).dados.cupons, []);
+  tabelas.caneca_facil_pedidos.splice(-2);
+});
+
+test("ofertas: cada tela grava a parte dela sem apagar a das outras", async () => {
+  await pedir({ acao: "vendas_salvar", sessao, vendas: { faixas: [{ quantas: 5, desconto: 10 }] } });
+  const { vendas } = (await pedir({ acao: "vendas_salvar", sessao, vendas: { presente: 0, medicao: { google: "g-ab12cd34ef", meta: "<script>" } } })).dados;
+  assert.deepEqual([vendas.faixas, vendas.presente, vendas.medicao], [[{ quantas: 5, desconto: 10 }], 0, { google: "G-AB12CD34EF", meta: "" }]);
+  assert.equal((await pedir({ acao: "vitrine", sessao })).dados.vitrine.precos.sem, 2290);
+});
+
+test("avaliação: publicar copia a foto, esconder apaga a cópia, e a de teste não vai para a loja", async () => {
+  const [id, teste] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
+  tabelas.caneca_facil_avaliacoes.push({ id, foto: "z/avaliacao-1.jpg", foto_publica: null, publica: false, teste: false, pedido: PEDIDO }, { id: teste, foto: null, foto_publica: null, publica: false, teste: true, pedido: null });
+  arquivos.length = 0;
+  assert.equal((await pedir({ acao: "avaliacao_publicar", sessao, id, publica: true })).status, 200);
+  assert.deepEqual([tabelas.caneca_facil_avaliacoes[0].publica, tabelas.caneca_facil_avaliacoes[0].foto_publica, arquivos[0].slice(0, 2)], [true, `avaliacoes/${id}.jpg`, ["POST", `/storage/v1/object/caneca-facil/avaliacoes/${id}.jpg`]]);
+  await pedir({ acao: "avaliacao_publicar", sessao, id, publica: false });
+  assert.deepEqual([tabelas.caneca_facil_avaliacoes[0].foto_publica, arquivos.at(-1)[2]], [null, [`avaliacoes/${id}.jpg`]]);
+  assert.equal((await pedir({ acao: "avaliacao_publicar", sessao, id: teste, publica: true })).status, 409);
+  assert.equal((await pedir({ acao: "avaliacao_excluir", sessao, id })).dados.avaliacoes.length, 1);
+});
+
+test("orçamentos e lembretes: muda, marca, tira e recusa tabela inventada", async () => {
+  const id = "33333333-3333-4333-8333-333333333333";
+  tabelas.caneca_facil_orcamentos.push({ id, situacao: "novo", anotacao: "" });
+  tabelas.caneca_facil_carrinhos.push({ id, mudou_em: new Date().toISOString(), itens: [] }, { id: "velho", mudou_em: "2020-01-01T00:00:00Z", itens: [] });
+  assert.equal((await pedir({ acao: "visitas", sessao })).dados.esperando.orcamentos, 1);
+  assert.equal((await pedir({ acao: "orcamento_mudar", sessao, id, situacao: "fechado", anotacao: "ok" })).dados.orcamentos[0].situacao, "fechado");
+  assert.equal((await pedir({ acao: "orcamento_mudar", sessao, id, situacao: "outra" })).status, 400);
+  const r = (await pedir({ acao: "lembrete_mudar", sessao, tipo: "carrinho", id })).dados;
+  assert.ok(r.carrinhos.length === 1 && r.carrinhos[0].lembrado_em, "o de mais de 30 dias some");
+  for (const tipo of ["constructor", "pedidos"]) assert.equal((await pedir({ acao: "lembrete_mudar", sessao, tipo, id })).status, 400);
+  assert.deepEqual((await pedir({ acao: "lembrete_mudar", sessao, tipo: "carrinho", id, tirar: true })).dados.carrinhos, []);
+  await pedir({ acao: "mudar", sessao, id: PEDIDO, lembrado: true });
+  assert.ok(tabelas.caneca_facil_pedidos.find((p) => p.id === PEDIDO).extras.lembrado_em);
 });
 
 test("equipe: só o dono convida; quem é removido perde o acesso na hora", async () => {

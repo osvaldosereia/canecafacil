@@ -34,15 +34,15 @@ const comPreco = () => canecas.map((c) => ({ ...c, preco: precoDe(c, vitrine) })
 const quantasCanecas = (n) => (n === 1 ? "1 caneca" : `${n} canecas`);
 
 /** Lista com busca para marcar canecas. `escolhidas` guarda a ordem em que foram marcadas. */
-function escolherCanecas(iniciais) {
-  let escolhidas = iniciais.filter((id) => canecas.some((c) => c.id === id));
+export function escolherCanecas(iniciais, todas = canecas) {
+  let escolhidas = iniciais.filter((id) => todas.some((c) => c.id === id));
   const conta = el("p", { class: "mini", role: "status" });
   const lista = el("div", { class: "escolha" });
-  const contar = () => { conta.textContent = `${escolhidas.length === 1 ? "1 escolhida" : `${escolhidas.length} escolhidas`}${canecas.length > 60 ? ". Use a busca para achar as outras." : ""}`; };
+  const contar = () => { conta.textContent = `${escolhidas.length === 1 ? "1 escolhida" : `${escolhidas.length} escolhidas`}${todas.length > 60 ? ". Use a busca para achar as outras." : ""}`; };
   const mostrar = (busca = "") => {
     const palavras = semAcento(busca).split(/\s+/).filter(Boolean);
-    const achadas = canecas.filter((c) => palavras.every((p) => semAcento([c.titulo, c.categoria, ...(c.tags || [])].join(" ")).includes(p)));
-    const ordem = palavras.length ? achadas : [...escolhidas.map((id) => canecas.find((c) => c.id === id)), ...achadas.filter((c) => !escolhidas.includes(c.id))];
+    const achadas = todas.filter((c) => palavras.every((p) => semAcento([c.titulo, c.categoria, ...(c.tags || [])].join(" ")).includes(p)));
+    const ordem = palavras.length ? achadas : [...escolhidas.map((id) => todas.find((c) => c.id === id)), ...achadas.filter((c) => !escolhidas.includes(c.id))];
     lista.replaceChildren(...(ordem.length ? ordem.slice(0, Math.max(60, escolhidas.length)).map((c) => el("label", {},
       el("input", { type: "checkbox", checked: escolhidas.includes(c.id), onchange: (e) => {
         escolhidas = escolhidas.filter((id) => id !== c.id);

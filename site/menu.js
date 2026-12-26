@@ -4,8 +4,9 @@ import { el, icone } from "./ui.js";
 
 const GRUPOS = [
   ["", [["inicio", "Início", "casa"]]],
-  ["Vendas", [["pedidos", "Pedidos", "sacola"], ["clientes", "Clientes", "clientes"], ["etiquetas", "Etiquetas", "etiqueta"]]],
+  ["Vendas", [["pedidos", "Pedidos", "sacola"], ["clientes", "Clientes", "clientes"], ["orcamentos", "Orçamentos", "texto"], ["lembretes", "Lembretes", "conversa"], ["etiquetas", "Etiquetas", "etiqueta"]]],
   ["Catálogo", [["produtos", "Produtos", "caneca"], ["precos", "Preços e promoção", "preco", "dono"], ["filtros", "Filtros da loja", "filtro", "dono"]]],
+  ["Marketing", [["ofertas", "Cupons e ofertas", "etiqueta", "dono"], ["avaliacoes", "Avaliações", "estrela"], ["divulgar", "Google e Instagram", "enviar", "dono"]]],
   ["Artes", [["criar", "Criar arte", "criar"], ["vitrine", "Acervo de artes", "vitrine"], ["robo", "Robô", "robo"]]],
   ["Configurações", [["loja", "Dados da loja", "loja", "dono"], ["equipe", "Equipe", "chave", "dono"], ["ajustes", "Medidas e categorias", "ajustes"]]],
 ];

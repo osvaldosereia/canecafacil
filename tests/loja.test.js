@@ -7,6 +7,9 @@ import { relacionadas } from "../site/lib/relacionadas.js";
 const chamadas = [];
 let linhas = [];
 let vitrineGravada = null;
+let vendasGravadas = null;
+let usosDoCupom = [];
+const outras = { cupons: [], avaliacoes: [], datas: [], orcamentos: [], carrinhos: [] };
 let cheia = null;
 let openai;
 let gravado = null;
@@ -24,12 +27,22 @@ globalThis.fetch = async (url, opcoes = {}) => {
   if (url.includes("loja_uso")) return Response.json([{ total: 1 }]);
   if (url.includes("/storage/v1/object/sign/")) return Response.json(JSON.parse(opcoes.body).paths.map((path) => ({ path, signedURL: "/object/sign/" + path + "?token=t" })));
   if (url.includes("/storage/")) return falhaNoArquivo ? new Response("", { status: 500 }) : Response.json({});
+  if (url.includes("caneca_facil_visita")) return new Response(null, { status: 204 });
+  const outra = /caneca_facil_(cupons|avaliacoes|datas|orcamentos|carrinhos)/.exec(url)?.[1];
+  if (outra) {
+    if (opcoes.method === "POST") { outras[outra].push(JSON.parse(opcoes.body)); return Response.json([JSON.parse(opcoes.body)]); }
+    if (opcoes.method === "DELETE" && url.includes("id=eq.")) outras[outra] = [];
+    if (opcoes.method !== "GET") return Response.json([]);
+    const codigo = /codigo=eq\.(\w+)/.exec(url)?.[1];
+    return Response.json(url.includes("publica=") ? [] : codigo ? outras[outra].filter((c) => c.codigo === codigo) : outras[outra]);
+  }
+  if (url.includes("extras-%3E%3Ecupom") || url.includes("extras->>cupom")) return Response.json(usosDoCupom);
   if (url.includes("caneca_facil_pedidos")) {
     if (opcoes.method === "PATCH") { Object.assign(gravado, JSON.parse(opcoes.body)); return Response.json([gravado]); }
     if (opcoes.method === "POST") { gravado = { ...JSON.parse(opcoes.body), numero: 1001, situacao: "novo", rastreio: "", teste: true, emails: [] }; return Response.json([gravado]); }
     return Response.json(gravado && url.includes(gravado.id) ? [gravado] : []);
   }
-  if (url.includes("caneca_facil_vitrine")) return Response.json(vitrineGravada ? [{ dados: vitrineGravada }] : []);
+  if (url.includes("caneca_facil_vitrine")) return Response.json(vitrineGravada || vendasGravadas ? [{ dados: vitrineGravada, vendas: vendasGravadas }] : []);
   if (url.includes("caneca_facil_artes")) return Response.json(linhas);
   throw new Error("pedido inesperado: " + url);
 };
@@ -224,4 +237,65 @@ test("canecas relacionadas: tags, depois categoria e título; completa com as ou
   assert.deepEqual(relacionadas(todas, todas[2]).map((x) => x.id), ["a", "e", "d", "b"]);
   assert.deepEqual(relacionadas(todas, todas[5], 2).map((x) => x.id), ["a", "b"]);
   assert.deepEqual(relacionadas([todas[0]], todas[0]), []);
+});
+
+const DADOS = { nome: "Maria Silva", cpf: "52998224725", whatsapp: "65999990000", email: "m@exemplo.com", cep: "01310100", rua: "A", numero: "1", bairro: "B", cidade: "C", uf: "SP" };
+const compraDe = (qtd, mais = {}) => ({ acao: "pedir", aparelho, dados: DADOS, itens: [{ modelo: "c1", qtd, arte: WEBP, medidas: { largura: 230, altura: 95 }, resumo: [] }], ...mais });
+const CANECA = [{ id: "c1", titulo: "Pronta", categoria: "", tags: [], medidas: null, personalizar: [] }]; // R$ 19,90
+
+test("pedido com cupom e presente: o servidor faz a conta e guarda o que valeu", async () => {
+  linhas = CANECA;
+  vendasGravadas = { faixas: [{ quantas: 5, desconto: 20 }], presente: 900 };
+  outras.cupons = [{ codigo: "DEZ", tipo: "porcento", valor: 10, minimo: 0, limite: 2, por_cliente: 1, vence: null, ativo: true }];
+  let r = await pedir(compraDe(2, { cupom: "dez", presente: { mensagem: " Feliz " }, total: 3980 - 398 + 900 }));
+  assert.equal(r.status, 200, r.dados.erro);
+  assert.deepEqual([gravado.total, gravado.frete, gravado.extras], [4482, null, { subtotal: 3980, desconto: 398, motivo: "Cupom DEZ", cupom: "DEZ", presente: { valor: 900, mensagem: "Feliz" } }]);
+  assert.equal((await pedir(compraDe(2, { cupom: "DEZ", total: 3980 }))).status, 409, "conta diferente da do site avisa");
+  r = await pedir(compraDe(5, { cupom: "DEZ" })); // a faixa é melhor: o cupom não é gasto
+  assert.deepEqual([gravado.extras.desconto, gravado.extras.cupom], [1990, null]);
+  usosDoCupom = [{ cpf: DADOS.cpf }];
+  assert.match((await pedir(compraDe(2, { cupom: "DEZ" }))).dados.erro, /já usou/);
+  usosDoCupom = [{ cpf: "1" }, { cpf: "2" }];
+  assert.equal((await pedir(compraDe(2, { cupom: "DEZ" }))).status, 410);
+  usosDoCupom = [];
+  assert.deepEqual((await pedir({ acao: "cupom", codigo: "dez" })).dados.cupom, { codigo: "DEZ", tipo: "porcento", valor: 10, minimo: 0 });
+  assert.equal((await pedir({ acao: "cupom", codigo: "NADA" })).status, 404);
+  outras.cupons[0].vence = "2020-01-01";
+  assert.equal((await pedir({ acao: "cupom", codigo: "DEZ" })).status, 410);
+  outras.cupons = [];
+  vendasGravadas = null;
+});
+
+test("avaliação só de pedido entregue, uma por caneca; datas conferidas", async () => {
+  linhas = CANECA;
+  const { id } = (await pedir(compraDe(1))).dados;
+  const nota = { acao: "avaliar", id, modelo: "c1", nota: 5, texto: "Linda" };
+  assert.equal((await pedir(nota)).status, 409);
+  gravado.situacao = "entregue";
+  for (const erro of [{ nota: 6 }, { nota: "x" }, { modelo: "outra" }, { foto: "QUJD" }]) assert.equal((await pedir({ ...nota, ...erro })).status, 400, JSON.stringify(erro));
+  assert.equal((await pedir({ ...nota, foto: JPG })).status, 200);
+  const [a] = outras.avaliacoes;
+  assert.deepEqual([a.nome, a.nota, a.teste, a.titulo], ["Maria", 5, true, "Pronta"]);
+  assert.match(a.foto, /avaliacao-\w+\.jpg$/);
+  assert.equal((await pedir(nota)).status, 409);
+  for (const d of [{ nome: "", dia: 1, mes: 1 }, { nome: "Lia", dia: 31, mes: 2 }]) assert.equal((await pedir({ acao: "data", id, ...d })).status, 400);
+  assert.equal((await pedir({ acao: "data", id, nome: "Lia", dia: 29, mes: 2 })).dados.datas.length, 1);
+  assert.equal((await pedir({ acao: "acompanhar", id })).dados.datas[0].nome, "Lia");
+  outras.avaliacoes = []; outras.datas = [];
+});
+
+test("orçamento e carrinho parado: confere o contato, e o título vem do cadastro", async () => {
+  const o = { acao: "orcamento", nome: "Zé", whatsapp: "(65) 99999-0000", quantidade: 50, para_quando: "2027-05-01" };
+  assert.equal((await pedir(o)).status, 200);
+  assert.deepEqual([outras.orcamentos[0].whatsapp, outras.orcamentos[0].quantidade], ["65999990000", 50]);
+  for (const erro of [{ nome: "" }, { whatsapp: "1" }, { quantidade: 1 }, { email: "x" }, { para_quando: "ontem" }]) assert.equal((await pedir({ ...o, ...erro })).status, 400, JSON.stringify(erro));
+  linhas = [{ id: "caneca-01", titulo: "Pronta" }];
+  const c = { acao: "carrinho", aparelho, nome: "Zé", whatsapp: "65999990000", itens: [{ modelo: "caneca-01", qtd: 2, titulo: "recado" }], total: 3980 };
+  assert.equal((await pedir(c)).status, 200);
+  assert.deepEqual(outras.carrinhos[0].itens, [{ modelo: "caneca-01", qtd: 2, titulo: "Pronta" }]);
+  await pedir({ acao: "carrinho", aparelho, desistir: true });
+  assert.deepEqual(outras.carrinhos, []);
+  assert.equal((await pedir({ ...c, whatsapp: "" })).status, 400);
+  assert.equal((await pedir({ acao: "visita", modelo: "x'y" })).status, 400);
+  assert.equal((await pedir({ acao: "visita" })).status, 200);
 });

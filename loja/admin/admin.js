@@ -12,6 +12,11 @@ import { telaEtiquetas } from "./etiquetas.js";
 import { telaProdutos } from "./produtos.js";
 import { telaFiltros, telaPrecos } from "./vitrine.js";
 import { telaRobo } from "./robo.js";
+import { telaOfertas } from "./ofertas.js";
+import { telaAvaliacoes } from "./avaliacoes.js";
+import { telaOrcamentos } from "./orcamentos.js";
+import { telaLembretes } from "./lembretes.js";
+import { telaDivulgar } from "./divulgar.js";
 import { telaLoja } from "./loja.js";
 import { telaEquipe } from "./equipe.js";
 
@@ -64,7 +69,7 @@ async function telaConvite(convite) {
 // ---------- telas ----------
 const TELAS = {
   inicio: telaInicio, pedidos: (situacao) => (situacao ? telaPedidosEm(situacao) : telaPedidos()), pedido: telaPedido, clientes: telaClientes, cliente: telaCliente, etiquetas: telaEtiquetas,
-  produtos: telaProdutos, precos: telaPrecos, filtros: telaFiltros, robo: telaRobo, loja: telaLoja, equipe: () => telaEquipe(),
+  produtos: telaProdutos, precos: telaPrecos, filtros: telaFiltros, ofertas: telaOfertas, avaliacoes: telaAvaliacoes, orcamentos: telaOrcamentos, lembretes: telaLembretes, divulgar: telaDivulgar, robo: telaRobo, loja: telaLoja, equipe: () => telaEquipe(),
 };
 const DO_MENU = { pedido: "pedidos", cliente: "clientes" };
 

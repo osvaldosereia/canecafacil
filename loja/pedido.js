@@ -79,9 +79,14 @@ export function normalizarLoja(l) {
     nome: limpo(v.nome, 80), documento: digitos(v.documento).slice(0, 14), telefone: digitos(v.telefone).slice(0, 13), email: limpo(v.email, 120).toLowerCase(),
     cep: digitos(v.cep).slice(0, 8), rua: limpo(v.rua, 120), numero: limpo(v.numero, 20), complemento: limpo(v.complemento, 80),
     bairro: limpo(v.bairro, 80), cidade: limpo(v.cidade, 80), uf: UFS.includes(limpo(v.uf, 2).toUpperCase()) ? limpo(v.uf, 2).toUpperCase() : "",
+    publica: v.publica === true, // aparece no rodapé da loja
   };
 }
 export const lojaCompleta = (l) => Boolean(l.nome && l.cep.length === 8 && l.rua && l.numero && l.cidade && l.uf);
+
+/** O que o rodapé da loja mostra. Só depois que o dono liga. */
+export const lojaNoRodape = (l) => (l.publica ? { nome: l.nome, documento: l.documento, telefone: l.telefone, email: l.email,
+  endereco: [[l.rua, l.numero].filter(Boolean).join(", "), l.complemento, l.bairro, [l.cidade, l.uf].filter(Boolean).join("/"), l.cep && `CEP ${l.cep.slice(0, 5)}-${l.cep.slice(5)}`].filter(Boolean).join(", ") } : null);
 
 /** Tabela para abrir no Excel. Texto que começaria uma fórmula ganha um apóstrofo. */
 export function emPlanilha(linhas) {

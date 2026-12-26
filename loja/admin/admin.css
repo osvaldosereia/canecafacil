@@ -22,6 +22,9 @@ div.lista, section.lista { list-style: none; margin: .4rem 0 0; } .cartao.lista 
 .lote { position: sticky; top: .5rem; z-index: 4; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; background: var(--texto); color: #fff; border-radius: var(--raio); padding: .7rem 1rem; margin-bottom: .75rem; box-shadow: 0 6px 18px #1b1f2740; } .lote strong { margin-right: .5rem; } .lote button { color: var(--texto); border-color: transparent; }
 .produto-janela { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1rem; align-items: start; } .produto-janela .mini { margin-top: .5rem; } .produto-janela .texto-perigo { margin: 0; } .produto-janela img { border: 1px solid var(--linha); }
 .pe-etiquetas { margin-top: 1rem; align-items: end; } .pe-etiquetas .campo { margin: 0; flex: 0 1 300px; }
+.linha-oferta { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; padding: .75rem 0; border-top: 1px solid var(--linha); } .linha-oferta .quem { flex: 1 1 260px; } .linha-oferta .botoes { margin: 0; }
+.faixa { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .75rem; } .faixa input { width: 70px; } .botoes + .mini { margin-top: .75rem; } .botoes button.texto-perigo { margin: 0; } .topo-nota { margin: -.25rem 0 1rem; } .nada { padding-top: .5rem; } main section.cartao > .mini + .linha-oferta { margin-top: .75rem; }
+.avaliacao { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.25rem; } .avaliacao img { width: 150px; height: 150px; object-fit: cover; border-radius: 11px; } .avaliacao > div:only-child { grid-column: 1 / -1; } .endereco-catalogo { font-weight: 600; overflow-wrap: anywhere; margin-block: .75rem; }
 /* etiquetas no papel */
 .etiquetas.a4 { width: 210mm; display: grid; grid-template-columns: 105mm 105mm; grid-auto-rows: 148.4mm; } .etiqueta { box-sizing: border-box; width: 105mm; height: 148.4mm; padding: 9mm; display: flex; flex-direction: column; gap: 5mm; color: #000; font-size: 11.5pt; line-height: 1.35; overflow: hidden; break-inside: avoid; }
 .etiquetas.a4 .etiqueta { border: .2mm dashed #999; } .etiquetas.rolo .etiqueta { width: 100mm; height: 149.5mm; padding: 6mm; break-after: page; } .etiquetas.rolo .etiqueta:last-child { break-after: auto; }
@@ -87,4 +90,5 @@ details.cartao { margin-top: .75rem; } details.cartao > summary { cursor: pointe
   .linha-pedido { grid-template-columns: auto minmax(0, 1fr) auto; } .linha-pedido > :nth-child(4) { grid-column: 2 / -1; justify-self: start; } .fotos-pedido { width: 56px; } .fotos-pedido img + img { display: none; }
   .linha-produto { grid-template-columns: auto minmax(0, 1fr); gap: .3rem .75rem; } .linha-produto > .st { grid-column: 2; justify-self: start; } 
   .filtros-lista > .com-icone { flex: 1 1 100%; } .filtros-lista > select { flex: 1 1 45%; } .cabeca .botoes { width: 100%; }
+  .avaliacao { grid-template-columns: minmax(0, 1fr); }
 }

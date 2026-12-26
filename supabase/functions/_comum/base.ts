@@ -71,6 +71,8 @@ export async function chaveOpenAI(): Promise<string> {
   return chave.trim();
 }
 
+export const apagarPublico = (caminho: string) => supabase("/storage/v1/object/caneca-facil", "DELETE", { prefixes: [caminho] });
+
 export const guardarArte = (caminho: string, bytes: Uint8Array, tipo = "image/webp") => supabase(`/storage/v1/object/${BALDE}/${caminho}`, "POST", bytes, { "Content-Type": tipo });
 export const apagarArte = (caminho: string) => supabase(`/storage/v1/object/${BALDE}`, "DELETE", { prefixes: [caminho] });
 

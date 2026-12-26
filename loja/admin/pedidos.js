@@ -45,9 +45,9 @@ const acha = (p, texto) => {
 
 function baixarPedidos(lista) {
   baixarTexto("pedidos-caneca-facil.csv", emPlanilha([
-    ["Pedido", "Data", "Situação", "Teste", "Cliente", "CPF", "WhatsApp", "E-mail", "Canecas", "Produtos", "Frete", "Total", "Rastreio", "Endereço", "Cidade", "UF", "CEP"],
+    ["Pedido", "Data", "Situação", "Teste", "Cliente", "CPF", "WhatsApp", "E-mail", "Canecas", "Produtos", "Desconto", "Cupom", "Frete", "Total", "Rastreio", "Endereço", "Cidade", "UF", "CEP"],
     ...lista.map((p) => [p.numero, data(p.criado_em), SITUACOES[p.situacao].equipe, p.teste ? "sim" : "não", p.cliente.nome, cpf(p.cliente.cpf), telefone(p.cliente.whatsapp), p.cliente.email,
-      emReais(p.total), p.itens.map((i) => `${i.qtd} x ${i.titulo}`).join(", "), freteEscrito(p.frete), emReais(p.total + (p.frete || 0)), p.rastreio, endereco(p.endereco).split("\nCEP")[0].replace("\n", ", "), p.endereco.cidade, p.endereco.uf, cep(p.endereco.cep)]),
+      emReais(p.total), p.itens.map((i) => `${i.qtd} x ${i.titulo}`).join(", "), emReais(p.extras?.desconto ?? 0), p.extras?.cupom ?? "", freteEscrito(p.frete), emReais(p.total + (p.frete || 0)), p.rastreio, endereco(p.endereco).split("\nCEP")[0].replace("\n", ", "), p.endereco.cidade, p.endereco.uf, cep(p.endereco.cep)]),
   ]));
 }
 
@@ -120,6 +120,8 @@ function renderPedido(p, config) {
     el("div", { class: "duas-colunas" },
       el("div", {},
         el("section", { class: "cartao" }, el("h2", {}, "Produtos"), p.itens.map((i, n) => itemDoPedido(p, i, n, config))),
+        p.extras?.presente && el("section", { class: "cartao" }, el("h2", {}, "É presente"), el("p", { class: "mini" }, "Usar a embalagem especial."),
+          p.extras.presente.mensagem ? [el("h3", {}, "Mensagem do cartão"), el("p", { class: "linhas" }, p.extras.presente.mensagem)] : el("p", { class: "mini" }, "Sem mensagem no cartão.")),
         el("section", { class: "cartao" }, el("h2", {}, "Andamento"),
           p.situacao === "cancelado" ? el("p", { class: "mini" }, "Este pedido foi cancelado.")
             : seguinte ? el("p", { class: "mini" }, `Agora: ${SITUACOES[p.situacao].equipe.toLowerCase()}.`) : el("p", { class: "mini" }, "Pedido concluído."),
@@ -135,7 +137,8 @@ function renderPedido(p, config) {
         el("section", { class: "cartao" }, el("h2", {}, "Anotação da equipe"), el("div", { class: "campo" }, observacao),
           el("div", { class: "botoes" }, botao("Salvar anotação", () => mudar({ observacao: observacao.value }, "Anotação salva."))))),
       el("div", {},
-        el("section", { class: "cartao" }, el("h2", {}, "Valores"), par("Canecas", emReais(p.total)), par("Frete", freteEscrito(p.frete)),
+        el("section", { class: "cartao" }, el("h2", {}, "Valores"), par("Canecas", emReais(p.extras?.subtotal ?? p.total)), p.extras?.desconto > 0 && par(p.extras.motivo, `− ${emReais(p.extras.desconto)}`),
+          p.extras?.cupom && !p.extras.desconto && par(`Cupom ${p.extras.cupom}`, "frete grátis"), p.extras?.presente && par("Embalagem de presente", emReais(p.extras.presente.valor)), par("Frete", freteEscrito(p.frete)),
           par(p.frete === null ? "Total sem o frete" : "Total", emReais(p.total + (p.frete || 0)), "total"),
           el("details", {}, el("summary", {}, "Mudar o frete"), el("label", { class: "campo" }, "Frete em reais. Use 0 para grátis e deixe vazio para calcular depois.", frete),
             el("div", { class: "botoes" }, botao("Salvar frete", () => {
