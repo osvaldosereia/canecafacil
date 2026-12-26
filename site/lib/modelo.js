@@ -58,7 +58,12 @@ export function normalizarTags(entrada) {
 /** Quem o cliente quer no desenho: define o corpo, a roupa e o gênero das palavras da arte. */
 export const QUEM = { homem: "Homem ou menino", mulher: "Mulher ou menina", varios: "Mais de uma pessoa", animal: "Animal" };
 /** Campos de personagem pedem essa marcação; nos que são só de bicho ela não faz sentido. */
-export const pedeQuem = (campo) => campo.tipo === "personagem" && !/\b(pet|cachorr\w*|cao|caes|gat[oa]s?|gatinh\w*|bichinho|bicho|animal)\b/.test(semAcento(`${campo.rotulo} ${campo.atual}`).toLowerCase());
+export function pedeQuem(campo) {
+  if (campo.tipo !== "personagem") return false;
+  const limpo = (t) => semAcento(t ?? "").toLowerCase();
+  if (/\bpessoa\b/.test(limpo(campo.rotulo))) return true; // "Pessoa ou pet" também pode ser gente
+  return !/\b(pet|cachorr\w*|cao|caes|gat[oa]s?|gatinh\w*|bichinho|bicho|animal)\b/.test(limpo(`${campo.rotulo} ${campo.atual}`));
+}
 const GENERO = {
   homem: { pessoa: "a MAN or BOY (male)", forma: "masculine", exemplos: '"Professora" becomes "Professor", "Mãe" becomes "Pai", "Vovó" becomes "Vovô", "Rainha" becomes "Rei"' },
   mulher: { pessoa: "a WOMAN or GIRL (female)", forma: "feminine", exemplos: '"Professor" becomes "Professora", "Pai" becomes "Mãe", "Vovô" becomes "Vovó", "Rei" becomes "Rainha"' },

@@ -217,6 +217,7 @@ test("personagem: quem vai no desenho muda o corpo e o gênero das palavras; no 
   assert.match(erroNasRespostas([pessoa], { p: { foto: true } }), /quem vai no desenho/);
   assert.match(erroNasRespostas([pessoa], { p: { foto: true, quem: "constructor" } }), /quem vai no desenho/);
   assert.equal(erroNasRespostas([pet], { g: { foto: true } }), "");
+  assert.match(erroNasRespostas(normalizarCampos([{ id: "x", tipo: "personagem", rotulo: "Pessoa ou pet", atual: "gato" }]), { x: { foto: true } }), /quem vai no desenho/);
   const { prompt } = montarPersonalizacao([pessoa], { p: { foto: true, quem: "homem" } });
   assert.match(prompt, /MAN or BOY/);
   assert.match(prompt, /"Professora" becomes "Professor"/);
