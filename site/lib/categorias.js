@@ -7,7 +7,7 @@ export const categoriasDe = (m) => [...new Set([m.categoria, ...(m.outras_catego
 
 /** Palavras do título e das tags que mostram que a caneca também cabe na categoria. */
 const SINAIS = {
-  "Religiosas": /\b(religios\w*|catolic\w*|jesus|deus|fe|biblic\w*|versiculo|oracao|crista\w*|nossa senhora|santo|santa|salmo)\b/,
+  "Religiosas": /\b(religios\w*|catolic\w*|jesus|deus|fe|biblic\w*|versiculo|oracao|cristo|cristao|nossa senhora|santo|santa|salmo)\b/,
   "Católicas": /\b(catolic\w*|nossa senhora|santo|santa|terco|rosario|sagrado coracao)\b/,
   "Pet": /\b(pets?|cachorr\w*|cao|caes|gatos?|gatas?|gatinh\w*|doguinho|vira-lata)\b/,
   "Frases": /\b(frases?|motivacion\w*|lettering)\b/,
@@ -23,7 +23,7 @@ const SINAIS = {
   "Pop Art": /\bpop art\b/,
   "Hobbies": /\b(hobby|hobbies|pescaria|pescador|jardinagem|croche|gamer|games)\b/,
   "Automotores": /\b(carros?|motos?|motocicleta|caminhao|fusca|trator|caminhoneiro)\b/,
-  "Datas comemorativas": /\b(natal|pascoa|dia das maes|dia dos pais|dia dos namorados|aniversario)\b/,
+  "Datas comemorativas": /\b(natal|pascoa|dia das maes|dia dos pais|dia dos namorados)\b/,
 };
 
 /** As outras categorias em que a caneca cabe: o que a IA indicou e o que o título e as tags mostram. Só as que existem. */
