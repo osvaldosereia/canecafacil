@@ -116,7 +116,9 @@ export function doFiltro(modelos, { regra, valor }, vendidas = []) {
 }
 
 /** Filtros que a loja mostra: os ligados que têm alguma caneca. */
-export const filtrosComCaneca = (modelos, filtros, vendidas) => filtros.filter((f) => f.ativo !== false && doFiltro(modelos, f, vendidas).length);
+export const filtrosComCaneca = (modelos, filtros, vendidas) => filtros.filter((f) => f.ativo !== false && doFiltro(modelos, f, vendidas).length)
+  // dois preços iguais (um e dois tipos de personalização) viram um botão só
+  .filter((f, i, todos) => REGRAS[f.regra].valor !== "preco" || todos.findIndex((o) => o.regra === f.regra && o.valor === f.valor) === i);
 
 /** Canecas que passam em todos os filtros marcados. A ordem é a do primeiro filtro que tem ordem própria. */
 export function filtrarVitrine(modelos, marcados, vendidas) {

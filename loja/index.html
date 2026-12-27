@@ -19,7 +19,13 @@
 <link rel="stylesheet" href="estilo.css">
 <script type="module" src="loja.js"></script>
 </head>
-<body>
+<body class="com-lateral">
+<aside class="lateral" id="lateral" aria-label="Menu da loja">
+<a class="logo" href="#"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#c2410c"/><path d="M9 11h14v11a4 4 0 0 1-4 4h-6a4 4 0 0 1-4-4zM23 14h2a3.5 3.5 0 0 1 0 7h-2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/></svg>Caneca Fácil</a>
+<a class="bt carrinho-lado" href="#carrinho">Carrinho <b id="quantas-lado">0</b></a>
+<nav class="categorias" aria-label="Categorias"><p>Categorias</p><div id="categorias"></div></nav>
+<nav class="ajuda-lado" aria-label="Ajuda"><a href="#pedidos">Meus pedidos</a><a href="#como">Como funciona</a><a href="#duvidas">Dúvidas</a><a href="#empresas" hidden>Empresas e festas</a></nav>
+</aside>
 <div class="aviso"><div class="dentro"><span>Loja em teste: os pedidos não são de verdade.</span><span id="oferta" hidden></span></div></div>
 <header><div class="dentro">
 <button type="button" id="voltar" class="voltar" aria-label="Voltar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><strong id="titulo-tela" class="titulo-tela" hidden></strong>
@@ -32,7 +38,7 @@
 <div class="capa"><div class="dentro"><div><h1>A caneca com o nome e a cara de quem você ama</h1><p>Escolha um modelo, troque o nome e a foto e veja pronta antes de comprar.</p><a class="bt forte" href="#modelos">Escolher um modelo</a></div>
 <div class="trio"><img class="b" src="img/mae-esq.webp" alt="Caneca de mãe e filha" width="640" height="640"><img class="c" src="img/dino-dir.webp" alt="Caneca de dinossauros" width="640" height="640"><img class="a" src="img/thor-esq.webp" alt="Caneca com um cachorro caramelo" width="640" height="640"></div></div></div>
 <div class="fatos" id="como"><div class="dentro"><div><b>Escolha</b><span>um modelo da vitrine</span></div><div><b>Personalize</b><span>nome, frase ou foto, até 3 tentativas por dia</span></div><div><b>Aprove</b><span>girando a caneca na tela</span></div><div><b>Receba</b><span>frete grátis a partir de R$ 299</span></div></div></div>
-<section class="sec" id="modelos"><div class="dentro"><div class="topo-sec"><h2>Escolha seu modelo</h2></div>
+<section class="sec" id="modelos"><div class="dentro"><div class="topo-sec"><h2 id="titulo-vitrine">Escolha seu modelo</h2><span class="quantos" id="quantos"></span></div>
 <div class="achar"><div class="procura"><input id="busca" type="search" placeholder="Buscar: mãe, pet, escola…" aria-label="Buscar modelo"><select id="categoria" aria-label="Categoria" hidden></select></div><div class="chips" id="filtros" role="group" aria-label="Filtros"></div></div>
 <div class="grade" id="grade" aria-live="polite"><p class="vazio">Carregando os modelos…</p></div><button type="button" class="mais" id="mais" hidden></button></div></section>
 <section class="sec antes"><div class="dentro"><h2>Você muda só o que quiser</h2><div class="par"><figure><img src="img/pet-arte.webp" alt="Arte original com um golden" loading="lazy"><figcaption>O modelo da vitrine</figcaption></figure><figure><img src="img/thor-arte.webp" alt="Arte com o cachorro Thor" loading="lazy"><figcaption>Personalizado para o Thor</figcaption></figure></div></div></section>

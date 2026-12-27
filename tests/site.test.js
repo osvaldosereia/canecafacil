@@ -337,3 +337,9 @@ test("foto do cliente: escolha de como responder, pet e personagem repetido", ()
   const { prompt } = montarPersonalizacao([pet], { p: { foto: true } });
   assert.match(prompt, /Image 2 is the reference photo[^]*for a pet, species, breed[^]*replace EVERY copy/);
 });
+
+test("vitrine: dois preços iguais viram um botão só", async () => {
+  const { filtrosComCaneca } = await import("../site/lib/vitrine.js");
+  const f = (id, valor) => ({ id, nome: id, regra: "preco", valor, ativo: true });
+  assert.deepEqual(filtrosComCaneca([{ preco: 2990, personalizar: [] }], [f("um", 2990), f("dois", 2990)], []).map((x) => x.id), ["um"]);
+});

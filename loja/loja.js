@@ -137,11 +137,30 @@ function renderFiltros() {
   if (emFoco >= 0) caixa.children[emFoco]?.focus({ preventScroll: true });
 }
 
+/** No computador as categorias ficam na lateral, à vista. */
+function renderCategorias(categorias) {
+  const caixa = $("#categorias");
+  const emFoco = [...caixa.children].indexOf(document.activeElement);
+  caixa.replaceChildren(...(categorias.length ? ["", ...categorias] : []).map((c) => el("button", { type: "button", "aria-current": c === categoria ? "true" : null, onclick: () => escolherCategoria(c) },
+    el("span", {}, c || "Todas as canecas"), el("small", {}, String(c ? modelos.filter((m) => m.categoria === c).length : modelos.length)))));
+  if (emFoco >= 0) caixa.children[emFoco]?.focus({ preventScroll: true });
+}
+
+function escolherCategoria(c) {
+  categoria = c;
+  renderVitrine();
+  const mostrar = () => $("#modelos").scrollIntoView();
+  if (!$("#inicio").hidden) return mostrar();
+  addEventListener("hashchange", () => requestAnimationFrame(mostrar), { once: true }); // primeiro a troca de tela
+  location.hash = "modelos";
+}
+
 function renderVitrine() {
   const categorias = [...new Set(modelos.map((m) => m.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   if (!categorias.includes(categoria)) categoria = "";
   $("#categoria").hidden = categorias.length < 2;
   $("#categoria").replaceChildren(...["", ...categorias].map((c) => el("option", { value: c, selected: c === categoria }, c || "Todas as categorias")));
+  renderCategorias(categorias);
   renderFiltros();
   olheiro.disconnect();
   const achados = filtrarItens(filtrarVitrine(modelos, marcados, vendidas), { busca, categoria });
@@ -150,6 +169,8 @@ function renderVitrine() {
   $("#grade").replaceChildren(...(achados.length ? achados.slice(0, visiveis).map(cartao)
     : [modelos.length ? el("div", { class: "vazio" }, el("p", {}, "Nenhuma caneca com essa combinação."),
       el("button", { type: "button", onclick: limparFiltros }, "Ver todas as canecas")) : el("p", { class: "vazio" }, "Os modelos estão chegando. Volte em breve.")]));
+  $("#titulo-vitrine").textContent = categoria || "Escolha seu modelo";
+  $("#quantos").textContent = modelos.length ? `${achados.length} ${achados.length === 1 ? "caneca" : "canecas"}` : "";
   $("#mais").hidden = achados.length <= visiveis;
   $("#mais").textContent = `Ver mais canecas (${achados.length - visiveis})`;
   $("#mais").onclick = () => {
@@ -598,7 +619,7 @@ let fotosDoCarrinho = [];
 
 function renderSacola() {
   const { quantas } = resumir(itensDoCarrinho());
-  $("#quantas").textContent = quantas;
+  $("#quantas").textContent = $("#quantas-lado").textContent = quantas;
   $("#quantas-aba").textContent = quantas;
   $("#quantas-aba").hidden = !quantas;
   $("#sacola").setAttribute("aria-label", quantas === 1 ? "Carrinho, 1 caneca" : `Carrinho, ${quantas} canecas`);
