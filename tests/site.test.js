@@ -343,3 +343,11 @@ test("vitrine: dois preços iguais viram um botão só", async () => {
   const f = (id, valor) => ({ id, nome: id, regra: "preco", valor, ativo: true });
   assert.deepEqual(filtrosComCaneca([{ preco: 2990, personalizar: [] }], [f("um", 2990), f("dois", 2990)], []).map((x) => x.id), ["um"]);
 });
+
+test("categorias: uma caneca cabe em várias, pela IA e pelas palavras", async () => {
+  const { outrasCategorias, categoriasDe } = await import("../site/lib/categorias.js");
+  const todas = ["Religiosas", "Católicas", "Pet", "Frases", "Engraçadas"];
+  assert.deepEqual(outrasCategorias({ categoria: "Católicas", titulo: "Nossa Senhora", tags: ["fé"] }, todas), ["Religiosas"]);
+  assert.deepEqual(outrasCategorias({ categoria: "Pet", titulo: "Gato com café", tags: ["humor", "frase"], outras_categorias: ["Inventada"] }, todas), ["Frases", "Engraçadas"]);
+  assert.deepEqual(categoriasDe({ categoria: "Pet", outras_categorias: ["Pet", "Frases"] }), ["Pet", "Frases"]);
+});

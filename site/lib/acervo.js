@@ -1,5 +1,6 @@
 // Ajustes (medidas, comandos, categorias) e busca no acervo.
 
+import { categoriasDe } from "./categorias.js";
 import { PADRAO } from "./medidas.js";
 import { GRUPOS, MEUS } from "./comandos.js";
 import { semAcento } from "./texto.js";
@@ -67,11 +68,11 @@ export function normalizarConfig(c) {
 export function filtrarItens(itens, { busca = "", categoria = "", tag = "", modelos = false } = {}) {
   const palavras = semAcento(busca).split(/\s+/).filter(Boolean);
   return (itens || []).filter((item) => {
-    if (categoria === "Sem categoria" ? item.categoria : categoria && item.categoria !== categoria) return false;
+    if (categoria === "Sem categoria" ? item.categoria : categoria && !categoriasDe(item).includes(categoria)) return false;
     if (tag && !item.tags?.includes(tag)) return false;
     if (modelos && !item.modelo) return false;
     if (!palavras.length) return true;
-    const alvo = semAcento([item.titulo, item.categoria, ...(item.tags || []), ...(item.comandos || []), item.extra].join(" "));
+    const alvo = semAcento([item.titulo, ...categoriasDe(item), ...(item.tags || []), ...(item.comandos || []), item.extra].join(" "));
     return palavras.every((p) => alvo.includes(p));
   });
 }

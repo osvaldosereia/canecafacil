@@ -1,5 +1,6 @@
 // Preços e filtros da loja. A equipe muda tudo no admin; a loja, o servidor e o admin usam as mesmas regras.
 
+import { categoriasDe } from "./categorias.js";
 import { aceitaFoto } from "./modelo.js";
 
 /** Em centavos. Conta quantos tipos de personalização a caneca tem: dois nomes são um tipo só; nome e foto do pet, dois. */
@@ -91,7 +92,7 @@ export function comPrecos(vitrine, novos) {
 export function precoDe(m, { precos, promocao }) {
   const tipos = new Set(m.personalizar.map((c) => c.tipo)).size;
   const normal = m.preco_proprio ?? [precos.sem, precos.um][tipos] ?? precos.dois;
-  const naPromocao = promocao.canecas.includes(m.id) || promocao.categorias.includes(m.categoria);
+  const naPromocao = promocao.canecas.includes(m.id) || categoriasDe(m).some((c) => promocao.categorias.includes(c));
   return naPromocao ? Math.min(normal, precos.promocao) : normal; // promoção nunca encarece
 }
 
@@ -104,7 +105,7 @@ export function doFiltro(modelos, { regra, valor }, vendidas = []) {
     foto: (m) => m.personalizar.some(aceitaFoto),
     preco: (m) => m.preco === valor,
     preco_ate: (m) => m.preco <= valor,
-    categoria: (m) => m.categoria === valor,
+    categoria: (m) => categoriasDe(m).includes(valor),
     tag: (m) => (m.tags || []).some((t) => ` ${t.toLowerCase()} `.includes(` ${valor} `)),
   }[regra];
   if (passa) return modelos.filter(passa);

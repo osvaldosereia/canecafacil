@@ -1,5 +1,6 @@
 // Tabela de preços, promoção e filtros da loja.
 
+import { categoriasDe } from "../lib/categorias.js";
 import { MAX_FILTROS, REGRAS, TIPOS_DE_PRECO, comPrecos, doFiltro, emPreco, lerPreco, normalizarVitrine, precoDe } from "../lib/vitrine.js";
 import { urlArquivo } from "../lib/nuvem.js";
 import { semAcento } from "../lib/texto.js";
@@ -41,7 +42,7 @@ export function escolherCanecas(iniciais, todas = canecas) {
   const contar = () => { conta.textContent = `${escolhidas.length === 1 ? "1 escolhida" : `${escolhidas.length} escolhidas`}${todas.length > 60 ? ". Use a busca para achar as outras." : ""}`; };
   const mostrar = (busca = "") => {
     const palavras = semAcento(busca).split(/\s+/).filter(Boolean);
-    const achadas = todas.filter((c) => palavras.every((p) => semAcento([c.titulo, c.categoria, ...(c.tags || [])].join(" ")).includes(p)));
+    const achadas = todas.filter((c) => palavras.every((p) => semAcento([c.titulo, ...categoriasDe(c), ...(c.tags || [])].join(" ")).includes(p)));
     const ordem = palavras.length ? achadas : [...escolhidas.map((id) => todas.find((c) => c.id === id)), ...achadas.filter((c) => !escolhidas.includes(c.id))];
     lista.replaceChildren(...(ordem.length ? ordem.slice(0, Math.max(60, escolhidas.length)).map((c) => el("label", {},
       el("input", { type: "checkbox", checked: escolhidas.includes(c.id), onchange: (e) => {
@@ -56,7 +57,7 @@ export function escolherCanecas(iniciais, todas = canecas) {
     el("input", { type: "search", placeholder: "Buscar caneca", "aria-label": "Buscar caneca", oninput: (e) => mostrar(e.target.value), onkeydown: (e) => { if (e.key === "Enter") e.preventDefault(); } }), conta, lista) };
 }
 
-const categoriasDaLoja = () => [...new Set(canecas.map((c) => c.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+const categoriasDaLoja = () => [...new Set(canecas.flatMap(categoriasDe))].sort((a, b) => a.localeCompare(b));
 
 function precoDigitado(form, nome) {
   const preco = lerPreco(form[nome].value);
@@ -84,7 +85,7 @@ function cartaoDaPromocao() {
   const { categorias, canecas: marcadas } = vitrine.promocao;
   const escolha = escolherCanecas(marcadas);
   const todas = [...new Set([...categoriasDaLoja(), ...categorias])];
-  const total = canecas.filter((c) => marcadas.includes(c.id) || categorias.includes(c.categoria)).length;
+  const total = canecas.filter((c) => marcadas.includes(c.id) || categoriasDe(c).some((x) => categorias.includes(x))).length;
   return el("details", { class: "cartao" }, el("summary", {}, `Promoção: ${total ? quantasCanecas(total) : "nenhuma caneca"}`),
     el("form", { onsubmit: (e) => { e.preventDefault(); const form = e.target; comBotao(e.submitter, () => salvarVitrine(
       { ...vitrine, promocao: { categorias: new FormData(form).getAll("categoria"), canecas: escolha.ler() } }, "Promoção salva. Já vale na loja.")); } },

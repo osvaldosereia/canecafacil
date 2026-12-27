@@ -44,7 +44,7 @@ const EXEMPLOS = [
 type Modelo = { id: string; titulo: string; categoria: string; tags: string[]; personalizar: unknown; medidas: { largura: number; altura: number }; arte: string; miniatura: string | null; fotos?: string[]; preco_proprio?: number | null };
 
 async function lerModelos(): Promise<Modelo[]> {
-  const linhas = await bancoTudo("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,medidas,fotos:fotos_loja,preco_proprio:preco&modelo=is.true&excluida_em=is.null&order=criado_em.desc,id");
+  const linhas = await bancoTudo("caneca_facil_artes?select=id,titulo,categoria,outras_categorias,tags,personalizar,medidas,fotos:fotos_loja,preco_proprio:preco&modelo=is.true&excluida_em=is.null&order=criado_em.desc,id");
   if (!linhas.length) return EXEMPLOS;
   return linhas.map((l: Modelo) => ({ ...l, medidas: l.medidas ?? { largura: 210, altura: 95 }, arte: `${l.id}/arte.webp`, miniatura: `${l.id}/miniatura.webp` }));
 }

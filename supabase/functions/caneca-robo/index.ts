@@ -9,6 +9,7 @@ import { normalizarConfig } from "../../../site/lib/acervo.js";
 import { acelerado, andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia, ritmo } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, env, guardarPublico, linksDasArtes } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
+import { outrasCategorias } from "../../../site/lib/categorias.js";
 import { acabamentoDe, letraNaMedida, comandosDaImagem, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasAreas, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia, soLetra, LETRA_SEM_FALHA } from "./ideias.js";
 
 const IMAGEM = { model: "gpt-image-2.6-flare", quality: "low" };
@@ -265,7 +266,9 @@ async function concluir(pedido: Pedido) {
   const { ideia, sorteio } = linha;
   const [jaExiste] = await banco(`caneca_facil_artes?select=id&id=eq.${id}`);
   if (!jaExiste) {
+    const [ajustes] = await banco("caneca_facil_ajustes?select=dados&id=eq.1");
     await banco("caneca_facil_artes", {
+      outras_categorias: outrasCategorias(ideia, categoriasDaLoja(ajustes)),
       id, titulo: ideia.titulo, categoria: ideia.categoria, tags: ideia.tags, medidas: ideia.medidas, comandos: sorteio.comandos, extra: instrucoesDaArte(ideia, Boolean(sorteio.padrao || sorteio.arrumada)),
       personalizar: ideia.campos, mockup_dir: Boolean(pedido.mockup_dir), video, fotos_loja: caminhos, modelo: true, // o dono pediu: já nasce publicada, e ele tira do site a que não gostar
     });

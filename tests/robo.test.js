@@ -266,7 +266,7 @@ test("fila pronta: cada tema já traz o plano completo, com a frase inteira, e a
   const { montarPromptArte } = await import("../site/lib/prompt.js");
   const temas = JSON.parse(execFileSync("node", [new URL("../ferramentas/temas/montar.mjs", import.meta.url).pathname], { maxBuffer: 1e8 }));
   assert.equal(temas.length, 270);
-  const categorias = ["Católicas", "Frases Inspiradoras", "Engraçadas", "Desenhos Diversos", "Amor", "Pet", "Infantil", "Paisagens", "Times e esportes", "Profissões"];
+  const categorias = ["Católicas", "Frases", "Engraçadas", "Desenhos Diversos", "Amor", "Pet", "Infantil", "Paisagens", "Times e esportes", "Profissões"];
   for (const t of temas) {
     const [e] = t.estrategias;
     assert.equal(andamento([{ ...t, id: "x" }], [])[0].planejar, 0);
@@ -328,7 +328,7 @@ for (const [leva, quantos] of [["inspiradas", 200], ["inspiradas2", 200], ["foto
   const temas = JSON.parse(execFileSync("node", [new URL("../ferramentas/temas/montar.mjs", import.meta.url).pathname, leva], { maxBuffer: 1e8 }));
   assert.equal(temas.length, quantos);
   assert.equal(new Set(temas.map((t) => t.estrategias[0].id)).size, quantos);
-  const categorias = ["Desenhos Diversos", "Infantil", "Pet", "Pop Art", "Engraçadas", "Mal Humoradas", "Frases Inspiradoras", "Paisagens", "Família", "Frases"];
+  const categorias = ["Desenhos Diversos", "Infantil", "Pet", "Pop Art", "Engraçadas", "Mal Humoradas", "Paisagens", "Família", "Frases"];
   for (const t of temas) {
     const [e] = t.estrategias;
     const ideia = ideiaDaImagem(encomendar({ pedida: { ...t, imagem: "" }, estrategia: e }), categorias);

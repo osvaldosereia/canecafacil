@@ -95,11 +95,11 @@ export function pedidoDasEstrategias({ tema, orientacoes = "", troca = "", quant
  */
 export function pedidoDaImagem({ quantas, categorias, detalhes = {}, opcoes = OPCOES_PADRAO, ja = [] }) {
   return {
-    esquema: objeto({ assunto: T, leitura: T, textos: lista(T), nome: T, letras: T, cores: T, estilo: T, categoria: { type: "string", enum: categorias }, tags: lista(T), artes: lista(objeto({ titulo: T, muda: T, desenho: T })) }),
+    esquema: objeto({ assunto: T, leitura: T, textos: lista(T), nome: T, letras: T, cores: T, estilo: T, categoria: { type: "string", enum: categorias }, outras_categorias: lista({ type: "string", enum: categorias }), tags: lista(T), artes: lista(objeto({ titulo: T, muda: T, desenho: T })) }),
     texto: [
       `O dono de uma loja brasileira de canecas anexou uma estampa de que gostou. Prepare ${quantas === 1 ? "uma arte" : `${quantas} artes`} de caneca da mesma família. Ele gostou da ideia COMO ELA É: não acrescente mensagem, história, ocasião, nome, frase nem trocadilho.`,
       '"textos": o texto que faz parte da estampa, copiado letra por letra, na ordem de leitura, com as gírias, os erros de propósito e a língua em que está. Um item para cada frase ou bloco inteiro: não separe palavra por palavra nem repita. Texto que é parte de um objeto do desenho (rótulo, placa, tela) também entra. Ficam de fora marca d’água, assinatura, @ de usuário, loja, logotipo e o texto do aplicativo no print. Se a estampa não tem texto, a lista é vazia, e a arte também não terá nenhum. "nome": o nome próprio de pessoa ou de pet que aparece nesse texto como dono da caneca ou homenageado; vazio se não há, e nunca o de santo, de Jesus ou de personagem.',
-      '"assunto": 3 a 8 palavras; chame a figura pelo que ela é (Jesus, Nossa Senhora, gato preto). "leitura": em até 80 palavras, só o que se vê: figura principal, expressão, roupa, outros elementos e o clima, sem falar da pose nem da arrumação. "estilo": a técnica do desenho, em até 25 palavras. "cores": as principais, com nome, e onde estão. "letras": o formato e a cor das letras, sem falar do tamanho, ou "sem texto". "categoria": a que serve melhor. "tags": 4 a 8, minúsculas, que o cliente buscaria: assunto, estilo, para quem é.',
+      '"assunto": 3 a 8 palavras; chame a figura pelo que ela é (Jesus, Nossa Senhora, gato preto). "leitura": em até 80 palavras, só o que se vê: figura principal, expressão, roupa, outros elementos e o clima, sem falar da pose nem da arrumação. "estilo": a técnica do desenho, em até 25 palavras. "cores": as principais, com nome, e onde estão. "letras": o formato e a cor das letras, sem falar do tamanho, ou "sem texto". "categoria": a que serve melhor. "outras_categorias": até 2 outras da lista em que a caneca também cabe de verdade, para o cliente achar (ex.: um santo é "Católicas" e também "Religiosas"; um gato com piada é "Pet" e também "Engraçadas"); vazio se não couber em nenhuma outra. "tags": 4 a 8, minúsculas, que o cliente buscaria: assunto, estilo, para quem é.',
       `"artes": exatamente ${quantas}. Cada uma é um DESENHO NOVO da mesma ideia, como se o mesmo ilustrador fizesse outra peça da coleção. FICA IGUAL: o assunto, o tipo de figura, a atitude, a graça, a técnica, as cores e o texto. MUDA, sempre: a pose e o ângulo da figura; dois ou três detalhes dela (padrão da roupa, formato do acessório, pelagem, penteado); e a arrumação. Lado a lado com a imagem, ninguém pode dizer que é o mesmo desenho. Símbolos de santo e gestos que são a própria graça da imagem continuam. ${quantas > 1 ? "Uma arte difere da outra pela pose e pela arrumação. " : ""}"titulo": 2 a 4 palavras simples que dizem o que se vê, sem poesia. "muda": em uma linha, para o dono, a pose e os detalhes que mudam. "desenho": em até 110 palavras, para o ilustrador: descreva a pose nova e os detalhes novos com precisão, e o que fica em cada metade da faixa. Não escreva textos entre aspas em "desenho": diga só "o texto" e onde ele fica.`,
       "ARRUMAÇÃO: a faixa dá a volta na caneca, e a metade esquerda e a direita aparecem em lados diferentes. O conteúdo principal de cada metade (figura, objeto ou texto) fica no CENTRO dessa metade, com o mesmo espaço à esquerda e à direita dele; vale também para cenário contínuo. Nada importante fica no meio da faixa, porque ali seria visto partido, e figura e texto nunca ficam encostados um no outro. Com texto: a figura inteira numa metade e o texto na outra. Texto que na imagem está dentro da figura continua dentro dela, e a outra metade recebe só desenho. O texto nunca se repete. Estampa que é só texto: o texto, pequeno, numa metade e os enfeites da imagem, maiores, na outra. O texto é sempre um bloco compacto, de no máximo 70% da metade em que está, com ampla área vazia em cima, embaixo e dos lados: nenhum enfeite encosta nele. Nunca escreva que o texto é grande. Sem texto: siga a ordem ARTE SEM TEXTO abaixo; o cenário pode ser novo, mesmo que a imagem não tenha fundo. Fundo de cor corre pela faixa e, perto das duas pontas, termina com contorno trabalhado e irregular, nunca em corte reto.",
       FIGURA_SO, BORDAS,
@@ -120,7 +120,7 @@ export function lerPlanoDaImagem(r, { quantas, detalhes = {} }) {
   const nome = curto(r.nome, 60);
   const temNome = nome && textos.some((t) => letras(t).includes(letras(nome)));
   const troca = detalhes.troca && TROCAS[detalhes.troca] ? detalhes.troca : temNome ? "nome" : "nada";
-  const comum = { assunto: curto(r.assunto, 200) || "Imagem", leitura: curto(r.leitura, 1000), textos, nome: temNome ? nome : "", letras: curto(r.letras, 300), cores: curto(r.cores, 300), estilo: curto(r.estilo, 300), categoria: r.categoria, tags: r.tags };
+  const comum = { assunto: curto(r.assunto, 200) || "Imagem", leitura: curto(r.leitura, 1000), textos, nome: temNome ? nome : "", letras: curto(r.letras, 300), cores: curto(r.cores, 300), estilo: curto(r.estilo, 300), categoria: r.categoria, outras_categorias: r.outras_categorias ?? [], tags: r.tags };
   const estrategias = (r.artes ?? []).slice(0, quantas).filter((a) => a.titulo && a.desenho).map((a) => ({
     id: crypto.randomUUID().slice(0, 8), nome: curto(a.titulo, 60), para_quem: "", caminho: curto(a.muda, 400), frase: textos.join(" / ") || "sem texto", visual: comum.cores, estilo: curto(r.estilo, 80), jeito: "", troca,
     fiel: { ...comum, titulo: curto(a.titulo, 60), desenho: curto(a.desenho, 1500) },
@@ -140,7 +140,7 @@ export function ideiaDaImagem({ fiel, campos, pessoa }, categorias) {
   const troca = campos.filter((t) => atual[t]).map((tipo) => ({ tipo, rotulo: DICAS[tipo][0], instrucao: DICAS[tipo][1], atual: atual[tipo] }));
   for (const c of troca) if (TIPOS[c.tipo].letras && !textos.some((t) => letras(t).includes(letras(c.atual)))) textos.push(c.atual);
   return {
-    titulo: fiel.titulo, categoria: categorias.includes(fiel.categoria) ? fiel.categoria : "", tags: normalizarTags(fiel.tags), desenho: fiel.desenho, textos, porque: "",
+    titulo: fiel.titulo, categoria: categorias.includes(fiel.categoria) ? fiel.categoria : "", outras_categorias: fiel.outras_categorias ?? [], tags: normalizarTags(fiel.tags), desenho: fiel.desenho, textos, porque: "",
     campos: normalizarCampos(troca.map((c, i) => ({ ...c, id: `r${i + 1}`, obrigatorio: true, resposta: "ambos", area: null }))),
   };
 }
@@ -207,7 +207,7 @@ export function pedidoDaIdeia({ sorteio, categorias, propostas, naVitrine = 0, g
   return {
     esquema: objeto({
       notas: lista(objeto({ proposta: { type: "integer" }, ...Object.fromEntries(Object.keys(NOTAS).map((n) => [n, { type: "integer" }])), critica: T })),
-      escolhida: { type: "integer" }, porque: T, titulo: T, categoria: { type: "string", enum: categorias }, tags: lista(T), ...visualDe, desenho: T, textos: lista(T),
+      escolhida: { type: "integer" }, porque: T, titulo: T, categoria: { type: "string", enum: categorias }, outras_categorias: lista({ type: "string", enum: categorias }), tags: lista(T), ...visualDe, desenho: T, textos: lista(T),
       campos: lista(objeto({ tipo: { type: "string", enum: Object.keys(TIPOS).filter((t) => t !== "outro") }, rotulo: T, instrucao: T, atual: T })),
     }),
     texto: [
@@ -224,7 +224,7 @@ export function pedidoDaIdeia({ sorteio, categorias, propostas, naVitrine = 0, g
       campos.length
         ? `"campos": exatamente estes, nesta ordem: ${campos.join(", ")}. Em "atual", o que está na arte: para nome, frase e data, o texto exato, que também entra em "textos" e aparece UMA vez só; para personagem, quem está desenhado no exemplo, bem concreto (ex.: "menina de cabelo cacheado e óculos"), nunca "a foto do cliente". "rotulo" é o nome do campo para o cliente (ex.: "Nome da professora") e "instrucao", uma dica curta para ele preencher.`
         : '"campos": vazio.',
-      '"titulo": 2 a 5 palavras, como nome de produto, sem o nome de exemplo. "tags": 4 a 8, minúsculas, que o cliente buscaria: para quem é, ocasião, assunto.',
+      '"outras_categorias": até 2 outras da lista em que a caneca também cabe de verdade; vazio se não couber em nenhuma outra. "titulo": 2 a 5 palavras, como nome de produto, sem o nome de exemplo. "tags": 4 a 8, minúsculas, que o cliente buscaria: para quem é, ocasião, assunto.',
     ].filter(Boolean).join("\n\n"),
   };
 }
@@ -235,7 +235,7 @@ const letras = (t) => String(t).toLowerCase().normalize("NFC").replace(/[^\p{L}\
 export function lerIdeia(r, { sorteio, categorias }) {
   const curto = (v, n) => String(v ?? "").trim().slice(0, n);
   const ideia = {
-    titulo: curto(r.titulo, 60), categoria: categorias.includes(r.categoria) ? r.categoria : "", tags: normalizarTags(r.tags),
+    titulo: curto(r.titulo, 60), categoria: categorias.includes(r.categoria) ? r.categoria : "", outras_categorias: (r.outras_categorias ?? []).filter((c) => categorias.includes(c)), tags: normalizarTags(r.tags),
     desenho: curto(r.desenho, 1500), textos: (r.textos ?? []).map((t) => curto(t, 120)).filter(Boolean).slice(0, 4), porque: curto(r.porque, 300),
   };
   if (!ideia.titulo || !ideia.desenho) throw new Error("A ideia veio incompleta.");

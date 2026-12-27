@@ -1,6 +1,7 @@
 // Loja pública: vitrine dos modelos e personalização com a arte girando na caneca.
 // As bibliotecas em lib/ e vendor/ são as mesmas do admin (ferramentas/montar-loja.mjs junta tudo).
 
+import { categoriasDe } from "./lib/categorias.js";
 import { filtrarItens } from "./lib/acervo.js";
 import { PX_VITRINE, aquecer3d, fotosDaCena, montarCaneca } from "./lib/giro.js";
 import { base64ParaBlob, blobParaBase64, marcarAreas, prepararInspiracao, travarResto } from "./lib/imagem.js";
@@ -142,7 +143,7 @@ function renderCategorias(categorias) {
   const caixa = $("#categorias");
   const emFoco = [...caixa.children].indexOf(document.activeElement);
   caixa.replaceChildren(...(categorias.length ? ["", ...categorias] : []).map((c) => el("button", { type: "button", "aria-current": c === categoria ? "true" : null, onclick: () => escolherCategoria(c) },
-    el("span", {}, c || "Todas as canecas"), el("small", {}, String(c ? modelos.filter((m) => m.categoria === c).length : modelos.length)))));
+    el("span", {}, c || "Todas as canecas"), el("small", {}, String(c ? modelos.filter((m) => categoriasDe(m).includes(c)).length : modelos.length)))));
   if (emFoco >= 0) caixa.children[emFoco]?.focus({ preventScroll: true });
 }
 
@@ -156,7 +157,7 @@ function escolherCategoria(c) {
 }
 
 function renderVitrine() {
-  const categorias = [...new Set(modelos.map((m) => m.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const categorias = [...new Set(modelos.flatMap(categoriasDe))].sort((a, b) => a.localeCompare(b));
   if (!categorias.includes(categoria)) categoria = "";
   $("#categoria").hidden = categorias.length < 2;
   $("#categoria").replaceChildren(...["", ...categorias].map((c) => el("option", { value: c, selected: c === categoria }, c || "Todas as categorias")));

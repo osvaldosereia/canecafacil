@@ -108,7 +108,7 @@ S|Fofa, porém brava|lilás, vermelho, amarelo|Fofa, porém brava.|gatinha de la
 S|Respira e finge costume|verde-menta, coral, creme|Respira e finge costume.|lhama de colar florido, com cara de paisagem|Engraçadas
 S|Acordei tarde|azul-marinho, amarelo, rosa|Sonhei alto, acordei tarde.|lua dormindo de touca entre estrelas|Engraçadas
 S|Só aceito elogio|laranja, pink, branco|Hoje eu só aceito elogio.|espelho de mão com flores e brilhos|Engraçadas
-S|Feita de sol|amarelo, laranja, rosa|Feita de sol e teimosia.|sol sorridente de raios em camadas de cores|Frases Inspiradoras
+S|Feita de sol|amarelo, laranja, rosa|Feita de sol e teimosia.|sol sorridente de raios em camadas de cores|Frases
 S|Menos pressa|verde, pêssego, marrom|Menos pressa, mais café.|tartaruga carregando uma xícara no casco|Engraçadas
 P|Bum|azul, laranja, amarelo, branco|BUM!|bomba redonda de pavio aceso com faíscas
 P|Eita|vermelho, amarelo, azul-claro|EITA!|par de olhos arregalados com sobrancelhas levantadas

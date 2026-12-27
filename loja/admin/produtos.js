@@ -1,5 +1,6 @@
 // Produtos: as canecas da loja, com preço, categoria, tags e se aparecem no site.
 
+import { categoriasDe } from "../lib/categorias.js";
 import { aviso, el, icone, perguntar } from "./ui.js";
 import { normalizarTags } from "../lib/modelo.js";
 import { urlArquivo } from "../lib/nuvem.js";
@@ -29,10 +30,10 @@ async function lerProdutos() {
 
 function achados() {
   const palavras = semAcento(filtro.busca).split(/\s+/).filter(Boolean);
-  return produtos.filter((p) => (!filtro.categoria || (p.categoria || "Sem categoria") === filtro.categoria)
+  return produtos.filter((p) => (!filtro.categoria || (filtro.categoria === "Sem categoria" ? !categoriasDe(p).length : categoriasDe(p).includes(filtro.categoria)))
     && (!filtro.situacao || (filtro.situacao === "site") === p.modelo)
     && (!filtro.tipo || (filtro.tipo === "proprio" ? p.preco_proprio : String(Math.min(2, tipos(p))) === filtro.tipo))
-    && palavras.every((t) => semAcento([p.titulo, p.categoria, ...(p.tags || [])].join(" ")).includes(t))).sort(ORDENS[filtro.ordem][1]);
+    && palavras.every((t) => semAcento([p.titulo, ...categoriasDe(p), ...(p.tags || [])].join(" ")).includes(t))).sort(ORDENS[filtro.ordem][1]);
 }
 
 /** Muda os produtos no servidor, de 100 em 100, e na lista que está na tela. */
@@ -47,7 +48,7 @@ async function excluir(ids) {
   for (const id of ids) marcados.delete(id);
 }
 
-const categorias = () => [...new Set(produtos.map((p) => p.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+const categorias = () => [...new Set(produtos.flatMap(categoriasDe))].sort((a, b) => a.localeCompare(b));
 const listaDeCategorias = () => el("datalist", { id: "categorias" }, categorias().map((c) => el("option", { value: c })));
 
 export async function telaProdutos() {
@@ -63,7 +64,7 @@ function renderProdutos() {
     el("input", { type: "checkbox", checked: marcados.has(p.id), "aria-label": `Marcar ${p.titulo}`, onchange: (e) => { if (e.target.checked) marcados.add(p.id); else marcados.delete(p.id); renderLote(); } }),
     el("button", { type: "button", class: "abrir-produto", onclick: () => editar(p, depois) },
       el("img", { src: urlArquivo(`${p.id}/miniatura.webp`), alt: "", loading: "lazy" }),
-      el("span", { class: "quem" }, el("strong", {}, p.titulo), el("span", { class: "mini" }, [p.categoria || "Sem categoria", tipos(p) ? `cliente troca ${plural(tipos(p), "coisa", "coisas")}` : "arte pronta", vendas[p.id] && plural(vendas[p.id], "vendida", "vendidas")].filter(Boolean).join(", "))),
+      el("span", { class: "quem" }, el("strong", {}, p.titulo), el("span", { class: "mini" }, [categoriasDe(p).join(" + ") || "Sem categoria", tipos(p) ? `cliente troca ${plural(tipos(p), "coisa", "coisas")}` : "arte pronta", vendas[p.id] && plural(vendas[p.id], "vendida", "vendidas")].filter(Boolean).join(", "))),
       el("span", { class: "valor" }, emReais(preco(p)), p.preco_proprio && el("span", { class: "mini" }, "preço próprio"))),
     el("button", { type: "button", class: `st ${p.modelo ? "entregue" : "cancelado"}`, title: p.modelo ? "Tocar para esconder da loja" : "Tocar para mostrar na loja", "aria-label": `${p.titulo}: ${p.modelo ? "no site, esconder" : "escondida, mostrar no site"}`,
       onclick: (e) => comBotao(e.currentTarget, async () => { await mudar([p.id], { modelo: !p.modelo }); depois(p.modelo ? `"${p.titulo}" está na loja.` : `"${p.titulo}" saiu da loja.`); }) }, icone(p.modelo ? "olho" : "esconder"), p.modelo ? "No site" : "Escondida"));
@@ -108,7 +109,7 @@ function renderProdutos() {
   const filtros = el("div", { class: "filtros-lista" });
   const lista = (nome, rotulo, opcoes) => el("select", { "aria-label": rotulo, onchange: (e) => { filtro[nome] = e.target.value; atualizar(); } }, opcoes.map(([v, t]) => el("option", { value: v, selected: v === filtro[nome] }, t)));
   function renderFiltros() {
-    const conta = (c) => produtos.filter((p) => (p.categoria || "Sem categoria") === c).length;
+    const conta = (c) => produtos.filter((p) => (c === "Sem categoria" ? !categoriasDe(p).length : categoriasDe(p).includes(c))).length;
     const todas = [...categorias(), ...(produtos.some((p) => !p.categoria) ? ["Sem categoria"] : [])];
     if (!todas.includes(filtro.categoria)) filtro.categoria = "";
     filtros.replaceChildren(campoDeBusca("Buscar produto ou tag", filtro.busca, (v) => { filtro.busca = v; atualizar(); }),
@@ -125,7 +126,8 @@ function editar(p, depois) {
   const automatico = precoDe({ ...p, preco_proprio: null }, vitrine);
   const naLoja = el("input", { type: "checkbox", name: "modelo", checked: p.modelo });
   const form = el("form", { onsubmit: (e) => { e.preventDefault(); comBotao(e.submitter, async () => {
-    const mudancas = { titulo: form.titulo.value.trim(), categoria: form.categoria.value.trim(), tags: normalizarTags(form.tags.value), modelo: naLoja.checked };
+    const mudancas = { titulo: form.titulo.value.trim(), categoria: form.categoria.value.trim(), tags: normalizarTags(form.tags.value), modelo: naLoja.checked,
+      outras_categorias: [...form.querySelectorAll("[name=outra]:checked")].map((c) => c.value).filter((c) => c !== form.categoria.value.trim()) };
     if (form.preco) {
       const v = form.preco.value.trim();
       mudancas.preco = v ? lerPreco(v) : null;
@@ -136,6 +138,8 @@ function editar(p, depois) {
     depois(`"${p.titulo}" salvo.`);
   }); } },
   el("div", { class: "grade-campos" }, campo("Nome do produto", { name: "titulo", value: p.titulo, maxlength: 120 }), campo("Categoria", { name: "categoria", value: p.categoria || "", maxlength: 60, list: "categorias", required: false })),
+  el("details", { class: "outras-categorias" }, el("summary", {}, `Também aparece em: ${p.outras_categorias?.join(", ") || "nenhuma outra"}`),
+    el("div", { class: "marcas" }, categorias().map((c) => el("label", {}, el("input", { type: "checkbox", name: "outra", value: c, checked: p.outras_categorias?.includes(c) }), c)))),
   uso.pessoa.dono && el("label", { class: "campo" }, "Preço deste produto (R$)", el("input", { name: "preco", inputmode: "decimal", maxlength: 12, value: p.preco_proprio ? emPreco(p.preco_proprio).slice(3) : "", placeholder: `Automático: ${emPreco(automatico).slice(3)}` }),
     el("span", { class: "mini" }, `Vazio, vale o preço pela personalização: ${emPreco(automatico)}. Os preços gerais ficam em Preços e promoção.`)),
   el("label", { class: "campo" }, "Tags, separadas por vírgula", el("input", { name: "tags", value: (p.tags || []).join(", "), maxlength: 300 })),

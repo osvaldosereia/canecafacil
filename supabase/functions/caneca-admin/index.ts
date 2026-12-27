@@ -205,7 +205,7 @@ async function robo() {
     bancoTudo("caneca_facil_robo?select=pedida,situacao,estrategia:sorteio->estrategia->>id&pedida=not.is.null&order=criado_em.desc,id"),
   ]);
   const prontas = linhas.filter((l: { situacao: string }) => l.situacao === "pronta").map((l: { id: string }) => l.id);
-  const artes = prontas.length ? await banco(`caneca_facil_artes?select=id,titulo,categoria,tags,modelo,excluida_em&id=in.(${prontas.join(",")})`) : [];
+  const artes = prontas.length ? await banco(`caneca_facil_artes?select=id,titulo,categoria,outras_categorias,tags,modelo,excluida_em&id=in.(${prontas.join(",")})`) : [];
   const links = await linksDasArtes(ideias.map((i: { imagem?: string }) => i.imagem).filter(Boolean)).catch(() => ({} as Record<string, string>));
   return { ajustes: { ...ajustes, opcoes: normalizarOpcoes(ajustes?.opcoes) }, ideias: andamento(ideias, pedidas).map(enxuto).map((i: Pedido) => (i.imagem ? { ...i, imagem: links[i.imagem as string] ?? "#" } : i)),
     itens: linhas.map((l: { id: string }) => ({ ...l, arte: artes.find((a: { id: string }) => a.id === l.id) ?? null })) };
@@ -302,7 +302,7 @@ const planejar = () => chamarRobo({ acao: "planejar" })().catch(robo);
 // ---------- vitrine: preços e filtros ----------
 async function vitrine() {
   const [dados, vendidas, canecas] = await Promise.all([lerVitrine(), lerVendidas(),
-    bancoTudo("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,preco_proprio:preco&modelo=eq.true&excluida_em=is.null&order=criado_em.desc,id")]);
+    bancoTudo("caneca_facil_artes?select=id,titulo,categoria,outras_categorias,tags,personalizar,preco_proprio:preco&modelo=eq.true&excluida_em=is.null&order=criado_em.desc,id")]);
   return { vitrine: dados, vendidas, canecas: canecas.map((c: Pedido) => ({ ...c, personalizar: normalizarCampos(c.personalizar) })) };
 }
 
@@ -317,7 +317,7 @@ async function salvarVitrine(pedido: Pedido) {
 // ---------- produtos ----------
 async function produtos() {
   const [vitrine, vendas, linhas] = await Promise.all([lerVitrine(), lerVendas(),
-    bancoTudo("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,modelo,criado_em,preco_proprio:preco&excluida_em=is.null&order=criado_em.desc,id")]);
+    bancoTudo("caneca_facil_artes?select=id,titulo,categoria,outras_categorias,tags,personalizar,modelo,criado_em,preco_proprio:preco&excluida_em=is.null&order=criado_em.desc,id")]);
   return { vitrine, vendas: Object.fromEntries(vendas), produtos: linhas.map((p: Pedido) => ({ ...p, personalizar: normalizarCampos(p.personalizar) })) };
 }
 
@@ -336,6 +336,7 @@ function editarProdutos(pedido: Pedido, pessoa: Pessoa) {
     if (!mudancas.titulo || (pedido.ids as unknown[])?.length !== 1) throw new Erro(400, "Escreva o título do produto.");
   }
   if (pedido.categoria !== undefined) mudancas.categoria = texto(pedido.categoria, 60);
+  if (Array.isArray(pedido.outras_categorias)) mudancas.outras_categorias = [...new Set(pedido.outras_categorias.map((c) => texto(c, 60)).filter(Boolean))].slice(0, 5);
   if (pedido.tags !== undefined) mudancas.tags = normalizarTags(pedido.tags);
   if (pedido.modelo !== undefined) mudancas.modelo = pedido.modelo === true;
   if (pedido.preco !== undefined) {
@@ -362,7 +363,7 @@ async function salvarLoja(pedido: Pedido) {
 
 // ---------- ofertas, cupons e páginas ----------
 async function vendas() {
-  const [{ vendas, vitrine }, canecas] = await Promise.all([lerAjustes(), bancoTudo("caneca_facil_artes?select=id,titulo,categoria,tags,personalizar,preco_proprio:preco&modelo=eq.true&excluida_em=is.null&order=criado_em.desc,id")]);
+  const [{ vendas, vitrine }, canecas] = await Promise.all([lerAjustes(), bancoTudo("caneca_facil_artes?select=id,titulo,categoria,outras_categorias,tags,personalizar,preco_proprio:preco&modelo=eq.true&excluida_em=is.null&order=criado_em.desc,id")]);
   return { vendas, vitrine, canecas };
 }
 

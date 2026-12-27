@@ -41,7 +41,7 @@ const catolicas = linhas("catolicas").map(([titulo, estilo, cores, figura, outro
 const motivacionais = linhas("motivacionais").map(([titulo, estilo, frase, figura, cores]) => tema({
   titulo, estilo, resumo: `Motivacional: ${frase}`, detalhes: { falta: figura, estilo, cores, frase, posicao: "frase na esquerda e desenho na direita" },
   fiel: { desenho: `Na metade esquerda da faixa, só o texto, em bloco compacto. Na metade direita, o desenho: ${figura}, inteiro e em destaque. Dois ou três elementos mínimos do desenho passam de leve para o lado esquerdo, longe das palavras. ${FIM}`,
-    textos: [frase], cores, estilo: estiloDe(estilo), letras: LETRAS[estilo], categoria: "Frases Inspiradoras", tags: ["motivacional", "frase", "inspiração", titulo, estilo] },
+    textos: [frase], cores, estilo: estiloDe(estilo), letras: LETRAS[estilo], categoria: "Frases", tags: ["motivacional", "frase", "inspiração", titulo, estilo] },
 }));
 const engracadas = linhas("engracadas").map(([titulo, frase, nome, pessoa, cena, cores]) => tema({
   titulo, estilo: "Quadrinhos", troca: "foto e nome", resumo: `Engraçada: ${frase}`, detalhes: { falta: `${pessoa}, ${cena}`, estilo: "Quadrinhos", cores, frase, posicao: "frase na esquerda e desenho na direita" },
