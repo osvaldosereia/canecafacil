@@ -4,6 +4,7 @@ import { $, aparelho, el, lembrar, pedir, recado } from "./base.js";
 import { estrelas } from "./ajuda.js";
 import { emReais, guardar, itensDoCarrinho, resumir } from "./carrinho.js";
 import { buscarCep } from "./cep.js";
+import { comFreteGratis, prazoEscrito } from "./frete.js";
 import { blobParaBase64, prepararInspiracao } from "./lib/imagem.js";
 import { medir } from "./medir.js";
 import { conta, cupomAtual, guardarCupom, guardarPresente, presenteAtual } from "./sacola.js";
@@ -31,7 +32,35 @@ export function telaFinalizar(tela) {
   medir("finalizar", itens, { total });
   const erro = el("p", { class: "erro", role: "alert", hidden: true });
   const botao = el("button", { class: "forte largo", type: "submit" }, "Fazer pedido de teste");
-  const form = el("form", { class: "duas", novalidate: true, oninput: (e) => { if (e.target.hasAttribute("aria-invalid")) { e.target.removeAttribute("aria-invalid"); erro.hidden = true; } }, onsubmit: (e) => { e.preventDefault(); enviar(form, itens, erro, botao); }, onchange: () => lembrarCarrinho(form, itens, total) },
+  // frete: enquanto a loja não tiver o Melhor Envio ligado, fica "a calcular" (ou grátis)
+  const fretes = el("div", { class: "fretes", role: "radiogroup", "aria-label": "Forma de envio", "aria-live": "polite" });
+  const valorFrete = el("span", {}), rotuloTotal = [el("span", {}), el("small", {})], valorTotal = [el("span", {}), el("strong", {})];
+  let escolha = null, cotado = "";
+  const mostrarTotal = () => {
+    const valor = escolha ? escolha.valor : falta ? null : 0;
+    valorFrete.textContent = frete(valor);
+    for (const r of rotuloTotal) r.textContent = valor === null ? "Total sem o frete" : "Total";
+    for (const v of valorTotal) v.textContent = emReais(total + (valor ?? 0));
+  };
+  const cotar = async (cep, deNovo) => {
+    const numeros = cep.replace(/\D/g, "");
+    if (numeros === cotado && !deNovo) return;
+    cotado = numeros;
+    escolha = null;
+    fretes.replaceChildren(...(numeros.length === 8 ? [el("p", { class: "tent" }, "Calculando o frete…")] : []));
+    mostrarTotal();
+    if (numeros.length !== 8) return;
+    const r = await pedir({ acao: "frete", cep: numeros, quantas }).catch(() => ({ opcoes: [] }));
+    if (numeros !== cotado) return;
+    const opcoes = comFreteGratis(r.opcoes ?? [], !falta);
+    escolha = opcoes[0] ?? null;
+    fretes.replaceChildren(...opcoes.map((o, i) => el("label", { class: "check opcao-frete" },
+      el("input", { type: "radio", name: "envio", value: o.id, checked: i === 0, onchange: () => { escolha = o; mostrarTotal(); } }),
+      el("span", {}, el("strong", {}, `${o.nome}: ${frete(o.valor)}`), el("small", {}, prazoEscrito(o.prazo))))),
+    ...(r.opcoes && !opcoes.length ? [el("p", { class: "tent" }, "Não consegui calcular o frete agora. Ele fica a combinar.")] : []));
+    mostrarTotal();
+  };
+  const form = el("form", { class: "duas", novalidate: true, oninput: (e) => { if (e.target.hasAttribute("aria-invalid")) { e.target.removeAttribute("aria-invalid"); erro.hidden = true; } }, onsubmit: (e) => { e.preventDefault(); enviar(form, itens, erro, botao, () => escolha, () => cotar(form.cep.value, true)); }, onchange: () => lembrarCarrinho(form, itens, total) },
     el("div", {},
       el("h1", { tabindex: "-1" }, "Finalizar compra"),
       el("p", { class: "alerta" }, "A loja está em teste: nada é cobrado e nenhuma caneca é enviada. Use dados inventados."),
@@ -41,22 +70,23 @@ export function telaFinalizar(tela) {
         campo("email", "E-mail", { type: "email", autocomplete: "email", maxlength: 120 })),
         el("label", { class: "check aviso-lembrete" }, el("input", { type: "checkbox", name: "sem_lembrete" }), "Se você parar no meio, guardamos o seu contato por até 30 dias para mandar um lembrete. Marque aqui se não quiser.")),
       el("fieldset", {}, el("legend", {}, "Entrega"), el("div", { class: "g2" },
-        campo("cep", "CEP", { inputmode: "numeric", autocomplete: "postal-code", placeholder: "00000-000", maxlength: 10, oninput: () => buscarCep(form) }),
+        campo("cep", "CEP", { inputmode: "numeric", autocomplete: "postal-code", placeholder: "00000-000", maxlength: 10, oninput: () => { buscarCep(form); cotar(form.cep.value); } }),
         campo("rua", "Rua", { autocomplete: "address-line1", maxlength: 120 }), campo("numero", "Número", { maxlength: 20 }),
         campo("complemento", "Complemento (opcional)", { maxlength: 80 }), campo("bairro", "Bairro", { maxlength: 80 }),
         campo("cidade", "Cidade", { autocomplete: "address-level2", maxlength: 80 }),
-        el("label", {}, "Estado", el("select", { name: "uf", autocomplete: "address-level1" }, el("option", { value: "" }, "Escolha"), UFS.map((u) => el("option", {}, u)))))),
+        el("label", {}, "Estado", el("select", { name: "uf", autocomplete: "address-level1" }, el("option", { value: "" }, "Escolha"), UFS.map((u) => el("option", {}, u))))), fretes),
       el("fieldset", {}, el("legend", {}, "Pagamento"), el("p", {}, "Entra quando a loja abrir."))),
     el("aside", { class: "resumo" }, el("h2", {}, "Resumo"),
       itens.map((i) => linha(`${i.qtd} × ${i.titulo}`, emReais(resumir([i]).total))),
       c.desconto > 0 && linha(c.motivo, `− ${emReais(c.desconto)}`), presenteAtual() && linha("Embalagem de presente", c.embalagem ? emReais(c.embalagem) : "Grátis"),
-      linha("Frete", frete(falta ? null : 0)), linha(falta ? "Total sem o frete" : "Total", emReais(total), true),
-      erro, el("div", { class: "barra-fim" }, el("p", {}, el("small", {}, falta ? "Total sem o frete" : "Total"), el("strong", {}, emReais(total))), botao), el("p", { class: "tent" }, `Seus dados são usados só para produzir e entregar ${quantas === 1 ? "a caneca" : "as canecas"}.`)));
+      el("div", { class: "l" }, el("span", {}, "Frete"), valorFrete), el("div", { class: "l tot" }, rotuloTotal[0], valorTotal[0]),
+      erro, el("div", { class: "barra-fim" }, el("p", {}, rotuloTotal[1], valorTotal[1]), botao), el("p", { class: "tent" }, `Seus dados são usados só para produzir e entregar ${quantas === 1 ? "a caneca" : "as canecas"}.`)));
   if (itens.length > MAX_ARTES) {
     botao.disabled = true;
     erro.hidden = false;
     erro.textContent = `São no máximo ${MAX_ARTES} artes diferentes por pedido. Tire algumas do carrinho e faça outro pedido depois.`;
   }
+  mostrarTotal();
   tela.replaceChildren(form);
 }
 
@@ -72,7 +102,7 @@ function lembrarCarrinho(form, itens, total) {
   pedir({ acao: "carrinho", aparelho, ...corpo }).catch(() => {});
 }
 
-async function enviar(form, itens, erro, botao) {
+async function enviar(form, itens, erro, botao, freteEscolhido, cotarDeNovo) {
   const dados = Object.fromEntries(new FormData(form));
   const problema = conferirDados(dados);
   for (const c of form.querySelectorAll("[name]")) if (c.name === problema.campo) c.setAttribute("aria-invalid", "true"); else c.removeAttribute("aria-invalid");
@@ -83,7 +113,7 @@ async function enviar(form, itens, erro, botao) {
   botao.textContent = "Enviando as artes…";
   try {
     const { id, numero, email } = await pedir({
-      acao: "pedir", aparelho, dados, total: conta(itens).total, cupom: cupomAtual()?.codigo, presente: presenteAtual(),
+      acao: "pedir", aparelho, dados, total: conta(itens).total, frete: freteEscolhido() && { id: freteEscolhido().id, valor: freteEscolhido().valor }, cupom: cupomAtual()?.codigo, presente: presenteAtual(),
       itens: await Promise.all(itens.map(async (i) => ({
         modelo: i.modelo, titulo: i.titulo, resumo: i.resumo, qtd: i.qtd, medidas: i.medidas, arte: await blobParaBase64(i.arte),
         foto: i.foto?.type === "image/webp" ? await blobParaBase64(i.foto) : null, // o Safari não cria WebP
@@ -97,6 +127,7 @@ async function enviar(form, itens, erro, botao) {
     location.replace(`#pedido/${id}`);
     if (email) setTimeout(recado, 300, "Enviamos a confirmação para o seu e-mail."); // depois da troca de tela, que limpa o recado
   } catch (e) {
+    if (e.status === 409) cotarDeNovo();
     erro.hidden = false;
     erro.textContent = e.message + ([404, 410].includes(e.status) && cupomAtual() ? " Tire o cupom no carrinho e finalize de novo." : "");
     botao.disabled = false;
@@ -138,7 +169,7 @@ export async function telaPedido(tela, id) {
       el("ul", { class: "itens" }, p.itens.map((i) => el("li", { class: "item" }, el("img", { src: i.imagem, alt: "" }),
         el("div", {}, el("h2", {}, `${i.qtd} × ${i.titulo}`), i.resumo.map((r) => el("p", {}, r)))))),
       el("aside", { class: "resumo" }, el("h2", {}, "Valores"), linha("Canecas", emReais(p.extras.subtotal ?? p.total)),
-        p.extras.desconto > 0 && linha(p.extras.motivo, `− ${emReais(p.extras.desconto)}`), p.extras.presente && linha("Embalagem de presente", p.extras.presente.valor ? emReais(p.extras.presente.valor) : "Grátis"), linha("Frete", frete(p.frete)),
+        p.extras.desconto > 0 && linha(p.extras.motivo, `− ${emReais(p.extras.desconto)}`), p.extras.presente && linha("Embalagem de presente", p.extras.presente.valor ? emReais(p.extras.presente.valor) : "Grátis"), linha(p.extras.frete ? `Frete (${p.extras.frete.nome})` : "Frete", frete(p.frete)),
         linha(p.frete === null ? "Total sem o frete" : "Total", emReais(p.total + (p.frete || 0)), true))),
     p.situacao === "entregue" && avaliacoes(id, p), p.situacao !== "cancelado" && datas(id, p.datas)));
   $("h1", tela).focus({ preventScroll: true });

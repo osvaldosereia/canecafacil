@@ -1,0 +1,24 @@
+// Cotação no Melhor Envio. Só liga com o segredo MELHORENVIO_TOKEN e com o CEP e o e-mail em "Dados da loja".
+import { CANECA_EMBALADA, lerCotacao } from "../../../loja/frete.js";
+
+type Remetente = { cep: string; email: string };
+
+/** null: frete automático desligado. Lista vazia: nenhuma transportadora atende, ou o serviço falhou. */
+export async function cotar(cep: string, quantas: number, valorDaCaneca: number, loja: Remetente) {
+  const token = Deno.env.get("MELHORENVIO_TOKEN");
+  if (!token || loja.cep.length !== 8 || !loja.email) return null;
+  const base = Deno.env.get("MELHORENVIO_URL") || "https://melhorenvio.com.br"; // para testar: https://sandbox.melhorenvio.com.br
+  try {
+    const r = await fetch(`${base}/api/v2/me/shipment/calculate`, {
+      method: "POST",
+      signal: AbortSignal.timeout(8000),
+      headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token.trim()}`, "User-Agent": `Caneca Facil (${loja.email})` },
+      body: JSON.stringify({ from: { postal_code: loja.cep }, to: { postal_code: cep }, products: [{ id: "caneca", ...CANECA_EMBALADA, insurance_value: valorDaCaneca / 100, quantity: quantas }] }),
+    });
+    if (!r.ok) throw new Error(`resposta ${r.status}`);
+    return lerCotacao(await r.json());
+  } catch (erro) {
+    console.error("[frete]", (erro as Error).message);
+    return [];
+  }
+}

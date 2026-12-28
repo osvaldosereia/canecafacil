@@ -10,6 +10,8 @@ import { MAX_MENSAGEM, calcular, codigoDeCupom } from "../../../loja/ofertas.js"
 import { MAX_ARTES, conferirDados, digitos, lojaNoRodape } from "../../../loja/pedido.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, guardarArte, linksDasArtes, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente } from "../_comum/email.ts";
+import { cotar } from "../_comum/frete.ts";
+import { comFreteGratis } from "../../../loja/frete.js";
 import { lerAjustes, lerVendidas } from "../_comum/vitrine.ts";
 import { precoDe } from "../../../site/lib/vitrine.js";
 
@@ -136,6 +138,15 @@ async function personalizar(pedido: Record<string, unknown>, req: Request) {
   }
 }
 
+// ---------- frete ----------
+async function verFrete(pedido: Record<string, unknown>, req: Request) {
+  const cep = String(pedido.cep ?? "").replace(/\D/g, "");
+  if (cep.length !== 8) throw new Erro(400, "Confira o CEP: são 8 números.");
+  if (await contar({ ["fip:" + await conexao(req)]: 100 })) throw new Erro(429, "Muitas consultas de frete hoje. Tente de novo amanhã.");
+  const { vitrine, loja } = await lerAjustes();
+  return { opcoes: await cotar(cep, ajustarQtd(Number(pedido.quantas)), vitrine.precos.sem, loja) };
+}
+
 // ---------- pedidos ----------
 /** Arte em WebP, ou em JPEG quando vem do Safari. */
 function lerArte(base64: unknown): { bytes: Uint8Array; tipo: string } {
@@ -180,7 +191,13 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
   const conta = calcular(prontos, { vendas, cupom, presente: Boolean(querPresente) });
   const { total, falta } = conta;
   if (Number.isFinite(pedido.total) && pedido.total !== total) throw new Erro(409, "Um preço ou desconto mudou. Atualize a página para ver o valor novo antes de finalizar.");
+  // o frete é cotado de novo aqui; se o Melhor Envio não responder, o pedido entra com o frete a calcular
+  const opcoes = comFreteGratis(await cotar(endereco.cep, prontos.reduce((s, i) => s + i.qtd, 0), vitrine.precos.sem, (await lerAjustes()).loja) ?? [], !falta);
+  const pedida = pedido.frete as { id?: unknown; valor?: unknown } | undefined;
+  const escolhida = opcoes.find((o) => o.id === pedida?.id);
+  if (opcoes.length && (!escolhida || escolhida.valor !== pedida?.valor)) throw new Erro(409, "O frete mudou. Confira o valor do frete e finalize de novo.");
   const extras = {
+    ...(escolhida && { frete: { id: escolhida.id, nome: escolhida.nome, prazo: escolhida.prazo } }),
     subtotal: conta.subtotal, desconto: conta.desconto, motivo: conta.motivo,
     // só conta como usado o cupom que deu alguma coisa
     cupom: cupom && (conta.freteDoCupom || conta.motivo === `Cupom ${cupom.codigo}`) ? cupom.codigo : null,
@@ -193,7 +210,7 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
   try {
     await Promise.all(arquivos.map(([caminho, { bytes, tipo }]) => guardarArte(caminho, bytes, tipo)));
     const [linha] = await banco("caneca_facil_pedidos", {
-      id, cliente, endereco, itens: prontos, total, frete: falta ? null : 0, extras,
+      id, cliente, endereco, itens: prontos, total, frete: escolhida ? escolhida.valor : falta ? null : 0, extras,
       historico: [{ situacao: "novo", em: new Date().toISOString() }],
     });
     await banco(`caneca_facil_carrinhos?id=eq.${pedido.aparelho}`, undefined, "DELETE").catch(() => {});
@@ -333,6 +350,7 @@ atender({
   modelos: mostrarLoja,
   restantes: async (pedido) => ({ restantes: await restantes(lerAparelho(pedido.aparelho)) }),
   personalizar,
+  frete: verFrete,
   pedir: fazerPedido,
   acompanhar,
   cupom: verCupom,

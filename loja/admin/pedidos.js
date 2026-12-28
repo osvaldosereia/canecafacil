@@ -160,7 +160,7 @@ function renderPedido(p, config) {
           el("div", { class: "botoes" }, botao("Salvar anotação", () => mudar({ observacao: observacao.value }, "Anotação salva."))))),
       el("div", {},
         el("section", { class: "cartao" }, el("h2", {}, "Valores"), par("Canecas", emReais(p.extras?.subtotal ?? p.total)), p.extras?.desconto > 0 && par(p.extras.motivo, `− ${emReais(p.extras.desconto)}`),
-          p.extras?.cupom && !p.extras.desconto && par(`Cupom ${p.extras.cupom}`, "frete grátis"), p.extras?.presente && par("Embalagem de presente", emReais(p.extras.presente.valor)), par("Frete", freteEscrito(p.frete)),
+          p.extras?.cupom && !p.extras.desconto && par(`Cupom ${p.extras.cupom}`, "frete grátis"), p.extras?.presente && par("Embalagem de presente", emReais(p.extras.presente.valor)), par(p.extras?.frete ? `Frete (${p.extras.frete.nome})` : "Frete", freteEscrito(p.frete)),
           par(p.frete === null ? "Total sem o frete" : "Total", emReais(p.total + (p.frete || 0)), "total"),
           el("details", {}, el("summary", {}, "Mudar o frete"), el("label", { class: "campo" }, "Frete em reais. Use 0 para grátis e deixe vazio para calcular depois.", frete),
             el("div", { class: "botoes" }, botao("Salvar frete", () => {
