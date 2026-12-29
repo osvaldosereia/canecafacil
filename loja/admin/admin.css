@@ -111,3 +111,15 @@ details.cartao { margin-top: .75rem; } details.cartao > summary { cursor: pointe
 
 /* propaganda dos e-mails, como o cliente vê */
 .previa-email { margin-top: .75rem; max-width: 560px; border-radius: 14px; overflow: hidden; font: 16px/1.5 Arial, sans-serif; } .previa-email a { min-height: 0; }
+
+/* relatórios */
+.periodos { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; } .periodos [aria-pressed="true"] { background: var(--cor); border-color: var(--cor); color: #fff; }
+.pares { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 1rem; } .pares .cartao { margin: 0; min-width: 0; }
+.grafico { display: flex; gap: .6rem; height: 220px; margin-top: .9rem; } .eixo-y { display: flex; flex-direction: column; justify-content: space-between; font-size: .8rem; color: var(--suave); text-align: right; }
+.barras-tempo { flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 2px; border-bottom: 1px solid var(--borda); background: linear-gradient(var(--linha), var(--linha)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--linha), var(--linha)) 0 50% / 100% 1px no-repeat; }
+.barras-tempo button { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; display: flex; align-items: flex-end; justify-content: center; } .barras-tempo i { display: block; width: 100%; max-width: 34px; background: var(--cor); border-radius: 4px 4px 0 0; } .barras-tempo button:hover i, .barras-tempo button:focus-visible i { background: var(--cor-escura); }
+.eixo-x { display: flex; justify-content: space-between; font-size: .8rem; color: var(--suave); padding: .3rem 0 0 4.5rem; }
+.barras { list-style: none; margin: .8rem 0 0; padding: 0; display: grid; gap: .6rem; } .barras li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 2.2rem 5.5rem; gap: .6rem; align-items: center; } .barras b, .barras .mini { text-align: right; font-variant-numeric: tabular-nums; }
+.trilho { height: 10px; } .trilho i { display: block; height: 100%; background: var(--cor); border-radius: 4px; }
+@media (max-width: 600px) { .barras li { grid-template-columns: minmax(0, 1fr) 2.2rem 5.5rem; } .trilho { grid-column: 1 / -1; grid-row: 2; } }
+.periodos + .resultado { display: grid; gap: 1rem; } .periodos + .resultado > * { margin: 0; min-width: 0; } .periodos + .resultado .numero { background: var(--cartao); align-content: start; }

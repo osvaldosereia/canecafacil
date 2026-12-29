@@ -128,3 +128,53 @@ export function emPlanilha(linhas) {
   };
   return "\ufeff" + linhas.map((l) => l.map(celula).join(";")).join("\r\n");
 }
+
+/** Vendas pagas entre `desde` e `ate` (sem os testes): os totais e o que mais saiu, de cada jeito de juntar.
+ *  O valor das canecas é sem frete e sem o desconto do cupom, que é do pedido inteiro. `categoriaDe`: código da caneca → categoria. */
+export function relatorioDeVendas(pedidos, desde, ate, categoriaDe = () => "") {
+  const vendas = pedidos.filter((p) => PAGAS.has(p.situacao) && !p.teste && new Date(p.criado_em) >= desde && new Date(p.criado_em) < ate);
+  const grupos = { caneca: new Map(), categoria: new Map(), personalizacao: new Map(), estado: new Map() };
+  const somar = (mapa, chave, nome, qtd, valorDele) => {
+    const g = mapa.get(chave) ?? { chave, nome, qtd: 0, valor: 0 };
+    g.qtd += qtd;
+    g.valor += valorDele;
+    mapa.set(chave, g);
+  };
+  let canecas = 0;
+  for (const p of vendas) for (const i of p.itens) {
+    const v = i.qtd * (i.preco ?? 0), categoria = categoriaDe(i.modelo) || "Sem categoria", feita = i.resumo?.length ? "Personalizada" : "Como na foto";
+    canecas += i.qtd;
+    somar(grupos.caneca, i.modelo, i.titulo, i.qtd, v);
+    somar(grupos.categoria, categoria, categoria, i.qtd, v);
+    somar(grupos.personalizacao, feita, feita, i.qtd, v);
+    somar(grupos.estado, p.endereco.uf, `${p.endereco.uf}`, i.qtd, v);
+  }
+  return {
+    vendas, canecas, total: vendas.reduce((s, p) => s + valor(p), 0), frete: vendas.reduce((s, p) => s + (p.frete || 0), 0), desconto: vendas.reduce((s, p) => s + (p.extras?.desconto || 0), 0),
+    ...Object.fromEntries(Object.entries(grupos).map(([nome, m]) => [nome, [...m.values()].sort((a, b) => b.qtd - a.qtd || b.valor - a.valor)])),
+  };
+}
+
+/** Os pedaços do gráfico: por dia até 30 dias, por semana até 90, senão por mês. `dias` 0: desde a primeira venda. */
+export function pedacosDoPeriodo(dias, vendas, agora = new Date()) {
+  const hoje = meiaNoite(agora), doisDigitos = (n) => String(n).padStart(2, "0"), diaMes = (d) => `${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)}`;
+  const lista = [];
+  if (dias && dias <= 90) {
+    const passo = dias <= 30 ? 1 : 7;
+    for (let n = Math.ceil(dias / passo) - 1; n >= 0; n--) {
+      const fim = somarDia(hoje, 1 - n * passo), ini = somarDia(fim, -passo);
+      lista.push({ ini, fim, nome: passo === 1 ? diaMes(ini) : `semana de ${diaMes(ini)}` });
+    }
+  } else {
+    const primeira = new Date(Math.min(hoje, ...vendas.map((p) => new Date(p.criado_em))));
+    const meses = dias ? 12 : Math.min(36, Math.max(6, (hoje.getFullYear() - primeira.getFullYear()) * 12 + hoje.getMonth() - primeira.getMonth() + 1));
+    for (let n = meses - 1; n >= 0; n--) {
+      const ini = new Date(hoje.getFullYear(), hoje.getMonth() - n, 1);
+      lista.push({ ini, fim: new Date(ini.getFullYear(), ini.getMonth() + 1, 1), nome: `${doisDigitos(ini.getMonth() + 1)}/${ini.getFullYear()}` });
+    }
+  }
+  return lista.map((f) => {
+    const dentro = vendas.filter((p) => new Date(p.criado_em) >= f.ini && new Date(p.criado_em) < f.fim);
+    return { ...f, pedidos: dentro.length, total: dentro.reduce((s, p) => s + valor(p), 0) };
+  });
+}
