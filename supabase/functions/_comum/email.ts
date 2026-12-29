@@ -24,6 +24,9 @@ const TEXTOS: Record<string, [assunto: string, frase: string]> = {
   cancelado: ["Pedido cancelado", "O seu pedido foi cancelado."],
 };
 
+/** Onde acompanhar um envio dos Correios ou da Jadlog. */
+export const linkDoRastreio = (codigo: string) => `https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(codigo)}`;
+
 const seguro = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Só letras, e curto: um "nome" com link ou recado não passa. */
 const primeiroNome = (nome: string) => /^[\p{L}'-]{2,20}/u.exec(nome.trim().split(/\s+/)[0])?.[0] ?? "";
@@ -47,13 +50,13 @@ export function montarEmail(p: PedidoGravado) {
   const paragrafo = (t: string, estilo = "") => `<p style="margin:0 0 14px;${estilo}">${seguro(t)}</p>`;
   return {
     assunto: `${assunto}: pedido ${p.numero}`,
-    texto: [ola, frase, rastreio && `Código de rastreio: ${rastreio}`, linhas.join("\n"), `Acompanhe o pedido: ${link}`, teste, "Caneca Fácil"].filter(Boolean).join("\n\n"),
+    texto: [ola, frase, rastreio && `Código de rastreio: ${rastreio}\nRastrear: ${linkDoRastreio(rastreio)}`, linhas.join("\n"), `Acompanhe o pedido: ${link}`, teste, "Caneca Fácil"].filter(Boolean).join("\n\n"),
     html: `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#fff3ea;padding:24px 12px;font:16px/1.5 Arial,sans-serif;color:#2b160b">
 <div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:28px">
 <p style="margin:0 0 20px;font-weight:bold;color:#c2410c">Caneca Fácil</p>
 <h1 style="margin:0 0 14px;font-size:24px;line-height:1.25">${seguro(assunto)}</h1>
 ${paragrafo(ola)}${paragrafo(frase)}
-${rastreio ? `<p style="margin:0 0 14px;background:#fff3cd;border-radius:10px;padding:12px 14px">Código de rastreio: <strong>${seguro(rastreio)}</strong></p>` : ""}
+${rastreio ? `<p style="margin:0 0 14px;background:#fff3cd;border-radius:10px;padding:12px 14px">Código de rastreio: <strong>${seguro(rastreio)}</strong><br><a href="${linkDoRastreio(rastreio)}">Rastrear o envio</a></p>` : ""}
 <div style="border-top:1px solid #eaded5;border-bottom:1px solid #eaded5;padding:14px 0 0;margin:18px 0"><p style="margin:0 0 8px;font-weight:bold">Pedido ${p.numero}</p>${linhas.map((l) => paragrafo(l, "margin-bottom:8px")).join("")}</div>
 <p style="margin:22px 0"><a href="${link}" style="display:inline-block;background:#c2410c;color:#fff;text-decoration:none;font-weight:bold;border-radius:12px;padding:13px 22px">Acompanhar pedido</a></p>
 ${teste ? paragrafo(teste, "font-size:14px;color:#6d5a4e") : ""}<p style="margin:0;font-size:14px;color:#6d5a4e">Você recebeu este e-mail porque um pedido foi feito com este endereço.</p>
@@ -88,4 +91,18 @@ export async function avisarCliente(p: PedidoGravado): Promise<"enviado" | "falh
   p.emails = [...emails, { situacao: p.situacao, rastreio, em: new Date().toISOString(), ok }];
   await banco(`caneca_facil_pedidos?id=eq.${p.id}`, { emails: p.emails }, "PATCH").catch(() => {});
   return ok ? "enviado" : "falhou";
+}
+
+/** O código de entrada na área do cliente. */
+export async function enviarCodigo(para: string, codigo: string) {
+  const frase = `Seu código para entrar na área do cliente: ${codigo}. Ele vale por 15 minutos. Se não foi você que pediu, ignore este e-mail.`;
+  try {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + env("RESEND_API_KEY"), "Content-Type": "application/json" },
+      body: JSON.stringify({ from: env("EMAIL_REMETENTE") || "Caneca Fácil <onboarding@resend.dev>", to: [para], subject: `${codigo} é o seu código da Caneca Fácil`, text: frase, html: `<p style="font:16px Arial,sans-serif">${frase}</p>` }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) console.error("[caneca] email do código", r.status);
+  } catch (erro) { console.error("[caneca] email do código", (erro as Error).name); }
 }

@@ -9,6 +9,7 @@ import { dataValida } from "../../../loja/datas.js";
 import { MAX_MENSAGEM, calcular, codigoDeCupom } from "../../../loja/ofertas.js";
 import { MAX_ARTES, conferirDados, digitos, lojaNoRodape } from "../../../loja/pedido.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, guardarArte, linksDasArtes, sortear, texto } from "../_comum/base.ts";
+import { acoesDaConta } from "../_comum/conta.ts";
 import { avisarCliente } from "../_comum/email.ts";
 import { cotar } from "../_comum/frete.ts";
 import { conferirPagamento, criarCobranca, pagamentoLigado } from "../_comum/pagamento.ts";
@@ -365,4 +366,5 @@ atender({
   visita: contarVisita,
   avaliar,
   data: guardarData,
+  ...acoesDaConta,
 });

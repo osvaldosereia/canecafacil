@@ -1,6 +1,7 @@
 // Loja pública: vitrine dos modelos e personalização com a arte girando na caneca.
 // As bibliotecas em lib/ e vendor/ são as mesmas do admin (ferramentas/montar-loja.mjs junta tudo).
 
+import { telaConta } from "./conta.js";
 import { categoriasDe } from "./lib/categorias.js";
 import { filtrarItens } from "./lib/acervo.js";
 import { PX_VITRINE, aquecer3d, fotosDaCena, montarCaneca } from "./lib/giro.js";
@@ -9,7 +10,7 @@ import { ladoDaArte, pixelsDaArte } from "./lib/medidas.js";
 import { TIPOS, QUEM, pedeQuem, aceitaFoto, podeTirar, erroNasRespostas, montarPersonalizacao } from "./lib/modelo.js";
 import { urlArquivo } from "./lib/nuvem.js";
 import { $, aparelho, el, lembrar, pedir, recado } from "./base.js";
-import { telaFinalizar, telaMeusPedidos, telaPedido } from "./compra.js";
+import { telaFinalizar, telaPedido } from "./compra.js";
 import { ampliar } from "./ampliar.js";
 import { filtrarVitrine, filtrosComCaneca, marcar } from "./lib/vitrine.js";
 import { relacionadas } from "./lib/relacionadas.js";
@@ -774,7 +775,7 @@ function navegar() {
       if (!precosDeHoje) { esperarLoja(destino); return; }
       if (tela === "empresas") telaEmpresas($("#compra")); else if (tela === "mais") telaMais($("#compra")); else telaPagina($("#compra"), destino);
     }
-    if (tela === "pedidos") telaMeusPedidos($("#compra"));
+    if (tela === "pedidos") telaConta($("#compra"));
     if (tela === "pedido") telaPedido($("#compra"), destino.slice(7));
     scrollTo(0, 0);
     $("main > :not([hidden]) h1")?.focus({ preventScroll: true });

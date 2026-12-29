@@ -4,6 +4,7 @@ import { $, aparelho, el, lembrar, pedir, recado } from "./base.js";
 import { estrelas } from "./ajuda.js";
 import { emReais, guardar, itensDoCarrinho, resumir } from "./carrinho.js";
 import { buscarCep } from "./cep.js";
+import { preencherComAConta } from "./conta.js";
 import { prazoEscrito } from "./frete.js";
 import { blobParaBase64, prepararInspiracao } from "./lib/imagem.js";
 import { medir } from "./medir.js";
@@ -14,7 +15,7 @@ const linha = (nome, valor, total) => el("div", { class: total ? "l tot" : "l" }
 const frete = (centavos) => (centavos === null ? "a calcular" : centavos ? emReais(centavos) : "Grátis");
 
 /** Pedidos feitos neste aparelho: [{ id, numero, em }]. */
-function meusPedidos(novo) {
+export function meusPedidos(novo) {
   let lista = [];
   try { lista = JSON.parse(lembrar("caneca-pedidos")) || []; } catch { /* registro estragado */ }
   if (novo) { lista = [novo, ...lista].slice(0, 30); lembrar("caneca-pedidos", JSON.stringify(lista)); }
@@ -89,6 +90,7 @@ export function telaFinalizar(tela) {
   }
   mostrarTotal();
   tela.replaceChildren(form);
+  preencherComAConta(form, cotar);
 }
 
 let lembrado = "";
@@ -166,7 +168,7 @@ export async function telaPedido(tela, id) {
     } }, "Copiar link do pedido"),
     p.pagar && el("div", { class: "pagar" }, el("a", { class: "bt forte", href: p.pagar }, "Pagar com Pix ou cartão"), el("p", { class: "tent" }, "Já pagou? A confirmação pode levar um minuto: atualize a página.")),
     etapas(p),
-    p.rastreio && el("p", { class: "alerta" }, "Código de rastreio: ", el("strong", {}, p.rastreio)),
+    p.rastreio && el("p", { class: "alerta" }, "Código de rastreio: ", el("strong", {}, p.rastreio), " ", el("a", { href: `https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(p.rastreio)}`, target: "_blank", rel: "noopener" }, "Rastrear o envio")),
     el("div", { class: "duas" },
       el("ul", { class: "itens" }, p.itens.map((i) => el("li", { class: "item" }, el("img", { src: i.imagem, alt: "" }),
         el("div", {}, el("h2", {}, `${i.qtd} × ${i.titulo}`), i.resumo.map((r) => el("p", {}, r)))))),
@@ -224,11 +226,4 @@ function datas(id, iniciais) {
   } }, el("label", {}, "De quem é a data", el("input", { name: "nome", required: true, maxlength: 60, placeholder: "Ex.: aniversário da Lia" })), el("label", {}, "Dia", el("input", { name: "dia", type: "number", min: 1, max: 31, required: true })),
   el("label", {}, "Mês", el("select", { name: "mes" }, MESES.map((m, i) => el("option", { value: i + 1 }, m)))), el("button", { type: "submit" }, "Lembrar"));
   return el("section", { class: "depois" }, el("h2", {}, "Não esqueça a próxima data"), el("p", {}, "Diga o aniversário de alguém e nós lembramos você antes, pelo WhatsApp do pedido."), lista, form, erro);
-}
-
-export function telaMeusPedidos(tela) {
-  const lista = meusPedidos();
-  tela.replaceChildren(el("div", { class: "sec vazio" }, el("h1", { tabindex: "-1" }, "Meus pedidos"),
-    lista.length ? el("ul", { class: "lista-pedidos" }, lista.map((p) => el("li", {}, el("a", { href: `#pedido/${p.id}` }, `Pedido ${p.numero}`), ` de ${new Date(p.em).toLocaleDateString("pt-BR")}`)))
-      : el("p", {}, "Nenhum pedido foi feito neste aparelho. Se comprou em outro, abra o link do pedido.")));
 }
