@@ -43,3 +43,11 @@ test("Cuiabá e Várzea Grande: entrega própria por R$ 7,00; fora dali não", a
   for (const cep of ["78000000", "78005000", "78109999", "78110000", "78169999"]) assert.equal(entregaPropria(cep)?.preco, 700, cep);
   for (const cep of ["78170000", "78200000", "78700000", "77999999", "01310100", "7800000"]) assert.equal(entregaPropria(cep), null, cep);
 });
+
+test("pedido grande: caixas de 24, dentro dos limites dos Correios", async () => {
+  const { caixas } = await import("../loja/frete.js");
+  assert.deepEqual(caixas(24), [{ canecas: 24, width: 39, height: 32, length: 52, weight: 13 }]);
+  assert.equal(caixas(50).length, 3);
+  assert.deepEqual(caixas(50)[2], { canecas: 2, width: 26, height: 16, length: 16, weight: 1.08 });
+  for (let n = 24; n <= 100; n++) for (const c of caixas(n)) assert.ok(c.weight <= 30 && c.width + c.height + c.length <= 200, String(n));
+});

@@ -1,5 +1,5 @@
 // Cotação no Melhor Envio. Só liga com o segredo MELHORENVIO_TOKEN e com o CEP e o e-mail em "Dados da loja".
-import { CANECA_EMBALADA, entregaPropria, lerCotacao } from "../../../loja/frete.js";
+import { CANECA_EMBALADA, POR_CAIXA, caixas, entregaPropria, lerCotacao } from "../../../loja/frete.js";
 
 type Remetente = { cep: string; email: string };
 
@@ -15,7 +15,9 @@ export async function cotar(cep: string, quantas: number, valorDaCaneca: number,
       method: "POST",
       signal: AbortSignal.timeout(8000),
       headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token.trim()}`, "User-Agent": `Caneca Facil (${loja.email})` },
-      body: JSON.stringify({ from: { postal_code: loja.cep }, to: { postal_code: cep }, products: [{ id: "caneca", ...CANECA_EMBALADA, insurance_value: valorDaCaneca / 100, quantity: quantas }] }),
+      body: JSON.stringify({ from: { postal_code: loja.cep }, to: { postal_code: cep }, ...(quantas < POR_CAIXA
+        ? { products: [{ id: "caneca", ...CANECA_EMBALADA, insurance_value: valorDaCaneca / 100, quantity: quantas }] }
+        : { volumes: caixas(quantas).map(({ canecas, ...c }) => ({ ...c, insurance: canecas * valorDaCaneca / 100 })) }) }),
     });
     if (!r.ok) throw new Error(`resposta ${r.status}`);
     return lerCotacao(await r.json());

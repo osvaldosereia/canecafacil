@@ -3,6 +3,19 @@
 /** Uma caneca embalada: centímetros e quilos. Estimativa, até a loja pesar e medir uma. */
 export const CANECA_EMBALADA = { width: 13, height: 13, length: 16, weight: 0.5 };
 
+/** De 24 canecas em diante, a loja despacha em caixas de 24 (4 x 3 x 2). Abaixo disso o Melhor Envio estima a embalagem. */
+export const POR_CAIXA = 24;
+
+/** As caixas de um pedido grande: as cheias e uma menor com o que sobrar. Medidas e peso estimados, até a loja montar a primeira. */
+export function caixas(quantas) {
+  return Array.from({ length: Math.ceil(quantas / POR_CAIXA) }, (_, i) => {
+    const n = Math.min(POR_CAIXA, quantas - i * POR_CAIXA);
+    // fileiras de 13 cm, até 3 de largura e 4 de comprimento; passou de 12, vai uma segunda camada de 16 cm
+    const camada = Math.min(12, n), largas = Math.min(3, camada);
+    return { canecas: n, width: 13 * largas, height: n > 12 ? 32 : 16, length: Math.max(16, 13 * Math.ceil(camada / largas)), weight: Math.round((n * CANECA_EMBALADA.weight + n / POR_CAIXA) * 100) / 100 };
+  });
+}
+
 /** A loja só posta por estas. */
 const TRANSPORTADORAS = /^(correios|jadlog)$/i;
 
