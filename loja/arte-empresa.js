@@ -387,7 +387,7 @@ function ladoDaMarca(ctx, d, logo, cx, avisos) {
   }
   empilhar(textos, cx, 0, altura);
   if (naFaixa && lista.length) {
-    const cor2 = letraSobre(d.cor), tamanho = lista.length > 2 ? 4.4 : 5.4;
+    const cor2 = letraSobre(d.cor), tamanho = lista.length > 2 ? 4 : 5.4;
     empilhar(lista.map((c) => blocoDeContato(ctx, c, letra, cor2, largura, avisos, tamanho)), cx, MEDIDAS.altura - FAIXA, FAIXA - 2);
   }
 }

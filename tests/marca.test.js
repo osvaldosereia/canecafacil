@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AREAS, DESENHOS } from "../loja/temas-empresas.js";
-import { FORMATOS, CIDADES_DOS_MODELOS, montarModelo, proximaPauta, usarModelo } from "../loja/modelos-empresas.js";
+import { CORES_DAS_MARCAS, FORMATOS, CIDADES_DOS_MODELOS, montarModelo, proximaPauta, usarModelo } from "../loja/modelos-empresas.js";
 import { CIDADES } from "../loja/cidades.js";
 import { apagarFundo, comNomes, contraste, corDaLogo, enderecoDoQr, lerVazio, letraSobre, miolo, normalizarMarca, oQueFalta, resumoDaMarca, telefoneBonito } from "../loja/arte-empresa.js";
 
@@ -80,12 +80,13 @@ test("acha o vazio no meio da arte para o nome, e avisa quando não tem", () => 
 });
 
 const MODELO = "00000000-0000-4000-8000-000000000001", ARTE = "00000000-0000-4000-8000-000000000002";
-const inventada = { nome: "Doce Lia", faz: "Bolos", cor: "#7c2d6b", pessoa: "Bia" };
+const inventada = { nome: "Doce Lia", faz: "Bolos", pessoa: "Bia" };
 test("modelos do robô: áreas e formatos se revezam, e todo modelo é um rascunho válido", () => {
   const pautas = [];
   for (let i = 0; i < AREAS.length * 7; i++) pautas.unshift(proximaPauta(pautas));
-  for (const [campo, quantos] of [["area", AREAS.length], ["formato", Object.keys(FORMATOS).length], ["estilo", 4]]) assert.equal(new Set(pautas.slice(-quantos).map((p) => p[campo])).size, quantos, campo);
+  for (const [campo, quantos] of [["area", AREAS.length], ["formato", Object.keys(FORMATOS).length], ["estilo", 4], ["cor", CORES_DAS_MARCAS.length]]) assert.equal(new Set(pautas.slice(-quantos).map((p) => p[campo])).size, quantos, campo);
   for (const [chave, nome, uf] of CIDADES_DOS_MODELOS) assert.deepEqual([CIDADES.get(chave)?.nome, CIDADES.get(chave)?.uf], [nome, uf]);
+  for (const c of CORES_DAS_MARCAS) assert.ok(contraste(c, "#ffffff") >= 4.5, c);
   for (const p of pautas) {
     const d = montarModelo(MODELO, p, inventada, { arteId: p.arte ? ARTE : "" });
     assert.deepEqual(normalizarMarca(d), d);

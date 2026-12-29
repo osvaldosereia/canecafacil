@@ -22,6 +22,8 @@ export const CIDADES_DOS_MODELOS = [
   ["sp-sao-paulo", "São Paulo", "SP"], ["rj-rio-de-janeiro", "Rio de Janeiro", "RJ"], ["mt-cuiaba", "Cuiabá", "MT"], ["ba-salvador", "Salvador", "BA"], ["pr-curitiba", "Curitiba", "PR"], ["mg-belo-horizonte", "Belo Horizonte", "MG"],
   ["pe-recife", "Recife", "PE"], ["sc-florianopolis", "Florianópolis", "SC"], ["go-goiania", "Goiânia", "GO"], ["ce-fortaleza", "Fortaleza", "CE"], ["rs-porto-alegre", "Porto Alegre", "RS"], ["df-brasilia", "Brasília", "DF"], ["am-manaus", "Manaus", "AM"], ["pa-belem", "Belém", "PA"],
 ];
+/** A cor de cada marca: escolhida aqui porque a IA, sozinha, repete quase sempre a mesma. */
+export const CORES_DAS_MARCAS = ["#0f766e", "#c2410c", "#1d4ed8", "#a61b1b", "#166534", "#7c2d6b", "#1d3557", "#b45309", "#0e7490", "#9d174d", "#4d5d1e", "#5b3a29", "#4338ca", "#262626"];
 const AGRADECER = ["Obrigado por fazer parte", "Café, trabalho e gratidão", "Obrigado pela confiança"];
 const CHAMADAS = { odontologia: "Agende a sua consulta", medicina: "Agende a sua consulta", fisioterapia: "Agende a sua avaliação", nutricao: "Agende a sua consulta", beleza: "Agende o seu horário", barbearia: "Agende o seu horário", veterinaria: "Agende uma visita", alimentacao: "Faça o seu pedido", obras: "Peça um orçamento", engenharia: "Peça um orçamento", advocacia: "Contato", psicologia: "Contato" };
 const ENFEITES_DO_DIA = Object.keys(ENFEITES).filter((e) => !["natal", "festa"].includes(e)); // os de data ficam para quem pede
@@ -39,19 +41,19 @@ export function proximaPauta(feitos, sortear = Math.random) {
   const um = (lista) => lista[Math.floor(sortear() * lista.length)], usar = (campo, lista) => menosUsado(lista, feitos.map((f) => f?.[campo]), sortear);
   const formato = usar("formato", Object.keys(FORMATOS)), qual = usar("area", AREAS.map((a) => a.id)), area = AREAS.find((a) => a.id === qual), { arte } = FORMATOS[formato];
   return {
-    formato, area: area.id, estilo: usar("estilo", Object.keys(ESTILOS)), letra: usar("letra", Object.keys(LETRAS)),
+    formato, area: area.id, estilo: usar("estilo", Object.keys(ESTILOS)), letra: usar("letra", Object.keys(LETRAS)), cor: usar("cor", CORES_DAS_MARCAS),
     desenho: um(area.desenhos), frase: um(["equipe", "agradecer"].includes(formato) ? AGRADECER : area.frases),
     ...(arte && { arte, traco: usar("traco", Object.keys(TRACOS)), chave: arte === "area" ? area.id : arte === "cidade" ? usar("chave", CIDADES_DOS_MODELOS.map(([c]) => c)) : usar("chave", ENFEITES_DO_DIA) }),
   };
 }
 
-/** O rascunho pronto. `marca`: { nome, faz, cor, pessoa } da IA; `logoComNome`: a logo já traz o nome escrito. */
+/** O rascunho pronto. `marca`: { nome, faz, pessoa } da IA; `logoComNome`: a logo já traz o nome escrito. */
 export function montarModelo(id, pauta, marca, { arteId = "", logoComNome = true } = {}) {
   const f = FORMATOS[pauta.formato], area = AREAS.find((a) => a.id === pauta.area), cidade = CIDADES_DOS_MODELOS.find(([c]) => c === pauta.chave);
   const daMarca = { nome: logoComNome ? "" : marca.nome, faz: marca.faz, registro: area.registro ? `${area.registro.split(" ")[0]} 00000` : "", ...(f.contato ? CONTATO : { telefone: "", site: "", instagram: "" }) };
   if (pauta.formato === "frase" || pauta.formato === "equipe") daMarca.faz = daMarca.registro = ""; // só a logo, grande
   return normalizarMarca({
-    ...daMarca, area: area.id, modo: "logo", semFundo: true, tamanho: 100, lado2: f.lado2, estilo: pauta.estilo, letra: pauta.letra, cor: marca.cor, desenho: pauta.desenho, qr: "site", chamada: CHAMADAS[area.id] ?? "Fale com a gente",
+    ...daMarca, area: area.id, modo: "logo", semFundo: true, tamanho: 100, lado2: f.lado2, estilo: pauta.estilo, letra: pauta.letra, cor: pauta.cor, desenho: pauta.desenho, qr: "site", chamada: CHAMADAS[area.id] ?? "Fale com a gente",
     escrita: f.nomes ? "nomes" : "frase", letraDoNome: { classica: "elegante", amigavel: "alegre", forte: "manuscrita", moderna: "elegante" }[pauta.letra],
     frase: cidade ? `Feito com carinho em ${cidade[1]}` : pauta.frase, fraseDoNome: f.nomes ? pauta.frase : "",
     ...(f.arte && { arte: f.arte, traco: pauta.traco, arteId, ...(f.arte === "enfeite" && { enfeite: pauta.chave }), ...(cidade && { cidade: cidade[0], nomeDaCidade: `${cidade[1]}, ${cidade[2]}` }) }),

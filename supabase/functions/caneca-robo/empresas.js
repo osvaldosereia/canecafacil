@@ -7,7 +7,7 @@ const texto = (v, n) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().s
 const campo = (description) => ({ type: "string", description });
 
 /** A IA inventa a marca. `ja`: nomes de modelos anteriores, para não repetir. */
-export function pedidoDaMarca({ area, formato }, ja = []) {
+export function pedidoDaMarca({ area, formato, cor }, ja = []) {
   const a = AREAS.find((x) => x.id === area);
   return {
     texto: [
@@ -16,16 +16,16 @@ export function pedidoDaMarca({ area, formato }, ja = []) {
       "Nunca use nem lembre marca, empresa, franquia ou pessoa conhecida. Nada de símbolo, brasão ou sigla de conselho profissional ou de governo.",
       formato === "equipe" ? "Nesta caneca, o outro lado leva o nome de uma pessoa da equipe." : "",
       ja.length ? `Já usamos estes nomes; faça um bem diferente, com outras palavras e outro sobrenome: ${ja.join("; ")}.` : "",
-      "O símbolo da logo precisa ser simples, forte e bonito, com uma ideia esperta por trás, e a cor precisa combinar com a área sem ser óbvia: varie entre as famílias de cor.",
+      "O símbolo da logo precisa ser simples, forte e bonito, com uma ideia esperta por trás.",
+      `A cor principal já está decidida: ${cor}. Escolha a segunda cor, viva, que combine com ela e apareça bem no branco.`,
     ].filter(Boolean).join("\n"),
     esquema: {
-      type: "object", additionalProperties: false, required: ["nome", "faz", "simbolo", "tipografia", "cor", "apoio", "pessoa"],
+      type: "object", additionalProperties: false, required: ["nome", "faz", "simbolo", "tipografia", "apoio", "pessoa"],
       properties: {
         nome: campo("O nome na logo, até 22 letras, em português, com 2 ou 3 palavras"),
         faz: campo("O que faz, até 34 letras. Ex.: Direito de Família"),
         simbolo: campo("Em inglês: o símbolo da logo, uma frase concreta e simples"),
         tipografia: campo("Em inglês: o tipo de letra da logo, em poucas palavras"),
-        cor: campo("A cor principal em hexadecimal, forte e escura o bastante para ler no branco. Ex.: #0f766e"),
         apoio: campo("A segunda cor da logo, em hexadecimal"),
         pessoa: campo("O primeiro nome, ou nome e sobrenome curto, de alguém da equipe, até 16 letras, comum no Brasil"),
       },
@@ -33,8 +33,8 @@ export function pedidoDaMarca({ area, formato }, ja = []) {
   };
 }
 const cor = (v, padrao) => (/^#[0-9a-f]{6}$/i.test(v ?? "") ? v.toLowerCase() : padrao);
-export function lerMarca(r) {
-  const marca = { nome: texto(r?.nome, 26), faz: texto(r?.faz, 40), simbolo: texto(r?.simbolo, 300), tipografia: texto(r?.tipografia, 120), cor: cor(r?.cor, "#1d3557"), apoio: cor(r?.apoio, "#c2410c"), pessoa: texto(r?.pessoa, 18) || "Ana Paula" };
+export function lerMarca(r, { cor: principal }) {
+  const marca = { nome: texto(r?.nome, 26), faz: texto(r?.faz, 40), simbolo: texto(r?.simbolo, 300), tipografia: texto(r?.tipografia, 120), cor: principal, apoio: cor(r?.apoio, "#c2410c"), pessoa: texto(r?.pessoa, 18) || "Ana Paula" };
   if (marca.nome.length < 3 || !marca.simbolo) throw new Error("A IA não trouxe a marca.");
   return marca;
 }

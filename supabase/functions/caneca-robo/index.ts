@@ -231,7 +231,7 @@ async function criarModeloDeEmpresa(id: string) {
     await anotar({ pauta });
     const pergunta = await perguntar(pedidoDaMarca(pauta, feitos.map((f) => f.titulo as string).filter(Boolean).slice(0, 60)));
     uso.push({ etapa: "marca", ...pergunta.uso });
-    const marca = lerMarca(pergunta.dados);
+    const marca = lerMarca(pergunta.dados, pauta);
     await anotar({ titulo: marca.nome });
 
     // a logo com o nome escrito; se a IA errar uma letra, fica só o símbolo e o nome entra em letra de verdade

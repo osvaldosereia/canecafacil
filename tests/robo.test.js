@@ -371,7 +371,7 @@ test("modelos para empresas: 3 por dia, espalhados, sem tomar a vez das outras a
   const as = (h) => Date.parse(`2026-12-29T${h}:00-03:00`);
   assert.deepEqual(["00:05", "07:50", "08:11", "15:59", "16:11", "23:59"].map((h) => empresasDevidas(3, as(h))), [1, 1, 2, 2, 3, 3]);
   assert.equal(empresasDevidas(0, as("23:00")), 0);
-  const marca = { nome: "Doce Lia", faz: "Bolos", simbolo: "a cupcake", tipografia: "rounded", cor: "#7C2D6B", apoio: "#ffcc00", pessoa: "Bia" };
+  const marca = { nome: "Doce Lia", faz: "Bolos", simbolo: "a cupcake", tipografia: "rounded", apoio: "#ffcc00", pessoa: "Bia" };
   recente = [{ id: "outra" }];
   vezDaEmpresa = ID;
   for (const [escrito, comNome] of [["DOCE LIA", true], ["Doce Lla", false]]) {
@@ -382,7 +382,7 @@ test("modelos para empresas: 3 por dia, espalhados, sem tomar a vez das outras a
     assert.equal(modelo.situacao, "gerada", modelo.motivo);
     assert.equal(modelo.dados.nome, comNome ? "" : "Doce Lia", "se a logo saiu com o nome errado, o nome vai em letra de verdade");
     assert.equal(modelo.dados.exemplo.logo, true);
-    assert.equal(modelo.dados.cor, "#7c2d6b");
+    assert.equal(modelo.dados.cor, modelo.pauta.cor);
     assert.equal(feitos.filter((f) => f.url.endsWith("/images/generations")).length, (comNome ? 1 : 2) + (modelo.pauta.arte ? 1 : 0));
     assert.ok(feitos.some((f) => f.url.endsWith(`empresas/modelos/${ID}-logo.webp`)));
   }
