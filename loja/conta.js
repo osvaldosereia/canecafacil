@@ -13,14 +13,14 @@ const campo = (nome, rotulo, value = "", props = {}) => el("label", {}, rotulo, 
 /** Formulário que manda `acao` e mostra o erro no próprio lugar. */
 function formulario(botao, campos, enviar) {
   const erro = el("p", { class: "erro", role: "alert", hidden: true });
-  const form = el("form", { class: "nova-data", onsubmit: async (e) => {
+  const form = el("form", { class: "form-conta", onsubmit: async (e) => {
     e.preventDefault();
     erro.hidden = true;
     e.submitter.disabled = true;
     try { await enviar(Object.fromEntries(new FormData(form))); }
     catch (falha) { erro.hidden = false; erro.textContent = falha.message; }
     finally { e.submitter.disabled = false; }
-  } }, campos, el("button", { type: "submit", class: "forte" }, botao), erro);
+  } }, campos, erro, el("button", { type: "submit", class: "forte" }, botao));
   return form;
 }
 
@@ -33,10 +33,13 @@ export async function preencherComAConta(form, cotar) {
   if (r.dados.cep) cotar(r.dados.cep);
 }
 
+const cartaoDoPedido = (p, ...mais) => el("li", { class: "cartao-pedido" },
+  el("div", { class: "cabeca" }, el("strong", {}, `Pedido ${p.numero}`), el("span", {}, dia(p.criado_em ?? p.em)), p.situacao && el("span", { class: `selo ${p.situacao}` }, p.situacao === "novo" ? "Aguardando pagamento" : SITUACOES[p.situacao].cliente)), ...mais);
+
 function doAparelho() {
   const lista = meusPedidos();
-  return lista.length ? el("section", { class: "depois" }, el("h2", {}, "Feitos neste aparelho"),
-    el("ul", { class: "lista-pedidos" }, lista.map((p) => el("li", {}, el("a", { href: `#pedido/${p.id}` }, `Pedido ${p.numero}`), ` de ${dia(p.em)}`)))) : null;
+  return lista.length ? el("section", { class: "bloco" }, el("h2", {}, "Pedidos feitos neste aparelho"),
+    el("ul", { class: "cartoes" }, lista.map((p) => cartaoDoPedido(p, el("div", { class: "botoes" }, el("a", { class: "bt", href: `#pedido/${p.id}` }, "Ver pedido")))))) : null;
 }
 
 function entrada(tela) {
@@ -53,12 +56,12 @@ function entrada(tela) {
       el("button", { type: "button", class: "simples", onclick: () => caixa.replaceChildren(pedirCodigo()) }, "Pedir outro código"));
   });
   caixa.append(pedirCodigo());
-  return el("section", { class: "depois" }, el("h2", {}, "Entrar na minha conta"), el("p", {}, "Sem senha: você recebe um código no e-mail."), caixa);
+  return el("section", { class: "bloco" }, el("h2", {}, "Entrar"), el("p", {}, "Use o e-mail da compra. Sem senha: você recebe um código."), caixa);
 }
 
 function corrigir(p) {
   const e = p.endereco;
-  return el("details", {}, el("summary", {}, "Corrigir o endereço"),
+  return el("details", {}, el("summary", {}, "Corrigir o endereço de entrega"),
     formulario("Salvar endereço", [campo("rua", "Rua", e.rua), campo("numero", "Número", e.numero), campo("complemento", "Complemento", e.complemento), campo("bairro", "Bairro", e.bairro)], async (d) => {
       await pedir({ acao: "conta_endereco", sessao: sessao(), id: p.id, endereco: d });
       recado("Endereço do pedido atualizado.");
@@ -66,22 +69,31 @@ function corrigir(p) {
     el("p", { class: "tent" }, `CEP ${e.cep}, ${e.cidade}. Para mudar o CEP ou a cidade, fale com a gente: o frete muda.`));
 }
 
-function meusDados(d = {}) {
-  return el("details", {}, el("summary", {}, "Meus dados e endereço"),
-    formulario("Salvar meus dados", [
-      campo("nome", "Nome completo", d.nome, { autocomplete: "name" }), campo("cpf", "CPF", d.cpf, { inputmode: "numeric" }), campo("whatsapp", "WhatsApp com DDD", d.whatsapp, { type: "tel" }),
-      campo("cep", "CEP", d.cep, { inputmode: "numeric" }), campo("rua", "Rua", d.rua), campo("numero", "Número", d.numero), campo("complemento", "Complemento", d.complemento),
+function meusDados(d) {
+  const parte = (titulo, ...campos) => el("fieldset", {}, el("legend", {}, titulo), el("div", { class: "g2" }, campos));
+  return [formulario("Salvar", [
+    parte("Dados pessoais", campo("nome", "Nome completo", d.nome, { autocomplete: "name" }), campo("cpf", "CPF", d.cpf, { inputmode: "numeric" }), campo("whatsapp", "WhatsApp com DDD", d.whatsapp, { type: "tel" })),
+    parte("Endereço de entrega", campo("cep", "CEP", d.cep, { inputmode: "numeric" }), campo("rua", "Rua", d.rua), campo("numero", "Número", d.numero), campo("complemento", "Complemento (opcional)", d.complemento),
       campo("bairro", "Bairro", d.bairro), campo("cidade", "Cidade", d.cidade),
-      el("label", {}, "Estado", el("select", { name: "uf" }, el("option", { value: "" }, "Escolha"), UFS.map((u) => el("option", { selected: u === d.uf }, u)))),
-    ], async (dados) => {
-      await pedir({ acao: "conta_salvar", sessao: sessao(), dados });
-      recado("Dados salvos. Eles já vêm preenchidos na próxima compra.");
-    }),
-    el("p", { class: "tent" }, "Não guardamos cartão: o pagamento é processado pelo Mercado Pago."));
+      el("label", {}, "Estado", el("select", { name: "uf" }, el("option", { value: "" }, "Escolha"), UFS.map((u) => el("option", { selected: u === d.uf }, u))))),
+  ], async (dados) => {
+    await pedir({ acao: "conta_salvar", sessao: sessao(), dados });
+    recado("Dados salvos. Eles já vêm preenchidos na próxima compra.");
+  }),
+  el("div", { class: "bloco" }, el("h2", {}, "Pagamento"), el("p", {}, "Você escolhe Pix, cartão ou boleto a cada compra. Por segurança, não guardamos cartão."))];
+}
+
+function meusPedidosDaConta(pedidos) {
+  if (!pedidos.length) return [el("p", {}, "Você ainda não fez pedidos com este e-mail."), el("a", { class: "bt forte", href: "#modelos" }, "Ver modelos")];
+  return [el("ul", { class: "cartoes" }, pedidos.map((p) => cartaoDoPedido(p,
+    el("p", {}, p.itens.join(", ")), el("p", {}, `Total: ${emReais(p.total + (p.frete ?? 0))}${p.frete === null ? " sem o frete" : ""}`),
+    el("div", { class: "botoes" }, el("a", { class: p.situacao === "novo" ? "bt forte" : "bt", href: `#pedido/${p.id}` }, p.situacao === "novo" && p.frete !== null ? "Pagar" : "Ver pedido"),
+      p.rastreio && el("a", { class: "bt", href: `https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(p.rastreio)}`, target: "_blank", rel: "noopener" }, "Rastrear")),
+    p.podeCorrigir && corrigir(p))))];
 }
 
 export async function telaConta(tela) {
-  const quadro = (...filhos) => tela.replaceChildren(el("div", { class: "sec pedido" }, el("h1", { tabindex: "-1" }, "Meus pedidos"), ...filhos.filter(Boolean)));
+  const quadro = (...filhos) => tela.replaceChildren(el("div", { class: "sec pedido conta" }, el("h1", { tabindex: "-1" }, "Minha conta"), ...filhos.filter(Boolean)));
   if (!sessao()) return quadro(entrada(tela), doAparelho());
   quadro(el("p", {}, "Abrindo a sua conta…"));
   let r;
@@ -91,14 +103,13 @@ export async function telaConta(tela) {
     return quadro(el("p", {}, e.message), doAparelho());
   }
   if (location.hash !== "#pedidos") return;
-  quadro(el("p", {}, r.email, " ", el("button", { type: "button", class: "simples", onclick: async () => {
+  const partes = [["Meus pedidos", el("div", {}, meusPedidosDaConta(r.pedidos))], ["Meus dados", el("div", {}, meusDados(r.dados ?? {}))]];
+  const botoes = partes.map(([nome], n) => el("button", { type: "button", onclick: () => abrir(n) }, nome));
+  const abrir = (n) => partes.forEach(([, no], i) => { no.hidden = i !== n; botoes[i].setAttribute("aria-pressed", String(i === n)); });
+  abrir(0);
+  quadro(el("div", { class: "menu-conta" }, botoes, el("button", { type: "button", class: "simples", onclick: async () => {
     await pedir({ acao: "conta_sair", sessao: sessao() }).catch(() => {});
     guardarSessao(null);
     telaConta(tela);
-  } }, "Sair")),
-  el("ul", { class: "lista-pedidos" }, r.pedidos.map((p) => el("li", {},
-    el("a", { href: `#pedido/${p.id}` }, `Pedido ${p.numero}`), ` de ${dia(p.criado_em)}: ${SITUACOES[p.situacao].cliente}, ${emReais(p.total + (p.frete ?? 0))}`,
-    p.rastreio && el("p", {}, `Rastreio ${p.rastreio}: `, el("a", { href: `https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(p.rastreio)}`, target: "_blank", rel: "noopener" }, "rastrear")),
-    p.podeCorrigir && corrigir(p)))),
-  meusDados(r.dados ?? {}));
+  } }, "Sair")), el("p", { class: "tent" }, r.email), partes.map(([, no]) => no));
 }

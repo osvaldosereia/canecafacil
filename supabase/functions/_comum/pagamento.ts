@@ -47,22 +47,27 @@ export async function codigoDoPagamento(numero: string): Promise<string> {
   catch (erro) { console.error("[pagamento] aviso", (erro as Error).message); return ""; }
 }
 
+/** O filtro por "novo" deixa só um dos pedidos ao mesmo tempo marcar e avisar. */
+async function marcarPago<T extends PedidoGravado & { historico: unknown[] }>(p: T): Promise<T> {
+  const [linha] = await banco(`caneca_facil_pedidos?id=eq.${p.id}&situacao=eq.novo`, {
+    situacao: "pago", historico: [...p.historico, { situacao: "pago", em: new Date().toISOString(), por: "Mercado Pago" }],
+  }, "PATCH");
+  if (!linha) return p;
+  await avisarCliente(linha);
+  return linha;
+}
+
 /** Pergunta ao Mercado Pago se o pedido foi pago e, se foi, marca. O que chega de fora nunca marca nada sozinho. */
-export async function conferirPagamento<T extends PedidoGravado & { historico: unknown[] }>(p: T): Promise<T> {
+export async function conferirPagamento<T extends PedidoGravado & { historico: unknown[] }>(p: T): Promise<T & { emAnalise?: boolean }> {
   const pagamento = (p.extras as { pagamento?: { codigo: string; valor: number } } | undefined)?.pagamento;
   if (p.situacao !== "novo" || !pagamento || !pagamentoLigado()) return p;
   try {
     const r = await mercadopago(`/v1/payments/search?sort=date_created&criteria=desc&external_reference=${encodeURIComponent(pagamento.codigo)}`);
     const pago = (r.results ?? []).some((c: { external_reference: string; status: string; currency_id: string; transaction_amount: number }) =>
       c.external_reference === pagamento.codigo && c.status === "approved" && c.currency_id === "BRL" && Math.round(c.transaction_amount * 100) >= pagamento.valor);
-    if (!pago) return p;
-    // o filtro por "novo" deixa só um dos pedidos ao mesmo tempo marcar e avisar
-    const [linha] = await banco(`caneca_facil_pedidos?id=eq.${p.id}&situacao=eq.novo`, {
-      situacao: "pago", historico: [...p.historico, { situacao: "pago", em: new Date().toISOString(), por: "Mercado Pago" }],
-    }, "PATCH");
-    if (!linha) return p;
-    await avisarCliente(linha);
-    return linha;
+    if (pago) return await marcarPago(p);
+    const emAnalise = (r.results ?? []).some((c: { status: string }) => ["in_process", "authorized"].includes(c.status));
+    return emAnalise ? { ...p, emAnalise } : p;
   } catch (erro) {
     console.error("[pagamento] conferir", (erro as Error).message);
     return p;
@@ -72,12 +77,19 @@ export async function conferirPagamento<T extends PedidoGravado & { historico: u
 type Pix = { copia: string; imagem: string; valor: number; vence: string };
 type ComPix = PedidoGravado & { extras?: { pagamento?: { codigo: string; url?: string; valor: number; pix?: Pix } } };
 
+/** O Pix já gerado que ainda serve. */
+export const pixValendo = (p: ComPix) => {
+  const pix = p.extras?.pagamento?.pix;
+  return pix?.valor === p.total + (p.frete ?? 0) && new Date(pix.vence).getTime() > Date.now() + 10 * 60_000 ? pix : null;
+};
+
 /** O Pix do pedido, para pagar pelo banco sem entrar no Mercado Pago. Vale 24 horas e é reaproveitado enquanto valer. */
 export async function gerarPix(p: ComPix & { cliente: { cpf: string } }): Promise<Pix | null> {
   const valor = p.total + (p.frete ?? 0);
   if (!pagamentoLigado() || p.situacao !== "novo" || p.frete === null || valor < 100) return null;
   const antes = p.extras?.pagamento;
-  if (antes?.pix?.valor === valor && new Date(antes.pix.vence).getTime() > Date.now() + 10 * 60_000) return antes.pix;
+  const pronto = pixValendo(p);
+  if (pronto) return pronto;
   // o mesmo código da página de pagamento: a conferência acha os dois
   const codigo = antes?.codigo ?? "cf" + sortear().slice(0, 30);
   const vence = new Date(Date.now() + 864e5).toISOString();
@@ -111,10 +123,10 @@ const RECUSAS: Record<string, string> = {
   cc_rejected_call_for_authorize: "O banco pede que você autorize esta compra. Fale com ele e tente de novo.",
 };
 
-export type Cartao = { token?: unknown; payment_method_id?: unknown; issuer_id?: unknown; payer?: { email?: unknown; identification?: { type?: unknown; number?: unknown } } };
+export type Cartao = { token?: unknown; payment_method_id?: unknown; issuer_id?: unknown; payer?: { identification?: { number?: unknown } } };
 
 /** Cartão à vista, com o código que o formulário do Mercado Pago gerou no navegador. O número do cartão nunca passa por aqui, e o valor é sempre o do pedido. */
-export async function pagarComCartao(p: ComPix, cartao: Cartao): Promise<{ situacao: "aprovado" | "analise" | "recusado"; aviso?: string }> {
+export async function pagarComCartao(p: ComPix & { historico: unknown[] }, cartao: Cartao): Promise<{ situacao: "aprovado" | "analise" | "recusado"; aviso?: string }> {
   const valor = p.total + (p.frete ?? 0);
   const texto = (v: unknown, forma: RegExp) => (typeof v === "string" || typeof v === "number") && forma.test(String(v)) ? String(v) : "";
   const token = texto(cartao?.token, /^[A-Za-z0-9]{16,80}$/);
@@ -128,15 +140,18 @@ export async function pagarComCartao(p: ComPix, cartao: Cartao): Promise<{ situa
   await banco(`caneca_facil_pedidos?id=eq.${p.id}`, { extras: { ...p.extras, pagamento: { ...antes, codigo, valor } } }, "PATCH");
   const id = cartao.payer?.identification;
   const documento = texto(id?.number, /^\d{11,14}$/);
-  const email = texto(cartao.payer?.email, /^[^\s@]{1,64}@[^\s@]{1,190}$/);
   const emissor = texto(cartao.issuer_id, /^\d{1,12}$/);
   const r = await mercadopago("/v1/payments", {
     transaction_amount: valor / 100, installments: 1, token, payment_method_id: bandeira, ...(emissor && { issuer_id: Number(emissor) }),
     description: `Caneca Fácil: pedido ${p.numero}`, statement_descriptor: "CANECA FACIL",
     external_reference: codigo, notification_url: `${env("SUPABASE_URL")}/functions/v1/caneca-pagamento`,
-    payer: { email: email || p.cliente.email, ...(documento && { identification: { type: documento.length === 14 ? "CNPJ" : "CPF", number: documento } }) },
+    payer: { email: p.cliente.email, ...(documento && { identification: { type: documento.length === 14 ? "CNPJ" : "CPF", number: documento } }) },
   }, `${codigo}-${token}`);
-  if (r.status === "approved") return { situacao: "aprovado" };
+  if (r.status === "approved" && r.external_reference === codigo) {
+    // se a gravação falhar, a conferência da página do pedido marca depois
+    await marcarPago({ ...p, extras: { ...p.extras, pagamento: { ...antes, codigo, valor } } }).catch((erro) => console.error("[pagamento] marcar", (erro as Error).message));
+    return { situacao: "aprovado" };
+  }
   if (r.status === "in_process" || r.status === "authorized") return { situacao: "analise" };
   return { situacao: "recusado", aviso: RECUSAS[r.status_detail] ?? "O cartão foi recusado. Tente outro cartão ou pague com Pix." };
 }
@@ -155,7 +170,7 @@ export const boletoValendo = (p: { total: number; frete: number | null; extras?:
 };
 
 /** Boleto do pedido, com três dias para pagar. */
-export async function gerarBoleto(p: ComBoleto): Promise<Boleto | null> {
+export async function gerarBoleto(p: ComBoleto): Promise<Boleto | "recusado" | null> {
   const valor = p.total + (p.frete ?? 0);
   if (!pagamentoLigado() || p.situacao !== "novo" || p.frete === null || valor < 100) return null;
   const antes = p.extras?.pagamento;
@@ -175,7 +190,8 @@ export async function gerarBoleto(p: ComBoleto): Promise<Boleto | null> {
         email: p.cliente.email, first_name: nome, last_name: resto.join(" ") || nome, identification: { type: "CPF", number: p.cliente.cpf },
         address: { zip_code: e.cep.replace(/\D/g, ""), street_name: e.rua, street_number: e.numero || "S/N", neighborhood: e.bairro, city: e.cidade, federal_unit: e.uf },
       },
-    }, `${codigo}-boleto-${valor}-${dia}`);
+    }, `${codigo}-boleto-${valor}-${Math.floor(Date.now() / 60_000)}`); // um minuto: segura o clique duplo sem repetir uma recusa antiga
+    if (r.status === "rejected") { console.error("[pagamento] boleto recusado", r.status_detail); return "recusado"; }
     const url = String(r.transaction_details?.external_resource_url ?? r.point_of_interaction?.transaction_data?.ticket_url ?? "");
     // se não reconhecer, diz só a situação, o site do endereço e os nomes dos campos
     if (!/^https:\/\/([\w-]+\.)*mercado(pago|libre|livre)\.com(\.br)?\//.test(url)) throw new Error(`resposta sem o boleto: ${r.status} ${r.status_detail} ${url.split("/")[2] ?? "sem endereço"} ${Object.keys(r.transaction_details ?? {}).join(",")}`.slice(0, 300));

@@ -654,7 +654,8 @@ function renderResumo() {
     el("div", { class: "l" }, el("span", {}, "Frete"), el("span", {}, "calculado pelo CEP")),
     el("div", { class: "l tot" }, el("span", {}, "Total sem o frete"), el("span", {}, emReais(c.total))),
     caixaDoCupom(c), loja.vendas.presente !== null && caixaDoPresente(),
-    el("div", { class: "barra-fim" }, el("p", {}, el("small", {}, "Total sem o frete"), el("strong", {}, emReais(c.total))), el("a", { class: "bt forte largo", href: "#finalizar" }, "Finalizar compra"))].filter(Boolean));
+    el("div", { class: "barra-fim" }, el("p", {}, el("small", {}, "Total sem o frete"), el("strong", {}, emReais(c.total))), el("a", { class: "bt forte largo", href: "#finalizar" }, "Finalizar compra")),
+    el("a", { class: "bt largo", href: "#modelos" }, "Adicionar outra caneca")].filter(Boolean));
 }
 
 function caixaDoCupom(c) {
@@ -705,7 +706,6 @@ function renderCarrinho() {
   $("#carrinho").replaceChildren(itens.length
     ? el("div", { class: "duas" },
       el("div", {}, el("h1", { tabindex: "-1" }, "Seu carrinho"), el("ul", { class: "itens" }, itens.map(linhaDoCarrinho)),
-        el("a", { class: "volta", href: "#modelos" }, "Adicionar outra caneca"),
         el("p", { class: "tent" }, guardaNoAparelho() ? "O carrinho fica guardado neste aparelho." : "Este navegador não guarda o carrinho: se fechar a página, ele se perde.")),
       el("aside", { class: "resumo", id: "resumo" }))
     : el("div", { class: "sec vazio" }, el("h1", { tabindex: "-1" }, "Seu carrinho está vazio"),
@@ -734,7 +734,7 @@ async function esperarLoja(destino) {
 }
 
 /** No celular: aba marcada, seta de voltar e nome da tela. */
-const NOMES_NO_TOPO = { personalizar: "Sua caneca", carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Meus pedidos", empresas: "Empresas e festas", mais: "Mais" };
+const NOMES_NO_TOPO = { personalizar: "Sua caneca", carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Minha conta", empresas: "Empresas e festas", mais: "Mais" };
 let posicao = -1; // quantas telas da loja ficaram para trás
 function marcarTela(tela, destino) {
   if (history.state?.posicao === undefined) history.replaceState({ posicao: posicao + 1 }, "");
@@ -766,7 +766,7 @@ function navegar() {
   if (id) { scrollTo(0, 0); abrirModelo(id); return; }
   fecharModelo();
   renderSacola();
-  document.title = { carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Meus pedidos", empresas: "Canecas para empresas e festas", mais: "Mais", pagina: PAGINAS[destino] }[tela]?.concat(" | Caneca Fácil") || titulo;
+  document.title = { carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Minha conta", empresas: "Canecas para empresas e festas", mais: "Mais", pagina: PAGINAS[destino] }[tela]?.concat(" | Caneca Fácil") || titulo;
   if (tela !== "inicio") {
     if (["carrinho", "finalizar"].includes(tela) && !precosDeHoje) { esperarPrecos(tela); return; }
     if (tela === "carrinho") renderCarrinho();

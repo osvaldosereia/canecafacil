@@ -237,17 +237,23 @@ html{scroll-padding-top:16px}
 @media(min-width:1600px){.grade{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(min-width:1000px) and (max-height:700px){.lateral{gap:8px}#categorias button{min-height:29px;padding-block:3px;font-size:14px}.ajuda-lado a{padding-block:2px;font-size:14px}}
 .fretes{display:grid;gap:8px;margin-top:14px}.opcao-frete{border:1.5px solid var(--linha);border-radius:12px;padding:12px 14px;cursor:pointer}.opcao-frete:has(:checked){border-color:var(--cor);box-shadow:inset 0 0 0 1px var(--cor)}.opcao-frete span{display:grid}.opcao-frete small{font-weight:400;color:var(--suave);font-size:14px}
-.pagar{margin:16px 0}.pagar .bt{display:block;text-align:center;max-width:420px}
-
-.pix{display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center}.pix img{background:#fff;border-radius:12px}.pix textarea{width:100%;font-size:12px}
-.cartao{width:100%;display:flex;flex-direction:column;gap:10px}.cartao>button{width:100%}
-.topo-pedido .numero{margin:0;font-weight:600;color:var(--suave)}.topo-pedido h1{margin:4px 0 8px}.topo-pedido:not(.novo):not(.cancelado) h1{color:#166534}.topo-pedido p{max-width:60ch}
-.cartao-pagar{border:2px solid var(--viva);border-radius:20px;padding:20px;max-width:520px;margin-top:20px;background:#fff}.cartao-pagar .pagar{margin:12px 0;display:flex;flex-direction:column;gap:10px}.cartao-pagar .pagar>*{width:100%;max-width:none;margin:0}
-.a-pagar{display:flex;justify-content:space-between;align-items:baseline;margin:0;font-size:18px}.a-pagar strong{font-size:28px}.seguro{margin:0;font-size:14px;color:var(--suave)}.destino{color:var(--suave)}
-.confianca{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:32px}.confianca>div{background:var(--pele);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.confianca h2{margin:0;font-size:18px}.confianca p{margin:0;font-size:15px}
-.guardar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:24px}.guardar p{flex-basis:100%;margin:0;color:var(--suave)}
-@media(max-width:700px){.pedido .etapas{margin:20px 0}.pedido .etapas li{padding-bottom:10px}}
-.formas{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}.formas legend{font-weight:700;margin-bottom:8px;padding:0}
-.formas .forma{display:flex;flex-direction:row;align-items:center;gap:12px;border:2px solid var(--linha);border-radius:14px;padding:12px 14px;margin:0;cursor:pointer}.forma:has(input:checked){border-color:var(--cor);background:var(--pele)}
-.forma input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--cor)}.forma svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--cor);stroke-width:1.8}.forma span{display:flex;flex-direction:column;text-align:left}.forma small{font-weight:400;color:var(--suave)}
-.painel-pagar>*{display:flex;flex-direction:column;gap:10px}.painel-pagar button,.painel-pagar .bt{width:100%;max-width:none;text-align:center}.painel-pagar p{margin:0}.boleto textarea{width:100%;font-size:13px}.pix ol{text-align:left;margin:0;padding-left:20px}.pagar .outra{text-align:center;font-size:14px}
+/* compra: finalizar, pedido e conta */
+.formas{display:grid;gap:10px}.forma{border:1.5px solid var(--linha);border-radius:14px;background:#fff}.forma:has(:checked){border-color:var(--cor);box-shadow:inset 0 0 0 1px var(--cor)}
+.forma>label{display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer}.forma input[type=radio]{width:20px;height:20px;min-height:0;margin:0;flex:none;accent-color:var(--cor)}
+.forma svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--cor);stroke-width:1.8}.forma span{display:grid;gap:2px}.forma strong{font-size:17px}
+.dentro-forma{padding:2px 14px 16px;display:grid;gap:12px}.dentro-forma>*{margin:0}.dentro-forma ol{padding-left:20px}.dentro-forma img{justify-self:center;background:#fff}.dentro-forma textarea{font-size:13px;overflow-wrap:anywhere}
+.bloco{border:1px solid var(--linha);border-radius:18px;padding:20px;margin-top:18px;display:grid;gap:14px}.bloco>*{margin:0}.bloco .etapas{margin:0}.pedido .bloco h2{font-size:20px}
+.botoes{display:flex;flex-wrap:wrap;gap:10px}
+.pedido .numero{font-weight:600;color:var(--suave)}.pedido h1{font-size:clamp(28px,3.4vw,40px);margin:4px 0 8px}
+.mini{list-style:none;margin:0;padding:0;display:grid;gap:12px}.mini li{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center}.mini img{width:72px;aspect-ratio:1;object-fit:contain;background:var(--sol);border-radius:10px}.mini small{display:block;color:var(--suave);overflow-wrap:anywhere}
+.voltar-carrinho{display:inline-block;font-weight:600;color:var(--cor);padding:8px 0}
+.conta{max-width:860px}.menu-conta{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px}.menu-conta [aria-pressed=true]{background:var(--tinta);border-color:var(--tinta);color:#fff}
+.form-conta{display:grid;gap:14px}.form-conta fieldset{padding:14px 0}.form-conta button{justify-self:start}
+.cartoes{list-style:none;margin:0;padding:0;display:grid;gap:12px}.cartao-pedido{border:1px solid var(--linha);border-radius:16px;padding:16px;display:grid;gap:10px}.cabeca{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.cabeca>span:not(.selo){color:var(--suave)}
+.selo{margin-left:auto;border-radius:99px;padding:4px 12px;font-size:14px;font-weight:600;background:#dcfce7;color:#166534}.selo.novo{background:#fef3c7;color:#854d0e}.selo.cancelado{background:var(--linha);color:var(--suave)}
+body:not([data-tela=inicio]) #categorias button[aria-current]{background:none;color:inherit;font-weight:500}
+@media(max-width:999px){.pedido .duas h1{display:block}}
+@media(max-width:820px){.duas>.resumo{order:0}.voltar-carrinho{display:none}.pedido .etapas li{padding-bottom:10px}.bloco{padding:16px}}
+/* na finalização some tudo o que distrai */
+@media(min-width:1000px){body.com-lateral[data-tela=finalizar]{padding-left:0}body[data-tela=finalizar] .lateral,body[data-tela=finalizar] header nav,body[data-tela=finalizar] .sacola,body[data-tela=finalizar] .aviso{display:none}body.com-lateral[data-tela=finalizar]>header{display:block}body[data-tela=finalizar] .dentro,body[data-tela=finalizar] #compra{max-width:1120px;margin-inline:auto}}
+.bloco .tent,.conta .tent,.pedido .resumo .tent{text-align:left}.cartao-pedido details{border:0;padding:0}.cartao-pedido summary{font-size:15px;padding:4px 0}

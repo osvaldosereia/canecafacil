@@ -8,6 +8,7 @@ import { preencherComAConta } from "./conta.js";
 import { prazoEscrito } from "./frete.js";
 import { blobParaBase64, prepararInspiracao } from "./lib/imagem.js";
 import { medir } from "./medir.js";
+import { chegarCom, emAnalise, escolherForma, formularioDoCartao, pagamentoDoPedido, pagarCartao } from "./pagar.js";
 import { conta, cupomAtual, guardarCupom, guardarPresente, loja, presenteAtual } from "./sacola.js";
 import { ETAPAS, MAX_ARTES, SITUACOES, UFS, conferirDados } from "./pedido.js";
 
@@ -32,12 +33,23 @@ export function telaFinalizar(tela) {
   const { quantas, total } = c;
   medir("finalizar", itens, { total });
   const erro = el("p", { class: "erro", role: "alert", hidden: true });
-  const botao = el("button", { class: "forte largo", type: "submit" }, "Fazer pedido");
+  const botao = el("button", { class: "forte largo", type: "submit" }, "Concluir compra");
   // frete: enquanto a loja não tiver o Melhor Envio ligado, fica "a calcular"
   const fretes = el("div", { class: "fretes", role: "radiogroup", "aria-label": "Forma de envio", "aria-live": "polite" });
   const valorFrete = el("span", {}), rotuloTotal = [el("span", {}), el("small", {})], valorTotal = [el("span", {}), el("strong", {})];
   let escolha = null, cotado = "";
-  const comoPagar = el("p", {}, "Depois do pedido, combinamos o pagamento com você pelo WhatsApp.");
+  // pagamento: escolhido aqui; sem frete calculado ou sem o Mercado Pago, a equipe combina
+  let cartao = null;
+  const combinar = el("p", { hidden: Boolean(loja.pagamento) }, "Depois do pedido, combinamos o pagamento com você pelo WhatsApp.");
+  const formas = loja.pagamento && escolherForma({
+    pix: (caixa) => caixa.append(el("p", {}, "O código Pix aparece assim que você concluir a compra.")),
+    cartao: (caixa) => {
+      if (loja.pagamento.cartao) cartao = formularioDoCartao(caixa, loja.pagamento.cartao, total);
+      else caixa.append(el("p", {}, "Você paga no Mercado Pago assim que concluir a compra."));
+    },
+    boleto: (caixa) => caixa.append(el("p", {}, "O boleto aparece assim que você concluir a compra e vence em 3 dias.")),
+  }, "pix");
+  const pagavel = (sim) => { if (formas) { formas.no.hidden = !sim; combinar.hidden = sim; } };
   const mostrarTotal = () => {
     const valor = escolha ? escolha.valor : null;
     valorFrete.textContent = frete(valor);
@@ -54,35 +66,35 @@ export function telaFinalizar(tela) {
     if (numeros.length !== 8) return;
     const r = await pedir({ acao: "frete", cep: numeros, quantas }).catch(() => ({ opcoes: [] }));
     if (numeros !== cotado) return;
-    if (r.pagamento) comoPagar.textContent = "No próximo passo você paga com Pix, cartão ou boleto, aqui mesmo no site. O pagamento é processado pelo Mercado Pago.";
     const opcoes = (r.opcoes ?? []).map((o) => ({ ...o, valor: o.preco }));
     escolha = opcoes[0] ?? null;
+    pagavel(Boolean(escolha));
     fretes.replaceChildren(...opcoes.map((o, i) => el("label", { class: "check opcao-frete" },
       el("input", { type: "radio", name: "envio", value: o.id, checked: i === 0, onchange: () => { escolha = o; mostrarTotal(); } }),
       el("span", {}, el("strong", {}, `${o.nome}: ${frete(o.valor)}`), el("small", {}, o.detalhe ?? prazoEscrito(o.prazo))))),
     ...(r.opcoes && !opcoes.length ? [el("p", { class: "tent" }, "Não consegui calcular o frete agora. Ele fica a combinar.")] : []));
     mostrarTotal();
   };
-  const form = el("form", { class: "duas", novalidate: true, oninput: (e) => { if (e.target.hasAttribute("aria-invalid")) { e.target.removeAttribute("aria-invalid"); erro.hidden = true; } }, onsubmit: (e) => { e.preventDefault(); enviar(form, itens, erro, botao, () => escolha, () => cotar(form.cep.value, true)); }, onchange: () => lembrarCarrinho(form, itens, total) },
+  const form = el("form", { class: "duas", novalidate: true, oninput: (e) => { if (e.target.hasAttribute("aria-invalid")) { e.target.removeAttribute("aria-invalid"); erro.hidden = true; } }, onsubmit: (e) => { e.preventDefault(); enviar(form, itens, erro, botao, () => escolha, () => cotar(form.cep.value, true), formas && !formas.no.hidden ? { forma: formas.atual(), cartao: formas.atual() === "cartao" ? cartao : null } : null); }, onchange: () => lembrarCarrinho(form, itens, total) },
     el("div", {},
-      el("h1", { tabindex: "-1" }, "Finalizar compra"),
-      el("fieldset", {}, el("legend", {}, "Seus dados"), el("div", { class: "g2" },
+      el("a", { class: "voltar-carrinho", href: "#carrinho" }, "Voltar ao carrinho"), el("h1", { tabindex: "-1" }, "Finalizar compra"),
+      el("fieldset", {}, el("legend", {}, "1. Seus dados"), el("div", { class: "g2" },
         campo("nome", "Nome completo", { autocomplete: "name", maxlength: 100 }), campo("cpf", "CPF", { inputmode: "numeric", placeholder: "000.000.000-00", maxlength: 14 }),
         campo("whatsapp", "WhatsApp", { type: "tel", autocomplete: "tel-national", placeholder: "(00) 00000-0000", maxlength: 20 }),
         campo("email", "E-mail", { type: "email", autocomplete: "email", maxlength: 120 })),
-        el("label", { class: "check aviso-lembrete" }, el("input", { type: "checkbox", name: "sem_lembrete" }), "Se você parar no meio, guardamos o seu contato por até 30 dias para mandar um lembrete. Marque aqui se não quiser.")),
-      el("fieldset", {}, el("legend", {}, "Entrega"), el("div", { class: "g2" },
+        el("label", { class: "check aviso-lembrete" }, el("input", { type: "checkbox", name: "sem_lembrete" }), "Não quero lembrete. Sem marcar, se eu parar no meio, meu contato fica guardado por até 30 dias para a loja me lembrar.")),
+      el("fieldset", {}, el("legend", {}, "2. Entrega"), el("div", { class: "g2" },
         campo("cep", "CEP", { inputmode: "numeric", autocomplete: "postal-code", placeholder: "00000-000", maxlength: 10, oninput: () => { buscarCep(form); cotar(form.cep.value); } }),
         campo("rua", "Rua", { autocomplete: "address-line1", maxlength: 120 }), campo("numero", "Número", { maxlength: 20 }),
         campo("complemento", "Complemento (opcional)", { maxlength: 80 }), campo("bairro", "Bairro", { maxlength: 80 }),
         campo("cidade", "Cidade", { autocomplete: "address-level2", maxlength: 80 }),
         el("label", {}, "Estado", el("select", { name: "uf", autocomplete: "address-level1" }, el("option", { value: "" }, "Escolha"), UFS.map((u) => el("option", {}, u))))), fretes),
-      el("fieldset", {}, el("legend", {}, "Pagamento"), comoPagar)),
+      el("fieldset", {}, el("legend", {}, "3. Pagamento"), formas && formas.no, combinar)),
     el("aside", { class: "resumo" }, el("h2", {}, "Resumo"),
       itens.map((i) => linha(`${i.qtd} × ${i.titulo}`, emReais(resumir([i]).total))),
       c.desconto > 0 && linha(c.motivo, `− ${emReais(c.desconto)}`), presenteAtual() && linha("Embalagem de presente", c.embalagem ? emReais(c.embalagem) : "Grátis"),
       el("div", { class: "l" }, el("span", {}, "Frete"), valorFrete), el("div", { class: "l tot" }, rotuloTotal[0], valorTotal[0]),
-      erro, el("div", { class: "barra-fim" }, el("p", {}, rotuloTotal[1], valorTotal[1]), botao), el("p", { class: "tent" }, `Seus dados são usados só para produzir e entregar ${quantas === 1 ? "a caneca" : "as canecas"}.`)));
+      erro, el("div", { class: "barra-fim" }, el("p", {}, rotuloTotal[1], valorTotal[1]), botao), el("p", { class: "tent" }, "Pagamento processado pelo Mercado Pago. Não guardamos os dados do cartão.")));
   if (itens.length > MAX_ARTES) {
     botao.disabled = true;
     erro.hidden = false;
@@ -105,7 +117,7 @@ function lembrarCarrinho(form, itens, total) {
   pedir({ acao: "carrinho", aparelho, ...corpo }).catch(() => {});
 }
 
-async function enviar(form, itens, erro, botao, freteEscolhido, cotarDeNovo) {
+async function enviar(form, itens, erro, botao, freteEscolhido, cotarDeNovo, pagamento) {
   const dados = Object.fromEntries(new FormData(form));
   const problema = conferirDados(dados);
   for (const c of form.querySelectorAll("[name]")) if (c.name === problema.campo) c.setAttribute("aria-invalid", "true"); else c.removeAttribute("aria-invalid");
@@ -113,8 +125,11 @@ async function enviar(form, itens, erro, botao, freteEscolhido, cotarDeNovo) {
   erro.textContent = problema.erro;
   if (problema.erro) { form[problema.campo].focus(); recado(problema.erro); return; }
   botao.disabled = true;
-  botao.textContent = "Enviando as artes…";
+  botao.textContent = "Concluindo…";
   try {
+    // os dados do cartão são conferidos antes de criar o pedido
+    const cartao = pagamento?.cartao ? await pagamento.cartao.dados() : null;
+    if (pagamento?.cartao && !cartao) throw new Error("Confira os dados do cartão.");
     const { id, numero, email } = await pedir({
       acao: "pedir", aparelho, dados, total: conta(itens).total, frete: freteEscolhido() && { id: freteEscolhido().id, valor: freteEscolhido().valor }, cupom: cupomAtual()?.codigo, presente: presenteAtual(),
       itens: await Promise.all(itens.map(async (i) => ({
@@ -127,6 +142,12 @@ async function enviar(form, itens, erro, botao, freteEscolhido, cotarDeNovo) {
     guardarCupom(null);
     guardarPresente(null);
     for (const i of itens) { i.qtd = 0; await guardar(i); }
+    let aviso;
+    if (cartao) {
+      const r = await pagarCartao(id, cartao).catch((e) => ({ aviso: e.message }));
+      aviso = r.aviso;
+    }
+    if (pagamento) chegarCom({ id, forma: pagamento.forma, aviso });
     location.replace(`#pedido/${id}`);
     if (email) setTimeout(recado, 300, "Enviamos a confirmação para o seu e-mail."); // depois da troca de tela, que limpa o recado
   } catch (e) {
@@ -134,7 +155,7 @@ async function enviar(form, itens, erro, botao, freteEscolhido, cotarDeNovo) {
     erro.hidden = false;
     erro.textContent = e.message + ([404, 410].includes(e.status) && cupomAtual() ? " Tire o cupom no carrinho e finalize de novo." : "");
     botao.disabled = false;
-    botao.textContent = "Fazer pedido";
+    botao.textContent = "Concluir compra";
     erro.scrollIntoView({ block: "center" });
     recado(erro.textContent);
   }
@@ -151,149 +172,21 @@ function etapas(p, propria) {
     SITUACOES[s].cliente, el("small", {}, i <= atual && datas[s] ? quando(datas[s]) : s === "enviado" && i > atual ? (propria ? "entrega nossa" : "com código de rastreio") : ""))));
 }
 
-const ICONES = {
-  pix: "M12 3l9 9-9 9-9-9zM8 8l4 4 4-4M8 16l4-4 4 4",
-  cartao: "M3 6h18v12H3zM3 10h18M6 15h4",
-  boleto: "M4 6v12M7 6v12M11 6v12M14 6v12M16 6v12M20 6v12",
-};
-const icone = (nome) => {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
-  const traco = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  traco.setAttribute("d", ICONES[nome]);
-  svg.append(traco);
-  return svg;
-};
-const copiar = async (texto, aviso) => {
-  try { await navigator.clipboard.writeText(texto); recado(aviso); } catch { recado("Selecione o código e copie."); }
-};
-
-/** Escolhe a forma e paga aqui mesmo: Pix, cartão ou boleto. */
-function pagamentoDoPedido(tela, id, p) {
-  const caixa = el("div", { class: "pagar" });
-  const formas = [
-    p.pix && ["pix", "Pix", "Aprovação na hora", () => painelPix(tela, id)],
-    p.cartao ? ["cartao", "Cartão de crédito ou débito", "À vista", () => cartaoAqui(tela, id, p)]
-      : p.pagar && ["cartao", "Cartão de crédito", "No ambiente do Mercado Pago", () => el("a", { class: "bt forte", href: p.pagar }, "Continuar para o Mercado Pago")],
-    p.boleto && ["boleto", "Boleto bancário", "Confirmação em até 3 dias úteis", () => painelBoleto(id, p.boleto === true ? null : p.boleto)],
-  ].filter(Boolean);
-  const paineis = new Map(); // montado só quando escolhido, e guardado: trocar de forma não perde o código
-  const area = el("div", { class: "painel-pagar" });
-  const escolher = (nome, montar) => {
-    if (!paineis.has(nome)) paineis.set(nome, montar());
-    area.replaceChildren(paineis.get(nome));
-  };
-  const inicial = p.boleto?.url ? formas.findIndex((f) => f[0] === "boleto") : 0;
-  caixa.append(el("fieldset", { class: "formas" }, el("legend", {}, "Como você quer pagar?"), formas.map(([nome, titulo, detalhe, montar], i) =>
-    el("label", { class: "forma" }, el("input", { type: "radio", name: "forma", value: nome, checked: i === inicial, onchange: () => escolher(nome, montar) }),
-      icone(nome), el("span", {}, el("strong", {}, titulo), el("small", {}, detalhe))))), area);
-  if (formas[inicial]) escolher(formas[inicial][0], formas[inicial][3]);
-  if (p.pagar && p.cartao) caixa.append(el("a", { class: "outra", href: p.pagar }, "Pagar com saldo do Mercado Pago"));
-  return caixa;
-}
-
-function painelPix(tela, id) {
-  const painel = el("div", {});
-  const erro = el("p", { class: "erro", role: "alert", hidden: true });
-  const botao = el("button", { type: "button", class: "forte largo", onclick: async () => {
-    botao.disabled = true;
-    erro.hidden = true;
-    try {
-      const pix = await pedir({ acao: "pix", id });
-      painel.replaceChildren(el("div", { class: "pix" },
-        el("img", { src: `data:image/png;base64,${pix.imagem}`, alt: "QR code do Pix", width: 220, height: 220 }),
-        el("ol", {}, el("li", {}, "Abra o app do seu banco e escolha Pix."), el("li", {}, "Leia o QR code ou use o copia e cola."), el("li", {}, "Pronto: esta página se atualiza sozinha.")),
-        el("button", { type: "button", class: "forte largo", onclick: () => copiar(pix.copia, "Código Pix copiado.") }, "Copiar código Pix"),
-        el("textarea", { readonly: true, rows: 3, "aria-label": "Código Pix copia e cola" }, pix.copia)));
-      esperarPagamento(tela, id, 120);
-    } catch (e) { erro.hidden = false; erro.textContent = e.message; botao.disabled = false; }
-  } }, "Gerar código Pix");
-  painel.append(botao, erro);
-  return painel;
-}
-
-function painelBoleto(id, pronto) {
-  const painel = el("div", { class: "boleto" });
-  const mostrar = (b) => painel.replaceChildren(...[
-    el("p", { role: "status" }, `Boleto gerado. Pague até ${new Date(b.vence).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}, no app do banco ou na lotérica.`),
-    el("a", { class: "bt forte", href: b.url, target: "_blank", rel: "noopener" }, "Abrir o boleto"),
-    b.linha && el("button", { type: "button", onclick: () => copiar(b.linha, "Código do boleto copiado.") }, "Copiar código de barras"),
-    b.linha && el("textarea", { readonly: true, rows: 2, "aria-label": "Código de barras do boleto" }, b.linha),
-    el("p", { class: "tent" }, "A produção começa quando o banco confirmar o pagamento.")].filter(Boolean));
-  if (pronto) { mostrar(pronto); return painel; }
-  const erro = el("p", { class: "erro", role: "alert", hidden: true });
-  const botao = el("button", { type: "button", class: "forte largo", onclick: async () => {
-    botao.disabled = true;
-    erro.hidden = true;
-    try { mostrar(await pedir({ acao: "boleto", id })); }
-    catch (e) { erro.hidden = false; erro.textContent = e.message; botao.disabled = false; }
-  } }, "Gerar boleto");
-  painel.append(botao, erro);
-  return painel;
-}
-
-let sdk; // o código do Mercado Pago só é baixado quando alguém escolhe cartão
-const carregarSdk = () => (sdk ??= new Promise((ok, falha) => {
-  const s = el("script", { src: "https://sdk.mercadopago.com/js/v2" });
-  s.onload = ok;
-  s.onerror = () => { sdk = null; s.remove(); falha(new Error("sem o formulário")); };
-  document.head.append(s);
-}));
-
-/** O formulário de cartão é do Mercado Pago: o número não passa pela loja, só um código de uso único. */
-function cartaoAqui(tela, id, p) {
-  const area = el("div", { class: "cartao" });
-  const aviso = el("p", { class: "erro", role: "alert", hidden: true });
-  const forma = el("div", { id: "cartao-mp" });
-  const avisar = (t) => { aviso.hidden = false; aviso.textContent = t; };
-  const outro = () => p.pagar && el("a", { class: "bt largo", href: p.pagar }, "Pagar no Mercado Pago");
-  const carregando = el("p", { class: "tent", role: "status" }, "Abrindo o formulário seguro…");
-  const abrir = async () => {
-    let form;
-    const montar = async () => {
-      form?.unmount();
-      form = await new window.MercadoPago(p.cartao, { locale: "pt-BR" }).bricks().create("cardPayment", "cartao-mp", {
-        initialization: { amount: (p.total + p.frete) / 100 },
-        customization: { paymentMethods: { maxInstallments: 1 } },
-        callbacks: {
-          onReady: () => {},
-          onError: (e) => console.error(e),
-          onSubmit: async (dados) => {
-            aviso.hidden = true;
-            try {
-              const r = await pedir({ acao: "cartao", id, cartao: dados });
-              if (r.situacao === "recusado") { avisar(r.aviso); await montar(); return; } // o código do cartão só vale uma vez
-              form.unmount();
-              forma.replaceChildren(el("p", { role: "status" }, r.situacao === "aprovado" ? "Pagamento aprovado! Atualizando…" : "Pagamento em análise. Esta página se atualiza sozinha; não pague de novo."));
-              esperarPagamento(tela, id, 120);
-            } catch (e) { avisar(e.message); await montar(); }
-          },
-        },
-      });
-    };
-    try {
-      await carregarSdk();
-      await montar();
-      carregando.remove();
-    } catch { carregando.remove(); avisar("Não consegui abrir o formulário do cartão."); const link = outro(); if (link) area.append(link); }
-  };
-  area.append(carregando, forma, aviso);
-  setTimeout(abrir); // o formulário precisa que a caixa já esteja na página
-  return area;
-}
-
+let espera; // uma conferência por vez
 /** Confere de 5 em 5 segundos, por até 10 minutos, enquanto a pessoa estiver na página. */
-function esperarPagamento(tela, id, vezes) {
-  setTimeout(async () => {
+function esperarPagamento(tela, id, vezes = 120) {
+  clearTimeout(espera);
+  espera = setTimeout(async () => {
     if (location.hash !== `#pedido/${id}`) return;
     const p = await pedir({ acao: "acompanhar", id }).catch(() => null);
-    if (p && p.situacao !== "novo") { telaPedido(tela, id); recado("Pagamento aprovado!"); }
+    if (location.hash !== `#pedido/${id}`) return;
+    if (p && p.situacao !== "novo") telaPedido(tela, id);
     else if (vezes > 1) esperarPagamento(tela, id, vezes - 1);
   }, 5000);
 }
 
 export async function telaPedido(tela, id) {
+  clearTimeout(espera);
   tela.replaceChildren(el("p", { class: "sec" }, "Abrindo o pedido…"));
   let p;
   try { p = await pedir({ acao: "acompanhar", id }); }
@@ -302,61 +195,57 @@ export async function telaPedido(tela, id) {
     return;
   }
   if (location.hash !== `#pedido/${id}`) return;
-  const pode = p.pix || p.pagar;
-  const total = emReais(p.total + (p.frete || 0));
+  if (p.situacao === "novo" && emAnalise.has(id)) p.emAnalise = true;
+  const pagar = (p.pix || p.pagar) && !p.emAnalise;
   const propria = p.extras.frete?.id === 9001;
-  const [titulo, frase] = situacaoEscrita(p, pode, propria);
-  tela.replaceChildren(el("div", { class: "sec pedido" },
-    el("div", { class: `topo-pedido ${p.situacao}` },
-      el("p", { class: "numero" }, `Pedido ${p.numero}`),
-      el("h1", { tabindex: "-1" }, titulo),
-      el("p", {}, `${p.nome}, ${frase}`)),
-    pode && el("section", { class: "cartao-pagar", "aria-label": "Pagamento" },
-      el("p", { class: "a-pagar" }, el("span", {}, "Total a pagar"), el("strong", {}, total)),
-      pagamentoDoPedido(tela, id, p),
-      el("p", { class: "seguro" }, "Pagamento processado pelo Mercado Pago. A Caneca Fácil não vê nem guarda os dados do seu cartão.")),
-    etapas(p, propria),
-    p.rastreio && el("p", { class: "alerta" }, "Código de rastreio: ", el("strong", {}, p.rastreio), " ", el("a", { href: `https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(p.rastreio)}`, target: "_blank", rel: "noopener" }, "Rastrear o envio")),
-    el("div", { class: "duas" },
-      el("div", {}, el("ul", { class: "itens" }, p.itens.map((i) => el("li", { class: "item" }, el("img", { src: i.imagem, alt: "" }),
-        el("div", {}, el("h2", {}, `${i.qtd} × ${i.titulo}`), i.resumo.map((r) => el("p", {}, r)))))),
-        el("p", { class: "destino" }, `Entrega em ${p.destino}`)),
-      el("aside", { class: "resumo" }, el("h2", {}, "Valores"), linha("Canecas", emReais(p.extras.subtotal ?? p.total)),
-        p.extras.desconto > 0 && linha(p.extras.motivo, `− ${emReais(p.extras.desconto)}`), p.extras.presente && linha("Embalagem de presente", p.extras.presente.valor ? emReais(p.extras.presente.valor) : "Grátis"), linha(p.extras.frete ? `Frete (${p.extras.frete.nome})` : "Frete", frete(p.frete)),
-        linha(p.frete === null ? "Total sem o frete" : "Total", total, true))),
-    p.situacao === "entregue" && avaliacoes(id, p),
-    confianca(p.numero),
-    el("div", { class: "guardar" }, el("p", {}, "Guarde o link desta página para acompanhar o pedido."),
-      el("button", { type: "button", onclick: async () => {
-        try { await navigator.clipboard.writeText(location.href); recado("Link copiado."); } catch { recado("Copie o endereço lá em cima, na barra do navegador."); }
-      } }, "Copiar link do pedido"), el("a", { class: "bt", href: "#pedidos" }, "Meus pedidos"))));
+  const [titulo, frase] = situacaoEscrita(p, pagar, propria);
+  const resumo = el("aside", { class: "resumo" }, el("h2", {}, "Resumo"),
+    el("ul", { class: "mini" }, p.itens.map((i) => el("li", {}, el("img", { src: i.imagem, alt: "" }), el("div", {}, el("strong", {}, `${i.qtd} × ${i.titulo}`), i.resumo.map((r) => el("small", {}, r)))))),
+    linha("Canecas", emReais(p.extras.subtotal ?? p.total)),
+    p.extras.desconto > 0 && linha(p.extras.motivo, `− ${emReais(p.extras.desconto)}`),
+    p.extras.presente && linha("Embalagem de presente", p.extras.presente.valor ? emReais(p.extras.presente.valor) : "Grátis"),
+    linha("Frete", frete(p.frete)), linha(p.frete === null ? "Total sem o frete" : "Total", emReais(p.total + (p.frete || 0)), true),
+    el("p", { class: "tent" }, `${p.extras.frete ? `${p.extras.frete.nome}. ` : ""}Entrega em ${p.destino}.`));
+  tela.replaceChildren(el("div", { class: "sec pedido" }, el("div", { class: "duas" },
+    el("div", {},
+      el("p", { class: "numero" }, `Pedido ${p.numero}`), el("h1", { tabindex: "-1" }, titulo), el("p", { class: "frase" }, frase),
+      pagar && el("section", { class: "bloco", "aria-label": "Pagamento" }, el("h2", {}, "Pagamento"),
+        pagamentoDoPedido(id, p, { atualizar: () => telaPedido(tela, id), esperar: () => esperarPagamento(tela, id) }),
+        el("p", { class: "tent" }, "Pagamento processado pelo Mercado Pago. Não guardamos os dados do cartão.")),
+      el("section", { class: "bloco" }, el("h2", {}, "Acompanhe"),
+        p.rastreio && el("p", { class: "alerta" }, "Código de rastreio: ", el("strong", {}, p.rastreio), " ", el("a", { href: `https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(p.rastreio)}`, target: "_blank", rel: "noopener" }, "Rastrear o envio")),
+        etapas(p, propria)),
+      p.situacao === "entregue" && avaliacoes(id, p),
+      ajuda(p.numero)),
+    resumo)));
+  if (p.emAnalise) esperarPagamento(tela, id);
   $("h1", tela).focus({ preventScroll: true });
 }
 
 /** Em uma olhada: em que pé está e o que acontece agora. */
-function situacaoEscrita(p, pode, propria) {
+function situacaoEscrita(p, pagar, propria) {
   const prazo = loja.vendas.prazo ? ` Prazo de produção: ${loja.vendas.prazo}.` : "";
+  if (p.emAnalise) return ["Pagamento em análise", "O banco está conferindo o cartão. Não pague de novo: esta página se atualiza sozinha."];
   return {
-    novo: pode ? ["Falta só o pagamento", `recebemos o seu pedido. Assim que o pagamento for confirmado, começamos a produzir.${prazo}`]
-      : ["Recebemos o seu pedido", "vamos combinar o pagamento com você pelo WhatsApp."],
-    pago: ["Pagamento confirmado", `está tudo certo. A sua caneca entra em produção.${prazo} Avisamos você por e-mail.`],
-    produzido: ["Sua caneca está pronta", propria ? "o próximo passo é a entrega." : "o próximo passo é o envio."],
-    enviado: ["Seu pedido está a caminho", propria ? "a sua caneca saiu para entrega." : "acompanhe a entrega pelo código de rastreio."],
-    entregue: ["Pedido entregue", "esperamos que você goste. Bom café!"],
-    cancelado: ["Pedido cancelado", "se você já tinha pago, fale com a gente."],
+    novo: pagar ? ["Falta só o pagamento", `Começamos a produzir assim que o pagamento for confirmado.${prazo}`]
+      : ["Recebemos o seu pedido", "Vamos combinar o pagamento com você pelo WhatsApp."],
+    pago: ["Pagamento confirmado", `A sua caneca entrou em produção.${prazo}`],
+    produzido: ["Sua caneca está pronta", propria ? "O próximo passo é a entrega." : "O próximo passo é o envio."],
+    enviado: ["Seu pedido está a caminho", propria ? "A sua caneca saiu para entrega." : "Acompanhe pelo código de rastreio."],
+    entregue: ["Pedido entregue", "Esperamos que você goste. Bom café!"],
+    cancelado: ["Pedido cancelado", "Se você já tinha pago, fale com a gente."],
   }[p.situacao];
 }
 
-/** Quem vende, o que garante e como falar: só o que a loja cumpre. */
-function confianca(numero) {
+function ajuda(numero) {
   const c = loja.contato;
-  const cnpj = c?.documento?.length === 14 ? `CNPJ ${c.documento.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5")}` : "";
   const zap = c?.telefone && `https://wa.me/55${c.telefone.replace(/^55(?=\d{10,11}$)/, "")}?text=${encodeURIComponent(`Olá! Quero falar sobre o pedido ${numero}.`)}`;
-  return el("section", { class: "confianca", "aria-label": "Compra com segurança" },
-    el("div", {}, el("h2", {}, "Garantia"), el("p", {}, "Chegou quebrada, com defeito ou diferente da arte aprovada? Fazemos outra sem custo ou devolvemos o dinheiro."), el("a", { href: "#trocas" }, "Trocas e devoluções")),
-    c && el("div", {}, el("h2", {}, "Fale com a gente"), el("p", {}, "Dúvida sobre o pedido? É só chamar."),
-      zap && el("a", { class: "bt", href: zap, target: "_blank", rel: "noopener" }, "Chamar no WhatsApp"), c.email && el("a", { href: `mailto:${c.email}` }, c.email)),
-    c && el("div", {}, el("h2", {}, "Quem vende"), el("p", {}, c.nome), cnpj && el("p", {}, cnpj), el("p", {}, c.endereco)));
+  return el("section", { class: "bloco" }, el("h2", {}, "Precisa de ajuda?"),
+    el("p", {}, "Se a caneca chegar quebrada, com defeito ou diferente da arte aprovada, fazemos outra sem custo ou devolvemos o dinheiro. ", el("a", { href: "#trocas" }, "Trocas e devoluções")),
+    el("div", { class: "botoes" }, zap && el("a", { class: "bt", href: zap, target: "_blank", rel: "noopener" }, "Chamar no WhatsApp"),
+      el("button", { type: "button", onclick: async () => {
+        try { await navigator.clipboard.writeText(location.href); recado("Link copiado."); } catch { recado("Copie o endereço lá em cima, na barra do navegador."); }
+      } }, "Copiar link do pedido"), el("a", { class: "bt", href: "#pedidos" }, "Minha conta")));
 }
 
 // ---------- avaliar ----------

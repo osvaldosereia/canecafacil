@@ -3,10 +3,11 @@ import { itensDoCarrinho } from "./carrinho.js";
 import { lembrar } from "./base.js";
 import { calcular, normalizarVendas } from "./ofertas.js";
 
-export const loja = { vendas: normalizarVendas(null), contato: null, avaliacoes: [] };
+export const loja = { vendas: normalizarVendas(null), contato: null, pagamento: null, avaliacoes: [] };
 export function receberDados(r) {
   loja.vendas = normalizarVendas(r.vendas);
   loja.contato = r.contato ?? null;
+  loja.pagamento = r.pagamento ?? null; // { cartao: chave pública } quando dá para pagar no site
   loja.avaliacoes = Array.isArray(r.avaliacoes) ? r.avaliacoes : [];
 }
 

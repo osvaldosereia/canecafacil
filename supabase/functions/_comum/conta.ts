@@ -58,8 +58,10 @@ async function logado(pedido: Record<string, unknown>) {
 
 async function ver(pedido: Record<string, unknown>) {
   const { c } = await logado(pedido);
-  const pedidos = await pedidosDe(c.email, "id,numero,criado_em,situacao,total,frete,rastreio,endereco");
-  return { email: c.email, dados: c.dados, pedidos: pedidos.map((p: { situacao: string }) => ({ ...p, podeCorrigir: PODE_CORRIGIR.includes(p.situacao) })) };
+  const pedidos = await pedidosDe(c.email, "id,numero,criado_em,situacao,total,frete,rastreio,endereco,itens");
+  // quem nunca salvou os dados vê os do último pedido
+  const [ultimo] = c.dados ? [] : await banco(`caneca_facil_pedidos?select=cliente,endereco&cliente->>email=eq.${encodeURIComponent(c.email)}&order=criado_em.desc&limit=1`);
+  return { email: c.email, dados: c.dados ?? (ultimo ? { ...ultimo.cliente, ...ultimo.endereco } : null), pedidos: pedidos.map(({ itens, ...p }: { situacao: string; itens?: Array<{ qtd: number; titulo: string }> }) => ({ ...p, itens: (itens ?? []).map((i) => `${i.qtd} × ${i.titulo}`), podeCorrigir: PODE_CORRIGIR.includes(p.situacao) })) };
 }
 
 async function salvar(pedido: Record<string, unknown>) {
