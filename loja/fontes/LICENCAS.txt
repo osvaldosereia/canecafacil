@@ -1,0 +1,5 @@
+
+Figtree e Fredoka
+SIL Open Font License 1.1: https://openfontlicense.org
+Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
+Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)

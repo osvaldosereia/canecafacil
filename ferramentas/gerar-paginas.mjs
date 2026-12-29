@@ -72,7 +72,8 @@ ${fechada ? '<meta name="robots" content="noindex">\n' : ""}<link rel="canonical
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icone.svg">
 <link rel="apple-touch-icon" href="/icone-180.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="preload" href="/fontes/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fontes/fredoka.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/estilo.css?v=${versao}">
 <script type="application/ld+json">${JSON.stringify(produto).replaceAll("<", "\\u003c")}</script>
 <script type="module" src="/pagina-caneca.js?v=${versao}"></script>
@@ -90,6 +91,32 @@ ${fechada ? '<div class="aviso"><div class="dentro"><span>Loja em teste: os pedi
 </html>
 `;
 }
+
+// ---------- a página inicial já sai com as primeiras canecas, os filtros e as categorias ----------
+// loja.js refaz tudo com a lista do momento, no mesmo desenho: assim a página aparece cheia e não pula.
+const { filtrosComCaneca } = await import(new URL("lib/vitrine.js", saida));
+const { categoriasDe } = await import(new URL("lib/categorias.js", saida));
+const CORES = JSON.parse(/const CORES = (\[.*?\]);/.exec(await readFile(new URL("loja.js", saida), "utf8"))[1]);
+const categorias = [...new Set(modelos.flatMap(categoriasDe))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+const primeiras = modelos.slice(0, 12).map((m, i) => {
+  const troca = [...new Set(m.personalizar.map((c) => c.rotulo.toLowerCase()))].join(", ");
+  return `<a class="card" href="#modelo/${seguro(m.id)}"><span class="f" style="background:${CORES[i % CORES.length]}"><img loading="lazy" src="${seguro(arquivo(fotoDa(m)))}" alt="Caneca ${seguro(m.titulo)}" width="560" height="560"></span><h3>${seguro(m.titulo)}</h3><span class="t">${troca ? `Troque: ${seguro(troca)}` : "Arte pronta"}</span><strong>${emReais(m.preco)}</strong></a>`;
+}).join("");
+const botoes = (lista, ligado) => lista.map((t, i) => `<button type="button" ${ligado(i)}>${t}</button>`).join("");
+const chips = filtrosComCaneca(modelos, dados.filtros ?? [], dados.vendidas ?? []).map((f) => seguro(f.nome));
+const trocas = [
+  [/(id="grade">)<p class="vazio">.*?<\/p>/, primeiras],
+  [/(id="quantos"[^>]*>)/, `${modelos.length} canecas`],
+  [/(id="filtros"[^>]*>)/, chips.length ? botoes(["Todas", ...chips], (i) => `aria-pressed="${i === 0}"`) : ""],
+  [/(id="categorias">)/, categorias.length ? botoes(["", ...categorias].map((c) => `<span>${seguro(c) || "Todas as canecas"}</span><small>${c ? modelos.filter((m) => categoriasDe(m).includes(c)).length : modelos.length}</small>`), (i) => (i ? "" : 'aria-current="true"')) : ""],
+];
+let cheia = inicio;
+for (const [onde, conteudo] of modelos.length ? trocas : []) {
+  if (!onde.test(cheia)) throw new Error(`loja/index.html mudou: não achei ${onde}`);
+  cheia = cheia.replace(onde, (_, antes) => antes + conteudo);
+}
+if (categorias.length > 1) cheia = cheia.replace(/(<select id="categoria" aria-label="Categoria") hidden>/, "$1><option>Todas as categorias</option>");
+await writeFile(new URL("index.html", saida), cheia);
 
 const itens = [];
 let semFoto = 0;

@@ -119,6 +119,7 @@ function cartao(m) {
 }
 
 const POR_VEZ = 24;
+let achados = [];
 let visiveis = POR_VEZ;
 let filtroVisto = "|";
 
@@ -165,23 +166,32 @@ function renderVitrine() {
   renderCategorias(categorias);
   renderFiltros();
   olheiro.disconnect();
-  const achados = filtrarItens(filtrarVitrine(modelos, marcados, vendidas), { busca, categoria });
+  achados = filtrarItens(filtrarVitrine(modelos, marcados, vendidas), { busca, categoria });
   const filtro = `${categoria}|${busca}|${marcados.map((f) => f.id)}`;
-  if (filtro !== filtroVisto) { filtroVisto = filtro; visiveis = POR_VEZ; }
+  const mudouFiltro = filtro !== filtroVisto;
+  if (mudouFiltro) { filtroVisto = filtro; visiveis = POR_VEZ; }
   $("#grade").replaceChildren(...(achados.length ? achados.slice(0, visiveis).map(cartao)
     : [modelos.length ? el("div", { class: "vazio" }, el("p", {}, "Nenhuma caneca com essa combinação."),
       el("button", { type: "button", onclick: limparFiltros }, "Ver todas as canecas")) : el("p", { class: "vazio" }, "Os modelos estão chegando. Volte em breve.")]));
   $("#titulo-vitrine").textContent = categoria || "Escolha seu modelo";
   $("#quantos").textContent = modelos.length ? `${achados.length} ${achados.length === 1 ? "caneca" : "canecas"}` : "";
-  $("#mais").hidden = achados.length <= visiveis;
-  $("#mais").textContent = `Ver mais canecas (${achados.length - visiveis})`;
-  $("#mais").onclick = () => {
-    const antes = visiveis;
-    visiveis += POR_VEZ;
-    renderVitrine();
-    $("#grade").children[antes]?.focus({ preventScroll: true });
-  };
+  if (mudouFiltro && !$("#inicio").hidden && $("#modelos").getBoundingClientRect().top < 0) $("#modelos").scrollIntoView(); // a lista nova começa do começo
+  vigiarFim();
 }
+
+/** Perto do fim da lista, entram mais canecas sem ninguém clicar. Quem pulou direto para as dúvidas não é empurrado, até voltar à lista. */
+let pulou = false;
+function vigiarFim() {
+  const falta = () => $("#fim-da-grade").getBoundingClientRect().top;
+  if (visiveis >= achados.length || $("#inicio").hidden || (pulou && falta() < 0)) return;
+  pulou = false;
+  while (visiveis < achados.length && falta() < innerHeight + 900) {
+    $("#grade").append(...achados.slice(visiveis, visiveis + POR_VEZ).map(cartao));
+    visiveis += POR_VEZ;
+  }
+}
+let vigiando;
+addEventListener("scroll", () => { vigiando ||= requestAnimationFrame(() => { vigiando = 0; vigiarFim(); }); }, { passive: true });
 
 let lojaVista = "";
 let padrao;
@@ -751,12 +761,15 @@ $("#voltar").addEventListener("click", () => {
   else location.hash = { pagina: "mais", empresas: "mais", pedido: "pedidos", finalizar: "carrinho" }[document.body.dataset.tela] ?? "modelos";
 });
 
+let alturaDaVitrine = 0;
 function navegar() {
   $("#recado").hidden = true;
   const destino = location.hash.slice(1);
   const id = destino.startsWith("modelo/") && destino.slice(7);
   const tela = destino.startsWith("pedido/") ? "pedido" : id ? "personalizar" : { mais: "mais", carrinho: "carrinho", finalizar: "finalizar", pedidos: "pedidos", empresas: "empresas" }[destino] || (Object.hasOwn(PAGINAS, destino) ? "pagina" : "inicio");
   const mudou = $("#inicio").hidden;
+  const voltou = history.state?.posicao !== undefined; // pelo botão de voltar, e não por um link
+  if (!mudou && tela !== "inicio") alturaDaVitrine = scrollY;
   $("#inicio").hidden = tela !== "inicio";
   $("#personalizar").hidden = tela !== "personalizar";
   $("#carrinho").hidden = tela !== "carrinho";
@@ -781,7 +794,9 @@ function navegar() {
     $("main > :not([hidden]) h1")?.focus({ preventScroll: true });
     return;
   }
-  if (mudou || !destino) (document.getElementById(destino) || document.body).scrollIntoView();
+  pulou = Boolean(destino && $(`#modelos ~ #${CSS.escape(destino)}`));
+  if (mudou && voltou && alturaDaVitrine) scrollTo(0, alturaDaVitrine); // cai na mesma caneca de antes
+  else if (mudou || !destino) (document.getElementById(destino) || document.body).scrollIntoView();
 }
 
 $("#categoria").addEventListener("change", (e) => { categoria = e.target.value; renderVitrine(); });

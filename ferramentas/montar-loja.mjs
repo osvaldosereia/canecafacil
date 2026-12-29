@@ -56,7 +56,9 @@ for (const arquivo of usados) {
   }
 }
 const adiantados = [...usados].map((a) => `<link rel="modulepreload" href="${a}">`).join("\n");
-conteudos[arquivos.indexOf("index.html")] = texto("index.html").replace('<script type="module"', () => `${adiantados}\n<script type="module"`);
+// o visual vai dentro da página inicial: ela aparece sem esperar outro arquivo
+conteudos[arquivos.indexOf("index.html")] = texto("index.html").replace('<script type="module"', () => `${adiantados}\n<script type="module"`)
+  .replace('<link rel="stylesheet" href="estilo.css">', () => `<style>${texto("estilo.css").replace(/\/\*.*?\*\//gs, "").replace(/\n+/g, "\n")}</style>`);
 
 for (const [i, arquivo] of arquivos.entries()) {
   if (arquivo.includes("vendor/") || arquivo.endsWith(".css")) continue;
