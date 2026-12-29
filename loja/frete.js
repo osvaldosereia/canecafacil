@@ -1,4 +1,4 @@
-// Frete do Melhor Envio: regras usadas no site e na função do servidor.
+// Frete (entrega própria e Melhor Envio): regras usadas no site e na função do servidor.
 
 /** Uma caneca embalada: centímetros e quilos. Estimativa, até a loja pesar e medir uma. */
 export const CANECA_EMBALADA = { width: 13, height: 13, length: 16, weight: 0.5 };
@@ -14,7 +14,10 @@ export function lerCotacao(resposta) {
   })).filter((s, i) => TRANSPORTADORAS.test(resposta[i]?.company?.name) && !resposta[i]?.error && s.id && s.nome && s.preco > 0).sort((a, b) => a.preco - b.preco);
 }
 
-/** Com frete grátis, a opção mais barata sai de graça; as outras continuam com o preço delas. */
-export const comFreteGratis = (opcoes, gratis) => opcoes.map((o, i) => ({ ...o, valor: gratis && i === 0 ? 0 : o.preco }));
+
+/** Cuiabá (78000 a 78109) e Várzea Grande (78110 a 78169): a própria loja entrega, por um valor fixo para qualquer quantidade. */
+export const entregaPropria = (cep) => (/^\d{8}$/.test(cep) && cep >= "78000000" && cep <= "78169999"
+  ? { id: 9001, nome: "Entrega própria em Cuiabá e Várzea Grande", preco: 700, prazo: null, detalhe: "nós levamos até você, depois que ficar pronta" }
+  : null);
 
 export const prazoEscrito = (dias) => (dias ? `até ${dias} ${dias === 1 ? "dia útil" : "dias úteis"} depois da postagem` : "");

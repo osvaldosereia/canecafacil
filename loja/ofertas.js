@@ -1,11 +1,11 @@
 // Ofertas, cupons e embalagem de presente. A conta é a mesma no site e no servidor, que é quem decide.
 
-import { FRETE_GRATIS, emReais } from "./carrinho.js";
+import { emReais } from "./carrinho.js";
 
 const inteiro = (v, menor, maior) => (Number.isInteger(v) && v >= menor && v <= maior ? v : null);
 const texto = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 const MAX_DESCONTO = 70; // por cento: erro de digitação não dá a caneca de graça
-export const TIPOS_DE_CUPOM = { porcento: "Desconto em %", valor: "Desconto em R$", frete: "Frete grátis" };
+export const TIPOS_DE_CUPOM = { porcento: "Desconto em %", valor: "Desconto em R$" };
 export const MAX_MENSAGEM = 200;
 
 /** Deixa no formato certo o que veio do banco ou da tela. O que não foi preenchido fica desligado. */
@@ -35,13 +35,13 @@ export const codigoDeCupom = (v) => (typeof v === "string" ? v.toUpperCase().rep
 export function normalizarCupom(c) {
   const codigo = codigoDeCupom(c?.codigo);
   const tipo = Object.hasOwn(TIPOS_DE_CUPOM, c?.tipo ?? "") ? c.tipo : null;
-  const valor = tipo === "frete" ? 0 : tipo === "porcento" ? inteiro(c.valor, 1, MAX_DESCONTO) : inteiro(c?.valor, 100, 100000);
+  const valor = tipo === "porcento" ? inteiro(c.valor, 1, MAX_DESCONTO) : inteiro(c?.valor, 100, 100000);
   const vence = /^\d{4}-\d\d-\d\d$/.test(c?.vence ?? "") && !Number.isNaN(Date.parse(c.vence)) ? c.vence : null;
   const erro = codigo.length < 3 ? "Escreva um código com 3 letras ou números, no mínimo." : !tipo ? "Escolha o tipo do cupom."
     : valor === null ? (tipo === "porcento" ? `O desconto vai de 1% a ${MAX_DESCONTO}%.` : "O desconto vai de R$ 1,00 a R$ 1.000,00.") : "";
   return { erro, cupom: { codigo, tipo, valor, minimo: inteiro(c?.minimo, 0, 10_000_000) ?? 0, limite: inteiro(c?.limite, 1, 100000), por_cliente: inteiro(c?.por_cliente, 1, 1000), vence, ativo: c?.ativo !== false } };
 }
-export const descreverCupom = (c) => (c.tipo === "frete" ? "frete grátis" : c.tipo === "porcento" ? `${c.valor}% de desconto` : `${emReais(c.valor)} de desconto`)
+export const descreverCupom = (c) => (c.tipo === "porcento" ? `${c.valor}% de desconto` : `${emReais(c.valor)} de desconto`)
   + (c.minimo ? ` em compras a partir de ${emReais(c.minimo)}` : "");
 export const nomeDaFaixa = (f) => `${f.desconto}% a partir de ${f.quantas} canecas`;
 export const nomeDoLeve = (l) => `Leve ${l.leve}, pague ${l.pague}`;
@@ -73,16 +73,14 @@ export function calcular(itens, { vendas, cupom = null, presente = false }) {
   const achados = kits.map((k) => [k, precoDoKit(k, porModelo)]).filter(([, soma]) => soma);
   if (achados.length) ofertas.push([achados.map(([k]) => k.nome).join(" + "), achados.reduce((s, [k, soma]) => s + Math.round(soma * k.desconto / 100), 0)]);
   const cupomVale = cupom && subtotal >= cupom.minimo;
-  if (cupomVale && cupom.tipo !== "frete") ofertas.push([`Cupom ${cupom.codigo}`, cupom.tipo === "porcento" ? Math.round(subtotal * cupom.valor / 100) : Math.min(cupom.valor, subtotal)]);
+  if (cupomVale) ofertas.push([`Cupom ${cupom.codigo}`, cupom.tipo === "porcento" ? Math.round(subtotal * cupom.valor / 100) : Math.min(cupom.valor, subtotal)]);
   const [motivo, desconto] = ofertas.reduce((a, b) => (b[1] > a[1] ? b : a), ["", 0]);
   const embalagem = presente && precoDoPresente !== null ? precoDoPresente : 0;
   const canecas = subtotal - desconto;
-  const freteDoCupom = Boolean(cupomVale && cupom.tipo === "frete");
-  const falta = freteDoCupom ? 0 : Math.max(0, FRETE_GRATIS - canecas);
   return {
-    quantas, subtotal, desconto, motivo, embalagem, total: canecas + embalagem, falta, freteDoCupom, progresso: Math.min(1, freteDoCupom ? 1 : canecas / FRETE_GRATIS),
+    quantas, subtotal, desconto, motivo, embalagem, total: canecas + embalagem,
     avisoDoCupom: !cupom ? "" : !cupomVale ? `O cupom vale em compras a partir de ${emReais(cupom.minimo)}.`
-      : freteDoCupom || motivo === `Cupom ${cupom.codigo}` ? "" : `"${motivo}" dá um desconto maior e já está valendo. Os descontos não se somam.`,
+      : motivo === `Cupom ${cupom.codigo}` ? "" : `"${motivo}" dá um desconto maior e já está valendo. Os descontos não se somam.`,
   };
 }
 

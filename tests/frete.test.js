@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { comFreteGratis, lerCotacao } from "../loja/frete.js";
+import { lerCotacao } from "../loja/frete.js";
 
 test("frete: só entram serviços com preço, do mais barato para o mais caro, em centavos", () => {
   const opcoes = lerCotacao([
@@ -11,12 +11,6 @@ test("frete: só entram serviços com preço, do mais barato para o mais caro, e
   ]);
   assert.deepEqual(opcoes, [{ id: 1, nome: "Correios PAC", preco: 1990, prazo: 8 }, { id: 2, nome: "Correios SEDEX", preco: 2851, prazo: 3 }]);
   assert.deepEqual(lerCotacao({ message: "Unauthenticated." }), []);
-});
-
-test("frete grátis zera só a opção mais barata", () => {
-  const opcoes = [{ id: 1, preco: 1990 }, { id: 2, preco: 2851 }];
-  assert.deepEqual(comFreteGratis(opcoes, true).map((o) => o.valor), [0, 2851]);
-  assert.deepEqual(comFreteGratis(opcoes, false).map((o) => o.valor), [1990, 2851]);
 });
 
 test("pagamento: só marca como pago o que o Mercado Pago confirma, com o mesmo código e valor", async () => {
@@ -42,4 +36,10 @@ test("pagamento: só marca como pago o que o Mercado Pago confirma, com o mesmo 
   assert.ok(consultas[0].includes("/v1/payments/search?") && consultas[0].includes("external_reference=cf"));
   resposta = { results: [certo] };
   assert.equal((await conferirPagamento(pedido)).situacao, "pago");
+});
+
+test("Cuiabá e Várzea Grande: entrega própria por R$ 7,00; fora dali não", async () => {
+  const { entregaPropria } = await import("../loja/frete.js");
+  for (const cep of ["78000000", "78005000", "78109999", "78110000", "78169999"]) assert.equal(entregaPropria(cep)?.preco, 700, cep);
+  for (const cep of ["78170000", "78200000", "78700000", "77999999", "01310100", "7800000"]) assert.equal(entregaPropria(cep), null, cep);
 });

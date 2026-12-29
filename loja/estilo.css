@@ -90,7 +90,7 @@ footer b{display:block;margin-bottom:8px;color:#fff}footer a{display:block;paddi
 .simples{border:0;background:none;padding:12px;text-decoration:underline}
 .resumo{background:var(--pele);border-radius:20px;padding:24px;display:grid;gap:14px}.resumo h2{font-size:22px}
 .resumo .l{display:flex;justify-content:space-between;gap:12px}.resumo .tot{font:600 22px Fredoka,sans-serif;border-top:1px solid #dcc9bd;padding-top:14px}
-.meta{height:12px;border-radius:9px;background:#fff;overflow:hidden}.meta i{display:block;height:100%;background:var(--viva)}
+
 #carrinho .tent{text-align:left}
 .ver{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:-6px 0 4px}.giro-pe{display:grid;justify-items:center;gap:4px}.giro-pe input{width:100%}.lupa .giro-pe .ver-perto{border-color:var(--linha)}.giro-pe[hidden],.ver-perto[hidden]{display:none}
 .ver-perto{display:flex;min-height:44px;padding:8px 18px;border-color:#0000;border-radius:99px}

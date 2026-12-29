@@ -4,7 +4,7 @@ import { $, aparelho, el, lembrar, pedir, recado } from "./base.js";
 import { estrelas } from "./ajuda.js";
 import { emReais, guardar, itensDoCarrinho, resumir } from "./carrinho.js";
 import { buscarCep } from "./cep.js";
-import { comFreteGratis, prazoEscrito } from "./frete.js";
+import { prazoEscrito } from "./frete.js";
 import { blobParaBase64, prepararInspiracao } from "./lib/imagem.js";
 import { medir } from "./medir.js";
 import { conta, cupomAtual, guardarCupom, guardarPresente, presenteAtual } from "./sacola.js";
@@ -28,18 +28,18 @@ export function telaFinalizar(tela) {
   const itens = itensDoCarrinho();
   if (!itens.length) { location.replace("#carrinho"); return; }
   const c = conta(itens);
-  const { quantas, total, falta } = c;
+  const { quantas, total } = c;
   medir("finalizar", itens, { total });
   const erro = el("p", { class: "erro", role: "alert", hidden: true });
   const botao = el("button", { class: "forte largo", type: "submit" }, "Fazer pedido de teste");
-  // frete: enquanto a loja não tiver o Melhor Envio ligado, fica "a calcular" (ou grátis)
+  // frete: enquanto a loja não tiver o Melhor Envio ligado, fica "a calcular"
   const fretes = el("div", { class: "fretes", role: "radiogroup", "aria-label": "Forma de envio", "aria-live": "polite" });
   const valorFrete = el("span", {}), rotuloTotal = [el("span", {}), el("small", {})], valorTotal = [el("span", {}), el("strong", {})];
   let escolha = null, cotado = "";
   const comoPagar = el("p", {}, "Entra quando a loja abrir.");
   const aviso = el("p", { class: "alerta" }, "A loja está em teste: nada é cobrado e nenhuma caneca é enviada. Use dados inventados.");
   const mostrarTotal = () => {
-    const valor = escolha ? escolha.valor : falta ? null : 0;
+    const valor = escolha ? escolha.valor : null;
     valorFrete.textContent = frete(valor);
     for (const r of rotuloTotal) r.textContent = valor === null ? "Total sem o frete" : "Total";
     for (const v of valorTotal) v.textContent = emReais(total + (valor ?? 0));
@@ -56,11 +56,11 @@ export function telaFinalizar(tela) {
     if (numeros !== cotado) return;
     if (r.pagamento) comoPagar.textContent = "Depois de fazer o pedido, você paga com Pix ou cartão na página segura do Mercado Pago.";
     if (r.pagamento) aviso.textContent = "A loja está em teste e ainda não envia canecas. Não faça pagamentos de verdade.";
-    const opcoes = comFreteGratis(r.opcoes ?? [], !falta);
+    const opcoes = (r.opcoes ?? []).map((o) => ({ ...o, valor: o.preco }));
     escolha = opcoes[0] ?? null;
     fretes.replaceChildren(...opcoes.map((o, i) => el("label", { class: "check opcao-frete" },
       el("input", { type: "radio", name: "envio", value: o.id, checked: i === 0, onchange: () => { escolha = o; mostrarTotal(); } }),
-      el("span", {}, el("strong", {}, `${o.nome}: ${frete(o.valor)}`), el("small", {}, prazoEscrito(o.prazo))))),
+      el("span", {}, el("strong", {}, `${o.nome}: ${frete(o.valor)}`), el("small", {}, o.detalhe ?? prazoEscrito(o.prazo))))),
     ...(r.opcoes && !opcoes.length ? [el("p", { class: "tent" }, "Não consegui calcular o frete agora. Ele fica a combinar.")] : []));
     mostrarTotal();
   };

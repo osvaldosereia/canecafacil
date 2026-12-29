@@ -7,10 +7,9 @@ import { PAGINAS, lerPagina, textoDaPagina } from "../loja/paginas.js";
 const item = (modelo, qtd, preco) => ({ modelo, qtd, preco });
 const vendas = (v) => normalizarVendas(v);
 
-test("sem nada ligado, a conta é a de sempre; frete grátis usa o valor com desconto", () => {
+test("sem nada ligado, a conta é a de sempre", () => {
   const c = calcular([item("a", 10, 2990)], { vendas: vendas(null) });
-  assert.deepEqual([c.total, c.desconto, c.falta, c.embalagem], [29900, 0, 0, 0]);
-  assert.equal(calcular([item("a", 10, 2990)], { vendas: vendas({ faixas: [{ quantas: 10, desconto: 10 }] }) }).falta, 2990);
+  assert.deepEqual([c.total, c.desconto, c.embalagem], [29900, 0, 0]);
 });
 
 test("vale o maior desconto, sem somar", () => {
@@ -21,14 +20,6 @@ test("vale o maior desconto, sem somar", () => {
   assert.equal(calcular([item("a", 3, 2990)], { vendas: v, cupom }).motivo, "Cupom X");
   assert.match(calcular([item("a", 3, 2990)], { vendas: v, cupom: { ...cupom, valor: 100 } }).avisoDoCupom, /não se somam/);
   assert.equal(calcular([item("a", 1, 1990)], { vendas: v, cupom }).total, 0, "nunca fica negativo");
-});
-
-test("cupom de frete soma com o desconto e respeita o mínimo", () => {
-  const cupom = { codigo: "F", tipo: "frete", valor: 0, minimo: 5000 };
-  const c = calcular([item("a", 2, 2990)], { vendas: vendas({ faixas: [{ quantas: 2, desconto: 10 }] }), cupom });
-  assert.deepEqual([c.falta, c.desconto], [0, 598]);
-  const pouco = calcular([item("a", 1, 2990)], { vendas: vendas(null), cupom });
-  assert.ok(pouco.falta > 0 && /a partir de/.test(pouco.avisoDoCupom));
 });
 
 test("kit: só com todas as canecas, e cada caneca entra em um kit só", () => {

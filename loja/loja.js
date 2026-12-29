@@ -641,21 +641,19 @@ function linhaDoCarrinho(item) {
 
 function renderResumo() {
   const c = conta();
-  const { quantas, falta, progresso } = c;
+  const { quantas } = c;
   renderSacola();
   const proxima = proximaOferta(quantas, loja.vendas);
   $("#resumo").replaceChildren(...[ // sem o filtro, o navegador escreve "false" e "null" na tela
     el("h2", {}, "Resumo"),
-    el("p", {}, ...(falta ? ["Faltam ", el("strong", {}, emReais(falta)), " para o frete grátis"] : [el("strong", {}, "Você ganhou frete grátis")])),
-    el("div", { class: "meta" }, el("i", { style: `width:${progresso * 100}%` })),
     proxima && el("p", { class: "dica" }, proxima),
     el("div", { class: "l" }, el("span", {}, quantas === 1 ? "1 caneca" : `${quantas} canecas`), el("span", {}, emReais(c.subtotal))),
     c.desconto > 0 && el("div", { class: "l desconto" }, el("span", {}, c.motivo), el("span", {}, `− ${emReais(c.desconto)}`)),
     presenteAtual() && el("div", { class: "l" }, el("span", {}, "Embalagem de presente"), el("span", {}, c.embalagem ? emReais(c.embalagem) : "Grátis")),
-    el("div", { class: "l" }, el("span", {}, "Frete"), el("span", {}, falta ? "a calcular" : "Grátis")),
-    el("div", { class: "l tot" }, el("span", {}, falta ? "Total sem o frete" : "Total"), el("span", {}, emReais(c.total))),
+    el("div", { class: "l" }, el("span", {}, "Frete"), el("span", {}, "calculado pelo CEP")),
+    el("div", { class: "l tot" }, el("span", {}, "Total sem o frete"), el("span", {}, emReais(c.total))),
     caixaDoCupom(c), loja.vendas.presente !== null && caixaDoPresente(),
-    el("div", { class: "barra-fim" }, el("p", {}, el("small", {}, falta ? "Total sem o frete" : "Total"), el("strong", {}, emReais(c.total))), el("a", { class: "bt forte largo", href: "#finalizar" }, "Finalizar compra"))].filter(Boolean));
+    el("div", { class: "barra-fim" }, el("p", {}, el("small", {}, "Total sem o frete"), el("strong", {}, emReais(c.total))), el("a", { class: "bt forte largo", href: "#finalizar" }, "Finalizar compra"))].filter(Boolean));
 }
 
 function caixaDoCupom(c) {

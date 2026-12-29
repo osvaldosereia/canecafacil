@@ -47,11 +47,11 @@ function editarCupom(c) {
   const valor = el("input", { name: "valor", inputmode: "decimal", maxlength: 12, value: !c ? "" : c.tipo === "porcento" ? c.valor : reais(c.valor) });
   const linhaValor = el("label", { class: "campo" }, el("span", {}, ""), valor);
   const tipo = escolha("Tipo", Object.entries(TIPOS_DE_CUPOM), c?.tipo ?? "porcento", { name: "tipo", onchange: () => ajustar() });
-  const ajustar = () => { const t = tipo.querySelector("select").value; linhaValor.hidden = t === "frete"; linhaValor.firstChild.textContent = t === "porcento" ? "Quantos por cento" : "Valor em reais"; };
+  const ajustar = () => { const t = tipo.querySelector("select").value; linhaValor.firstChild.textContent = t === "porcento" ? "Quantos por cento" : "Valor em reais"; };
   const ativo = el("input", { type: "checkbox", checked: c?.ativo ?? true });
   const form = el("form", { onsubmit: (e) => { e.preventDefault(); comBotao(e.submitter, async () => {
     const t = form.tipo.value;
-    ({ cupons } = await pedir({ acao: "cupom_salvar", novo, cupom: { codigo: novo ? form.codigo.value : c.codigo, tipo: t, valor: t === "frete" ? 0 : t === "porcento" ? Number(valor.value.replace(",", ".")) : lerValor(valor),
+    ({ cupons } = await pedir({ acao: "cupom_salvar", novo, cupom: { codigo: novo ? form.codigo.value : c.codigo, tipo: t, valor: t === "porcento" ? Number(valor.value.replace(",", ".")) : lerValor(valor),
       minimo: lerValor(form.minimo) ?? 0, limite: numero(form.limite), por_cliente: numero(form.por_cliente), vence: form.vence.value || null, ativo: ativo.checked } }));
     fechar(); render(); aviso("Cupom salvo.");
   }); } }, el("div", { class: "grade-campos" },

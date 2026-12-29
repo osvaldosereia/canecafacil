@@ -3,7 +3,6 @@
 // { id, modelo, titulo, resumo, medidas, criada, qtd, preco, arte: Blob, foto: Blob | null }
 
 const PRECO = 2990; // em centavos, para a conta não ter erro de arredondamento; vale até a loja dizer o preço de cada caneca
-export const FRETE_GRATIS = 29900;
 const MAX_QTD = 99;
 const DIAS_RASCUNHO = 7; // arte criada e não comprada some depois disso
 
@@ -13,7 +12,7 @@ export const ajustarQtd = (n) => Math.min(MAX_QTD, Math.max(1, Math.round(n) || 
 export function resumir(itens) {
   const quantas = itens.reduce((s, i) => s + i.qtd, 0);
   const total = itens.reduce((s, i) => s + i.qtd * (i.preco ?? PRECO), 0);
-  return { quantas, total, falta: Math.max(0, FRETE_GRATIS - total), progresso: Math.min(1, total / FRETE_GRATIS) };
+  return { quantas, total };
 }
 
 export const venceu = (r, agora = Date.now()) => !r.qtd && agora - r.criada > DIAS_RASCUNHO * 864e5;

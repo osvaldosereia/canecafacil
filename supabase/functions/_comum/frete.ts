@@ -1,10 +1,12 @@
 // Cotação no Melhor Envio. Só liga com o segredo MELHORENVIO_TOKEN e com o CEP e o e-mail em "Dados da loja".
-import { CANECA_EMBALADA, lerCotacao } from "../../../loja/frete.js";
+import { CANECA_EMBALADA, entregaPropria, lerCotacao } from "../../../loja/frete.js";
 
 type Remetente = { cep: string; email: string };
 
-/** null: frete automático desligado. Lista vazia: nenhuma transportadora atende, ou o serviço falhou. */
+/** Onde a loja entrega, só a entrega própria. Fora dali, o Melhor Envio. null: frete automático desligado. Lista vazia: nenhuma transportadora atende, ou o serviço falhou. */
 export async function cotar(cep: string, quantas: number, valorDaCaneca: number, loja: Remetente) {
+  const propria = entregaPropria(cep);
+  if (propria) return [propria];
   const token = Deno.env.get("MELHORENVIO_TOKEN");
   if (!token || loja.cep.length !== 8 || !loja.email) return null;
   const base = Deno.env.get("MELHORENVIO_URL") || "https://melhorenvio.com.br"; // para testar: https://sandbox.melhorenvio.com.br

@@ -82,7 +82,7 @@ ${fechada ? '<div class="aviso"><div class="dentro"><span>Loja em teste: os pedi
 <main class="dentro">
 <div class="prod propria"><img class="foto-grande" src="${seguro(foto)}" alt="Caneca ${seguro(m.titulo)}" width="800" height="800">
 <div><h1>${seguro(m.titulo)}</h1><p class="preco"><span id="preco">${emReais(m.preco)}</span> <small>caneca de cerâmica, 350 ml</small></p><p class="chamada">${seguro(descricaoDa(m))}</p>
-<a class="bt forte largo" id="comprar" href="/#modelo/${seguro(m.id)}">${m.personalizar.length ? "Personalizar esta caneca" : "Ver esta caneca girando"}</a><p class="tent">Frete grátis a partir de R$ 299</p></div></div>
+<a class="bt forte largo" id="comprar" href="/#modelo/${seguro(m.id)}">${m.personalizar.length ? "Personalizar esta caneca" : "Ver esta caneca girando"}</a><p class="tent">Enviamos para todo o Brasil</p></div></div>
 <section class="parecidas"><h2>Você também pode gostar</h2><div class="grade">${relacionadas(modelos, m).map((r) => `<a class="card" href="/${paginaDaCaneca(r)}"><span class="f plana"><img src="${seguro(arquivo(fotoDa(r)))}" alt="" loading="lazy"></span><h3>${seguro(r.titulo)}</h3><strong>${emReais(r.preco)}</strong></a>`).join("")}</div></section>
 </main>
 <footer><div class="dentro"><div><b>Caneca Fácil</b>Canecas de cerâmica de 350 ml, personalizadas.</div><div><b>Loja</b><a href="/#modelos">Modelos</a></div><div><b>Ajuda</b><a href="/#trocas">Trocas e devoluções</a><a href="/#entrega">Prazos e entrega</a><a href="/#privacidade">Privacidade</a></div></div></footer>

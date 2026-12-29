@@ -127,11 +127,10 @@ test("pedido inválido, limite e origem de fora não chegam à IA", async () => 
   assert.equal(chamadas.length, 0);
 });
 
-test("carrinho: 10 canecas dão R$ 299,00 e frete grátis; rascunho vence, item do carrinho não", async () => {
+test("carrinho: soma sem frete grátis; rascunho vence, item do carrinho não", async () => {
   const { resumir, ajustarQtd, venceu, emReais } = await import("../loja/carrinho.js");
-  assert.deepEqual(resumir([{ qtd: 1 }, { qtd: 2 }]), { quantas: 3, total: 8970, falta: 20930, progresso: 0.3 });
-  assert.equal(resumir([{ qtd: 9 }]).falta, 2990);
-  assert.deepEqual(resumir([{ qtd: 10 }]), { quantas: 10, total: 29900, falta: 0, progresso: 1 });
+  assert.deepEqual(resumir([{ qtd: 1 }, { qtd: 2 }]), { quantas: 3, total: 8970 });
+  assert.deepEqual(resumir([{ qtd: 10 }]), { quantas: 10, total: 29900 });
   assert.equal(resumir([{ qtd: 2, preco: 1990 }, { qtd: 1, preco: 2490 }, { qtd: 1 }]).total, 9460); // carrinho antigo, sem preço
   assert.match(emReais(29900), /R\$\s299,00/);
   assert.deepEqual([0, 5, 200, NaN].map(ajustarQtd), [1, 5, 99, 1]);
@@ -160,7 +159,7 @@ test("pedido: o servidor calcula o total, guarda as artes e o link não mostra d
   assert.equal((await pedir({ acao: "acompanhar", id: "f".repeat(48) })).status, 404);
   assert.equal((await pedir({ acao: "acompanhar", id: "x&select=*" })).status, 404);
   await pedir(compra({ itens: [{ ...compra().itens[0], qtd: 10 }] }));
-  assert.equal(gravado.frete, 0);
+  assert.equal(gravado.frete, null); // sem frete grátis: mesmo pedido grande paga o frete
 });
 
 test("pedido: cada caneca pelo preço do nosso cadastro; preço que mudou avisa antes de gravar", async () => {

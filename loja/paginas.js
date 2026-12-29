@@ -14,7 +14,7 @@ Responda ao e-mail do pedido ou chame no contato que aparece no fim desta págin
   entrega: (prazo) => `## Produção
 ${prazo ? `Cada caneca é produzida depois da confirmação do pagamento. Prazo de produção: ${prazo}.` : "Cada caneca é produzida depois da confirmação do pagamento."}
 ## Frete
-Enviamos para todo o Brasil. O frete é grátis em compras a partir de R$ 299,00.
+Enviamos para todo o Brasil. Em Cuiabá e Várzea Grande, nós mesmos entregamos, por R$ 7,00 em qualquer quantidade. Para os outros lugares, o valor e o prazo do frete aparecem na finalização, conforme o seu CEP.
 ## Acompanhamento
 A página do seu pedido mostra cada etapa. Quando a caneca é enviada, o código de rastreio aparece lá.
 ## Endereço
