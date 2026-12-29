@@ -108,3 +108,6 @@ details.cartao { margin-top: .75rem; } details.cartao > summary { cursor: pointe
 .lista > section + section { margin-top: 1rem; } .cartao.lista + .cartao.lista { margin-top: 1rem; }
 .entrega + .entrega { border-top: 1px solid var(--linha); } .entrega .pedido-rapido { border-top: 0; } .entrega > .mini, .entrega > .botoes { margin: 0 0 .75rem 34px; }
 .refazer { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; align-items: center; background: #fef3f2; border-radius: 10px; padding: .7rem .9rem; margin-top: .75rem; } .refazer p { margin: 0; display: grid; }
+
+/* propaganda dos e-mails, como o cliente vê */
+.previa-email { margin-top: .75rem; max-width: 560px; border-radius: 14px; overflow: hidden; font: 16px/1.5 Arial, sans-serif; } .previa-email a { min-height: 0; }

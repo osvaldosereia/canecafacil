@@ -1,6 +1,7 @@
 // Admin do Caneca Fácil: login da equipe e pedidos. A equipe é só deste sistema (não usa o auth do Supabase).
 
 import { normalizarCupom, normalizarVendas } from "../../../loja/ofertas.js";
+import { SEM_FOTO, erroDaPropaganda, normalizarPropaganda } from "../../../loja/propaganda.js";
 import { SITUACOES, aRefazer, conferirDados, diasDoPrazo, normalizarLoja } from "../../../loja/pedido.js";
 import { MAX_IDEIAS, MAX_POR_IDEIA, andamento, normalizarDetalhes, normalizarOpcoes, orientacoesDe } from "../../../site/lib/robo.js";
 import { normalizarCampos, normalizarTags } from "../../../site/lib/modelo.js";
@@ -433,6 +434,28 @@ async function salvarVendas(pedido: Pedido) {
   return { vendas: novas };
 }
 
+// ---------- propaganda no rodapé dos e-mails ----------
+const propaganda = async () => ({ propaganda: (await lerAjustes()).propaganda });
+/** `foto` nova chega como JPEG pequeno, já cortado pela tela. */
+async function salvarPropaganda(pedido: Pedido) {
+  const antes = (await lerAjustes()).propaganda;
+  const nova = normalizarPropaganda(pedido.propaganda);
+  if (nova.foto !== antes.foto && nova.foto !== SEM_FOTO) nova.foto = ""; // só vale a foto que está gravada ou a que veio agora
+  const erro = nova.ligada ? erroDaPropaganda(nova) : "";
+  if (erro) throw new Erro(400, erro);
+  if (pedido.foto) {
+    const dados = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]{100,240000})$/.exec(String(pedido.foto))?.[1];
+    const bytes = dados ? Uint8Array.from(atob(dados), (c) => c.charCodeAt(0)) : null;
+    if (!bytes || bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Erro(400, "Não consegui usar esta foto. Escolha outra.");
+    nova.foto = `propaganda/${crypto.randomUUID()}.jpg`;
+    await guardarPublico(nova.foto, bytes, "image/jpeg");
+  }
+  const linhas = await banco("caneca_facil_vitrine?id=eq.1", { propaganda: nova }, "PATCH");
+  if (!linhas.length) await banco("caneca_facil_vitrine", { id: 1, propaganda: nova });
+  if (antes.foto.startsWith("propaganda/") && antes.foto !== nova.foto) await apagarPublico(antes.foto).catch(() => {});
+  return { propaganda: nova };
+}
+
 async function cupons() {
   const [lista, usados] = await Promise.all([banco("caneca_facil_cupons?select=*&order=criado_em.desc"),
     bancoTudo("caneca_facil_pedidos?select=cupom:extras->>cupom&extras->>cupom=not.is.null&situacao=neq.cancelado&order=criado_em,id")]);
@@ -581,6 +604,8 @@ atender({
   envio_imprimir: sobrePedido(imprimirEnvio),
   vendas: comLogin(vendas),
   vendas_salvar: soDono(salvarVendas),
+  propaganda: soDono(propaganda),
+  propaganda_salvar: soDono(salvarPropaganda),
   cupons: soDono(cupons),
   cupom_salvar: soDono(salvarCupom),
   cupom_excluir: soDono(excluirCupom),

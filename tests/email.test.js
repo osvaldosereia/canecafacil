@@ -31,3 +31,20 @@ test("e-mail: propaganda do Bendito3D com o cupom já no link, menos no pedido c
   assert.match(pago.texto, /bendito3d\.com\.br\/\?cupom=CANECA10&utm/);
   assert.doesNotMatch(cancelado.html + cancelado.texto, /bendito3d/i);
 });
+
+test("e-mail: a propaganda editada no admin entra no lugar do padrão, desliga e não deixa passar código", async () => {
+  globalThis.Deno = { env: { get: () => "https://x.test" } };
+  const { montarEmail } = await import("../supabase/functions/_comum/email.ts");
+  const { PADRAO, normalizarPropaganda, erroDaPropaganda } = await import("../loja/propaganda.js");
+  const p = { id: "a", numero: 1, situacao: "pago", total: 1990, frete: 700, rastreio: "", teste: false, cliente: { nome: "Ana", email: "a@a.test" }, endereco: { cidade: "Cuiabá", uf: "MT" }, itens: [{ titulo: "Caneca", qtd: 1 }] };
+  const foto = "propaganda/12345678-1234-1234-1234-123456789012.jpg";
+  const nova = normalizarPropaganda({ ...PADRAO, titulo: 'Natal <img src=x onerror="a">', link: "loja.com.br/natal?a=1", cupom: "", regra: "", logo: false, foto });
+  const e = montarEmail(p, { propaganda: nova });
+  assert.match(e.html, /Natal &#60;img/);
+  assert.match(e.html, /loja\.com\.br\/natal\?a=1&#38;utm_source=canecafacil/);
+  assert.match(e.html, /https:\/\/x\.test\/storage\/v1\/object\/public\/caneca-facil\/propaganda\/1234/);
+  assert.doesNotMatch(e.html, /bendito|Cupom/i);
+  assert.doesNotMatch(montarEmail(p, { propaganda: { ...nova, ligada: false } }).html, /Natal/);
+  assert.equal(normalizarPropaganda({ link: "javascript:alert(1)", foto: "../x" }).link, "");
+  assert.equal(erroDaPropaganda(normalizarPropaganda({ titulo: "a", botao: "b", link: "http://x.com.br" })), "Confira o endereço do site.");
+});
