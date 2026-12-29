@@ -44,10 +44,9 @@ export function telaFinalizar(tela) {
   const formas = loja.pagamento && escolherForma({
     pix: (caixa) => caixa.append(el("p", {}, "O código Pix aparece assim que você concluir a compra.")),
     cartao: (caixa) => {
-      if (loja.pagamento.cartao) cartao = formularioDoCartao(caixa, loja.pagamento.cartao, total);
+      if (loja.pagamento.cartao) cartao = formularioDoCartao(caixa, loja.pagamento.cartao, total + (escolha?.valor ?? 0));
       else caixa.append(el("p", {}, "Você paga no Mercado Pago assim que concluir a compra."));
     },
-    boleto: (caixa) => caixa.append(el("p", {}, "O boleto aparece assim que você concluir a compra e vence em 3 dias.")),
   }, "pix");
   const pagavel = (sim) => { if (formas) { formas.no.hidden = !sim; combinar.hidden = sim; } };
   const mostrarTotal = () => {
@@ -55,6 +54,7 @@ export function telaFinalizar(tela) {
     valorFrete.textContent = frete(valor);
     for (const r of rotuloTotal) r.textContent = valor === null ? "Total sem o frete" : "Total";
     for (const v of valorTotal) v.textContent = emReais(total + (valor ?? 0));
+    if (valor !== null) cartao?.mudarValor(total + valor);
   };
   const cotar = async (cep, deNovo) => {
     const numeros = cep.replace(/\D/g, "");

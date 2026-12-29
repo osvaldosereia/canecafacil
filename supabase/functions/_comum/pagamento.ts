@@ -1,4 +1,5 @@
 // Pagamento pelo Mercado Pago (Checkout Pro): o cliente paga numa página deles. Só liga com o segredo MERCADOPAGO_TOKEN.
+import { maxParcelas } from "../../../loja/ofertas.js";
 import { banco, env, sortear } from "./base.ts";
 import { avisarCliente, type PedidoGravado } from "./email.ts";
 
@@ -16,7 +17,7 @@ async function mercadopago(caminho: string, corpo?: unknown, chave?: string) {
   return await r.json();
 }
 
-/** Cria a página de pagamento do pedido: Pix, ou cartão à vista. Sem ela (null), o pedido segue e a equipe combina. */
+/** Cria a página de pagamento do pedido: Pix ou cartão. Sem ela (null), o pedido segue e a equipe combina. */
 export async function criarCobranca(id: string, numero: number, valor: number, voltarPara: string) {
   if (!pagamentoLigado() || valor < 100) return null;
   const codigo = "cf" + sortear().slice(0, 30);
@@ -28,7 +29,7 @@ export async function criarCobranca(id: string, numero: number, valor: number, v
       back_urls: { success: voltarPara, pending: voltarPara, failure: voltarPara },
       auto_return: "approved",
       statement_descriptor: "CANECA FACIL",
-      payment_methods: { installments: 1, excluded_payment_types: [{ id: "ticket" }] },
+      payment_methods: { installments: maxParcelas(valor), excluded_payment_types: [{ id: "ticket" }] },
     });
     if (!/^https:\/\/[\w.-]+\.mercadopago\.com(\.br)?\//.test(r.init_point)) throw new Error("resposta sem o endereço de pagamento");
     const pagamento = { codigo, url: r.init_point as string, valor };
@@ -123,15 +124,18 @@ const RECUSAS: Record<string, string> = {
   cc_rejected_call_for_authorize: "O banco pede que você autorize esta compra. Fale com ele e tente de novo.",
 };
 
-export type Cartao = { token?: unknown; payment_method_id?: unknown; issuer_id?: unknown; payer?: { identification?: { number?: unknown } } };
+export type Cartao = { token?: unknown; payment_method_id?: unknown; issuer_id?: unknown; installments?: unknown; payer?: { identification?: { number?: unknown } } };
 
-/** Cartão à vista, com o código que o formulário do Mercado Pago gerou no navegador. O número do cartão nunca passa por aqui, e o valor é sempre o do pedido. */
+/** Cartão, com o código que o formulário do Mercado Pago gerou no navegador. O número do cartão nunca passa por aqui, e o valor é sempre o do pedido. */
 export async function pagarComCartao(p: ComPix & { historico: unknown[] }, cartao: Cartao): Promise<{ situacao: "aprovado" | "analise" | "recusado"; aviso?: string }> {
   const valor = p.total + (p.frete ?? 0);
   const texto = (v: unknown, forma: RegExp) => (typeof v === "string" || typeof v === "number") && forma.test(String(v)) ? String(v) : "";
   const token = texto(cartao?.token, /^[A-Za-z0-9]{16,80}$/);
   const bandeira = texto(cartao?.payment_method_id, /^[a-z_]{2,20}$/);
   if (!chaveDoCartao() || p.situacao !== "novo" || p.frete === null || valor < 100 || !token || !bandeira) throw new Error("pedido ou cartão inválido");
+  // nunca cobra em menos vezes do que a pessoa escolheu
+  const parcelas = Number(cartao.installments ?? 1);
+  if (!Number.isInteger(parcelas) || parcelas < 1 || parcelas > maxParcelas(valor)) return { situacao: "recusado", aviso: "Esse número de parcelas não vale para esta compra. Confira os dados do cartão." };
   const antes = p.extras?.pagamento;
   const codigo = antes?.codigo ?? "cf" + sortear().slice(0, 30);
   // quem já pagou, ou tem um cartão em análise, não paga duas vezes
@@ -142,7 +146,7 @@ export async function pagarComCartao(p: ComPix & { historico: unknown[] }, carta
   const documento = texto(id?.number, /^\d{11,14}$/);
   const emissor = texto(cartao.issuer_id, /^\d{1,12}$/);
   const r = await mercadopago("/v1/payments", {
-    transaction_amount: valor / 100, installments: 1, token, payment_method_id: bandeira, ...(emissor && { issuer_id: Number(emissor) }),
+    transaction_amount: valor / 100, installments: parcelas, token, payment_method_id: bandeira, ...(emissor && { issuer_id: Number(emissor) }),
     description: `Caneca Fácil: pedido ${p.numero}`, statement_descriptor: "CANECA FACIL",
     external_reference: codigo, notification_url: `${env("SUPABASE_URL")}/functions/v1/caneca-pagamento`,
     payer: { email: p.cliente.email, ...(documento && { identification: { type: documento.length === 14 ? "CNPJ" : "CPF", number: documento } }) },
@@ -154,53 +158,4 @@ export async function pagarComCartao(p: ComPix & { historico: unknown[] }, carta
   }
   if (r.status === "in_process" || r.status === "authorized") return { situacao: "analise" };
   return { situacao: "recusado", aviso: RECUSAS[r.status_detail] ?? "O cartão foi recusado. Tente outro cartão ou pague com Pix." };
-}
-
-export type Boleto = { url: string; linha: string; valor: number; vence: string };
-type ComBoleto = PedidoGravado & {
-  cliente: { nome: string; email: string; cpf: string };
-  endereco: { cep: string; rua: string; numero: string; bairro: string; cidade: string; uf: string };
-  extras?: { pagamento?: { codigo: string; url?: string; valor: number; boleto?: Boleto } };
-};
-
-/** O boleto já gerado que ainda serve: mesmo valor e não vencido. */
-export const boletoValendo = (p: { total: number; frete: number | null; extras?: { pagamento?: { boleto?: Boleto } } }) => {
-  const b = p.extras?.pagamento?.boleto;
-  return b && b.valor === p.total + (p.frete ?? 0) && new Date(b.vence).getTime() > Date.now() ? b : null;
-};
-
-/** Boleto do pedido, com três dias para pagar. */
-export async function gerarBoleto(p: ComBoleto): Promise<Boleto | "recusado" | null> {
-  const valor = p.total + (p.frete ?? 0);
-  if (!pagamentoLigado() || p.situacao !== "novo" || p.frete === null || valor < 100) return null;
-  const antes = p.extras?.pagamento;
-  const pronto = boletoValendo(p);
-  if (pronto) return pronto;
-  const codigo = antes?.codigo ?? "cf" + sortear().slice(0, 30);
-  // vence no fim do terceiro dia, no horário de Brasília
-  const dia = new Date(Date.now() + 3 * 864e5 - 3 * 36e5).toISOString().slice(0, 10);
-  const vence = `${dia}T23:59:59.000-03:00`;
-  const [nome, ...resto] = p.cliente.nome.split(" ");
-  const e = p.endereco;
-  try {
-    const r = await mercadopago("/v1/payments", {
-      transaction_amount: valor / 100, payment_method_id: "bolbradesco", description: `Caneca Fácil: pedido ${p.numero}`,
-      external_reference: codigo, notification_url: `${env("SUPABASE_URL")}/functions/v1/caneca-pagamento`, date_of_expiration: vence,
-      payer: {
-        email: p.cliente.email, first_name: nome, last_name: resto.join(" ") || nome, identification: { type: "CPF", number: p.cliente.cpf },
-        address: { zip_code: e.cep.replace(/\D/g, ""), street_name: e.rua, street_number: e.numero || "S/N", neighborhood: e.bairro, city: e.cidade, federal_unit: e.uf },
-      },
-    }, `${codigo}-boleto-${valor}-${Math.floor(Date.now() / 60_000)}`); // um minuto: segura o clique duplo sem repetir uma recusa antiga
-    if (r.status === "rejected") { console.error("[pagamento] boleto recusado", r.status_detail); return "recusado"; }
-    const url = String(r.transaction_details?.external_resource_url ?? r.point_of_interaction?.transaction_data?.ticket_url ?? "");
-    // se não reconhecer, diz só a situação, o site do endereço e os nomes dos campos
-    if (!/^https:\/\/([\w-]+\.)*mercado(pago|libre|livre)\.com(\.br)?\//.test(url)) throw new Error(`resposta sem o boleto: ${r.status} ${r.status_detail} ${url.split("/")[2] ?? "sem endereço"} ${Object.keys(r.transaction_details ?? {}).join(",")}`.slice(0, 300));
-    const linha = String(r.transaction_details?.digitable_line ?? r.barcode?.content ?? "").replace(/[^\d]/g, "");
-    const boleto = { url, linha, valor, vence };
-    await banco(`caneca_facil_pedidos?id=eq.${p.id}`, { extras: { ...p.extras, pagamento: { ...antes, codigo, valor, boleto } } }, "PATCH");
-    return boleto;
-  } catch (erro) {
-    console.error("[pagamento] boleto", (erro as Error).message);
-    return null;
-  }
 }

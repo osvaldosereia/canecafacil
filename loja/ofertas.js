@@ -7,6 +7,8 @@ const texto = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 const MAX_DESCONTO = 70; // por cento: erro de digitação não dá a caneca de graça
 export const TIPOS_DE_CUPOM = { porcento: "Desconto em %", valor: "Desconto em R$" };
 export const MAX_MENSAGEM = 200;
+/** Em quantas vezes o cartão divide a compra: até 3, se o total com o frete (em centavos) passar de R$ 30. */
+export const maxParcelas = (total) => (total > 3000 ? 3 : 1);
 
 /** Deixa no formato certo o que veio do banco ou da tela. O que não foi preenchido fica desligado. */
 export function normalizarVendas(v) {

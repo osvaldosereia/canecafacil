@@ -72,7 +72,7 @@ test("pix: gera com o código do pedido, guarda e reaproveita", async () => {
   assert.equal(await gerarPix({ ...p, situacao: "pago" }), null);
 });
 
-test("cartão: valor do pedido, à vista, sem cobrar duas vezes", async () => {
+test("cartão: valor do pedido, até 3x acima de R$ 30, sem cobrar duas vezes", async () => {
   const env = { MERCADOPAGO_TOKEN: "x", MERCADOPAGO_PUBLIC_KEY: "APP_USR-publica", SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "s" };
   globalThis.Deno = { env: { get: (k) => env[k] }, serve: () => {} };
   let feitos = [], resposta = null;
@@ -86,31 +86,18 @@ test("cartão: valor do pedido, à vista, sem cobrar duas vezes", async () => {
   };
   const { pagarComCartao } = await import("../supabase/functions/_comum/pagamento.ts");
   const p = { id: "a".repeat(48), numero: 1, situacao: "novo", total: 1990, frete: 700, cliente: { nome: "Ana", email: "a@exemplo.com" }, endereco: { cidade: "Cuiabá", uf: "MT" }, itens: [], historico: [], extras: {} };
-  const cartao = { token: "abc123".repeat(5), payment_method_id: "master", issuer_id: "24", transaction_amount: 0.01, installments: 12, payer: { identification: { number: "52998224725" } } };
+  const cartao = { token: "abc123".repeat(5), payment_method_id: "master", issuer_id: "24", transaction_amount: 0.01, installments: 1, payer: { identification: { number: "52998224725" } } };
   assert.equal((await pagarComCartao(p, cartao)).situacao, "aprovado");
   assert.deepEqual([cobrados[0].transaction_amount, cobrados[0].installments], [26.9, 1]);
+  assert.match((await pagarComCartao(p, { ...cartao, installments: 3 })).aviso, /parcelas/);
+  assert.match((await pagarComCartao({ ...p, total: 2300 }, { ...cartao, installments: 3 })).aviso, /parcelas/, "R$ 30 certos ainda é à vista");
+  await pagarComCartao({ ...p, total: 2301 }, { ...cartao, installments: 3 });
+  assert.deepEqual([cobrados[1].transaction_amount, cobrados[1].installments], [30.01, 3]);
+  assert.match((await pagarComCartao({ ...p, total: 9900 }, { ...cartao, installments: 4 })).aviso, /parcelas/);
   resposta = { status: "rejected", status_detail: "cc_rejected_insufficient_amount" };
   assert.match((await pagarComCartao(p, cartao)).aviso, /limite/);
   feitos = [{ status: "approved" }];
   assert.equal((await pagarComCartao(p, cartao)).situacao, "analise");
-  assert.equal(cobrados.length, 2);
+  assert.equal(cobrados.length, 3);
   await assert.rejects(pagarComCartao({ ...p, situacao: "pago" }, cartao));
-});
-
-test("boleto: endereço vai junto, vale três dias e é reaproveitado", async () => {
-  const env = { MERCADOPAGO_TOKEN: "x", SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "s" };
-  globalThis.Deno = { env: { get: (k) => env[k] }, serve: () => {} };
-  const enviados = [], gravados = [];
-  globalThis.fetch = async (url, opcoes = {}) => {
-    if (new URL(url).host !== "api.mercadopago.com") { gravados.push(JSON.parse(opcoes.body)); return Response.json([{}]); }
-    enviados.push(JSON.parse(opcoes.body));
-    return Response.json({ transaction_details: { external_resource_url: "https://www.mercadopago.com.br/payments/1/ticket", digitable_line: "23790 12345" } });
-  };
-  const { gerarBoleto } = await import("../supabase/functions/_comum/pagamento.ts");
-  const p = { id: "a".repeat(48), numero: 1, situacao: "novo", total: 1990, frete: 700, cliente: { nome: "Ana Teste", email: "a@exemplo.com", cpf: "52998224725" }, endereco: { cep: "01001-000", rua: "Praça", numero: "1", bairro: "Sé", cidade: "São Paulo", uf: "SP" }, extras: {} };
-  const b = await gerarBoleto(p);
-  assert.equal(b.linha, "2379012345");
-  assert.deepEqual([enviados[0].payment_method_id, enviados[0].payer.address.zip_code], ["bolbradesco", "01001000"]);
-  await gerarBoleto({ ...p, extras: gravados[0].extras });
-  assert.equal(enviados.length, 1);
 });

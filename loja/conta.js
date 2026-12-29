@@ -80,7 +80,7 @@ function meusDados(d) {
     await pedir({ acao: "conta_salvar", sessao: sessao(), dados });
     recado("Dados salvos. Eles já vêm preenchidos na próxima compra.");
   }),
-  el("div", { class: "bloco" }, el("h2", {}, "Pagamento"), el("p", {}, "Você escolhe Pix, cartão ou boleto a cada compra. Por segurança, não guardamos cartão."))];
+  el("div", { class: "bloco" }, el("h2", {}, "Pagamento"), el("p", {}, "Você escolhe Pix ou cartão a cada compra. Por segurança, não guardamos cartão."))];
 }
 
 function meusPedidosDaConta(pedidos) {

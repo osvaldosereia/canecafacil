@@ -1,16 +1,15 @@
-// Pagamento: escolher Pix, cartão ou boleto, na finalização e na página do pedido.
+// Pagamento: escolher Pix ou cartão, na finalização e na página do pedido.
 
 import { el, pedir, recado } from "./base.js";
+import { maxParcelas } from "./ofertas.js";
 
 const DESENHOS = {
   pix: "M12 3l9 9-9 9-9-9zM8 8l4 4 4-4M8 16l4-4 4 4",
   cartao: "M3 6h18v12H3zM3 10h18M6 15h4",
-  boleto: "M4 6v12M7 6v12M11 6v12M14 6v12M16 6v12M20 6v12",
 };
 const TEXTOS = {
   pix: ["Pix", "Aprovação na hora"],
-  cartao: ["Cartão", "Crédito ou débito, à vista"],
-  boleto: ["Boleto", "Confirmação em até 3 dias úteis"],
+  cartao: ["Cartão", "Débito ou crédito, em até 3x acima de R$ 30"],
 };
 
 function icone(nome) {
@@ -71,22 +70,30 @@ export function formularioDoCartao(caixa, chave, valor) {
         // este e-mail só evita que o formulário peça outro: a cobrança usa o do pedido
         initialization: { amount: valor / 100, payer: { email: "pedidos@canecafacil.com.br" } },
         customization: {
-          paymentMethods: { maxInstallments: 1 },
+          paymentMethods: { maxInstallments: maxParcelas(valor) },
           visual: { hidePaymentButton: true, hideFormTitle: true, style: { customVariables: { baseColor: "#c2410c", formPadding: "0px" } } },
         },
         callbacks: { onReady: () => estado.remove(), onError: (e) => console.warn("cartão", e?.cause) },
       });
     } catch { estado.textContent = "Não consegui abrir o formulário do cartão. Escolha Pix ou recarregue a página."; caixa.prepend(estado); }
   };
-  const pronto = montar();
+  let fila = montar(); // uma mudança por vez no formulário
+  const depois = (fazer) => (fila = fila.then(fazer).catch(() => {}));
   return {
     /** Os dados para cobrar, ou null se falta algum campo (o próprio formulário mostra qual). */
     async dados() {
-      await pronto;
+      await fila;
       const d = await form?.getFormData().catch(() => null);
-      return d?.token ? { token: d.token, payment_method_id: d.payment_method_id, issuer_id: d.issuer_id, payer: { identification: d.payer?.identification } } : null;
+      return d?.token ? { token: d.token, payment_method_id: d.payment_method_id, issuer_id: d.issuer_id, installments: d.installments, payer: { identification: d.payer?.identification } } : null;
     },
-    denovo: montar, // o código do cartão só vale uma vez
+    denovo: () => depois(montar), // o código do cartão só vale uma vez
+    /** O total mudou com o frete: as parcelas são refeitas; se muda o máximo delas, o formulário também. */
+    mudarValor: (novo) => depois(async () => {
+      if (novo === valor) return;
+      const igual = maxParcelas(novo) === maxParcelas(valor);
+      valor = novo;
+      if (!igual || !form || form.update({ amount: novo / 100 }) === false) await montar();
+    }),
   };
 }
 
@@ -122,15 +129,6 @@ const abrirPix = (id, depois) => (caixa) => comTentativa(caixa, "Gerando o códi
   depois();
 });
 
-const abrirBoleto = (id, pronto) => (caixa) => comTentativa(caixa, "Gerando o boleto…", async () => {
-  const b = pronto ?? await pedir({ acao: "boleto", id });
-  caixa.replaceChildren(...[
-    el("p", {}, `Pague até ${new Date(b.vence).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}, no app do banco ou na lotérica. A produção começa quando o banco confirmar.`),
-    el("a", { class: "bt forte largo", href: b.url, target: "_blank", rel: "noopener" }, "Abrir o boleto"),
-    b.linha && el("button", { type: "button", class: "largo", onclick: () => copiar(b.linha, "Código de barras copiado.") }, "Copiar código de barras"),
-    b.linha && el("textarea", { readonly: true, rows: 2, "aria-label": "Código de barras do boleto" }, b.linha)].filter(Boolean));
-});
-
 /** `atualizar` abre a página de novo; `esperar` confere sozinho até o pagamento entrar. */
 export function pagamentoDoPedido(id, p, { atualizar, esperar }) {
   const veio = chegada?.id === id ? chegada : null;
@@ -154,7 +152,6 @@ export function pagamentoDoPedido(id, p, { atualizar, esperar }) {
     } }, "Pagar com cartão");
     caixa.append(erro, lugar, botao);
   };
-  const boleto = p.boleto?.url ? p.boleto : null;
-  const montar = { ...(p.pix && { pix: abrirPix(id, esperar) }), ...((p.cartao || p.pagar) && { cartao: abrirCartao }), ...(p.boleto && { boleto: abrirBoleto(id, boleto) }) };
-  return escolherForma(montar, veio?.forma ?? (boleto ? "boleto" : "pix")).no;
+  const montar = { ...(p.pix && { pix: abrirPix(id, esperar) }), ...((p.cartao || p.pagar) && { cartao: abrirCartao }) };
+  return escolherForma(montar, veio?.forma ?? "pix").no;
 }
