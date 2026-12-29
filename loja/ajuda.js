@@ -62,7 +62,7 @@ export function telaMais(tela) {
 export function telaPagina(tela, nome) {
   const linhas = contato();
   tela.replaceChildren(el("div", { class: "sec texto" }, el("h1", { tabindex: "-1" }, PAGINAS[nome]), lerPagina(textoDaPagina(nome, loja.vendas)).map(([tag, t]) => el(tag, {}, t)),
-    el("h2", {}, "Contato"), linhas.length ? el("p", { class: "contatos" }, linhas) : el("p", {}, "A loja está em teste. O contato aparece aqui quando ela abrir."),
+    el("h2", {}, "Contato"), linhas.length ? el("p", { class: "contatos" }, linhas) : el("p", {}, "O contato aparece aqui em breve."),
     el("nav", { class: "outras", "aria-label": "Outras páginas" }, Object.entries(PAGINAS).filter(([n]) => n !== nome).map(([n, t]) => el("a", { href: `#${n}` }, t)))));
 }
 
