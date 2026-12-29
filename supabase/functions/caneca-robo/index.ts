@@ -1,16 +1,21 @@
 // Robô de artes: de hora em hora cria uma caneca sozinho. Fica à parte das outras funções: se parar, o site segue normal.
 // 0. planejar: a IA analisa cada tema da equipe e traça uma estratégia para cada arte pedida.
 // 1. criar: o relógio do banco chama; pega a próxima estratégia; a IA propõe, escolhe a melhor proposta, desenha (ideias.js). A arte pronta já aparece na loja: o dono tira, no admin, a que não gostar.
+// À parte: modelos para a página de empresas, poucos por dia (empresas.js e loja/modelos-empresas.js).
 // 2. pendentes e concluir: o robô do GitHub (robo/acabar.mjs) faz as fotos e o vídeo da caneca e guarda tudo.
 
 import { PADRAO, pixelsDaArte } from "../../../site/lib/medidas.js";
 import { montarPromptArte } from "../../../site/lib/prompt.js";
 import { normalizarConfig } from "../../../site/lib/acervo.js";
-import { acelerado, andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia, ritmo } from "../../../site/lib/robo.js";
+import { acelerado, andamento, empresasDevidas, normalizarOpcoes, proximaEstrategia, proximaIdeia, ritmo } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, env, guardarPublico, linksDasArtes } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
 import { outrasCategorias } from "../../../site/lib/categorias.js";
 import { acabamentoDe, letraNaMedida, comandosDaImagem, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasAreas, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia, soLetra, LETRA_SEM_FALHA } from "./ideias.js";
+import { arquivoDaArte } from "../../../loja/artes-prontas.js";
+import { CIDADES_DOS_MODELOS, logoDoModelo, montarModelo, proximaPauta } from "../../../loja/modelos-empresas.js";
+import { PIXELS, lerCidade, perguntaDaCidade, promptDaArte } from "../caneca-loja/artes.js";
+import { TAMANHO_DA_LOGO, lerMarca, nomeCerto, pedidoDaLeitura, pedidoDaMarca, promptDaLogo } from "./empresas.js";
 
 const IMAGEM = { model: "gpt-image-2.6-flare", quality: "low" };
 const CABECA = "gpt-6-luna";
@@ -193,6 +198,83 @@ async function criarArte(id: string, opcoes: ReturnType<typeof normalizarOpcoes>
   }
 }
 
+// ---------- modelos para empresas ----------
+const MODELOS = "caneca_facil_empresas_modelos";
+
+/** Desenha e devolve o WebP em base64. */
+async function desenhar(prompt: string, size: string, uso: unknown[], etapa: string): Promise<string> {
+  const r = await openai("images/generations", { ...IMAGEM, prompt, size, output_format: "webp", output_compression: 95, background: "opaque", n: 1 });
+  uso.push({ etapa, ...r.usage });
+  if (!r.data?.[0]?.b64_json) throw new Error("A OpenAI não devolveu a imagem");
+  return r.data[0].b64_json;
+}
+
+/** O que existe de verdade na cidade: guardado na primeira vez, e o mesmo que a loja usa (caneca-loja). */
+async function conhecerCidade(chave: string, uso: unknown[]) {
+  const [, nome, uf] = CIDADES_DOS_MODELOS.find(([c]) => c === chave)!;
+  const [guardada] = await banco(`caneca_facil_cidades?select=dados&chave=eq.${chave}`);
+  if (guardada) return { nome, uf, ...lerCidade(guardada.dados) };
+  const r = await perguntar(perguntaDaCidade(nome, uf), { esforco: "low" });
+  uso.push({ etapa: "cidade", ...r.uso });
+  const dados = lerCidade(r.dados);
+  await banco("caneca_facil_cidades", { chave, dados }).catch(() => {});
+  return { nome, uf, ...dados };
+}
+
+/** Uma marca inventada com a logo dela e o outro lado da caneca. As fotos vêm depois, no GitHub. */
+async function criarModeloDeEmpresa(id: string) {
+  const uso: unknown[] = [];
+  const anotar = (mudancas: Pedido) => banco(`${MODELOS}?id=eq.${id}`, { ...mudancas, uso }, "PATCH");
+  try {
+    const feitos: Pedido[] = await banco(`${MODELOS}?select=pauta,titulo&id=neq.${id}&situacao=neq.falhou&order=criado_em.desc&limit=200`);
+    const pauta = proximaPauta(feitos.map((f) => f.pauta));
+    await anotar({ pauta });
+    const pergunta = await perguntar(pedidoDaMarca(pauta, feitos.map((f) => f.titulo as string).filter(Boolean).slice(0, 60)));
+    uso.push({ etapa: "marca", ...pergunta.uso });
+    const marca = lerMarca(pergunta.dados);
+    await anotar({ titulo: marca.nome });
+
+    // a logo com o nome escrito; se a IA errar uma letra, fica só o símbolo e o nome entra em letra de verdade
+    const daLogo = async () => {
+      const comNome = await desenhar(promptDaLogo(marca, true), TAMANHO_DA_LOGO, uso, "logo");
+      const lida = await perguntar(pedidoDaLeitura, { imagem: comNome, esforco: "low" });
+      uso.push({ etapa: "leitura da logo", lido: lida.dados.escrito, ...lida.uso });
+      if (nomeCerto(marca.nome, lida.dados.escrito)) return { logo: comNome, logoComNome: true };
+      return { logo: await desenhar(promptDaLogo(marca, false), TAMANHO_DA_LOGO, uso, "símbolo"), logoComNome: false };
+    };
+    const doLado2 = async () => {
+      if (!pauta.arte) return "";
+      const pedido = { tipo: pauta.arte, chave: pauta.chave, traco: pauta.traco, ideia: "" };
+      const imagem = await desenhar(promptDaArte(pedido, pauta.arte === "cidade" ? await conhecerCidade(pauta.chave, uso) : undefined), PIXELS.tamanho, uso, "arte");
+      const arteId = crypto.randomUUID();
+      await guardarPublico(arquivoDaArte(arteId), emBytes(imagem));
+      await banco("caneca_facil_empresas_artes", { id: arteId, tipo: pedido.tipo, chave: pedido.chave, traco: pedido.traco }); // serve também a quem monta a caneca do zero
+      return arteId;
+    };
+    const [{ logo, logoComNome }, arteId] = await Promise.all([daLogo(), doLado2()]);
+    await guardarPublico(logoDoModelo(id), emBytes(logo));
+    await anotar({ situacao: "gerada", dados: montarModelo(id, pauta, marca, { arteId, logoComNome }) });
+  } catch (erro) {
+    console.error("[caneca-robo] empresa", id, erro);
+    await anotar({ situacao: "falhou", motivo: erro instanceof Error ? erro.message.slice(0, 200) : "Erro inesperado" }).catch(() => {});
+  }
+}
+
+/** Abre a vez de um modelo de empresa, se um já deveria ter saído hoje. As que falham são refeitas, até o dobro do combinado. */
+async function vezDaEmpresa(porDia: number, agora = false): Promise<string | null> {
+  await banco(`${MODELOS}?situacao=eq.criando&criado_em=lt.${new Date(Date.now() - 15 * 60e3).toISOString()}`, { situacao: "falhou", motivo: "Demorou demais e foi interrompido" }, "PATCH");
+  return banco("rpc/caneca_facil_empresas_vez", { p_devidos: agora ? 1000 : empresasDevidas(porDia), p_limite: agora ? 40 : porDia * 2 });
+}
+
+/** O botão do admin: um modelo a mais, fora da conta do dia. */
+async function criarEmpresa(_: Pedido, req: Request) {
+  await comChave(req);
+  const id = await vezDaEmpresa(0, true);
+  if (!id) throw new Erro(429, "O limite de hoje acabou.");
+  await emSegundoPlano(criarModeloDeEmpresa(id));
+  return { id };
+}
+
 async function comChave(req: Request) {
   const [ajustes] = await banco("caneca_facil_robo_ajustes?select=chave,opcoes,acelerado_ate&id=eq.1");
   if (!ajustes || req.headers.get("x-robo") !== ajustes.chave) throw new Erro(403, "Só o relógio pode chamar.");
@@ -209,6 +291,11 @@ async function emSegundoPlano(trabalho: Promise<unknown>) {
 async function criar(pedido: Pedido, req: Request) {
   const ajustes = await comChave(req);
   const opcoes = normalizarOpcoes(ajustes.opcoes);
+  // os modelos de empresa têm a conta deles: não esperam o intervalo nem tomam a vez das outras artes
+  if (pedido.agora !== true) {
+    const empresa = await vezDaEmpresa(opcoes.empresas).catch((erro) => { console.error("[caneca-robo] vez da empresa", erro); return null; });
+    if (empresa) await emSegundoPlano(criarModeloDeEmpresa(empresa));
+  }
   const { minutos, porDia } = ritmo(opcoes, ajustes.acelerado_ate);
   if (pedido.agora !== true) {
     // a folga cobre um atraso do relógio, que bate a cada 20 minutos
@@ -233,12 +320,14 @@ const comCracha = (fn: (pedido: Pedido) => Promise<unknown>) => async (pedido: P
   return fn(pedido);
 };
 
-async function pendentes() {
+async function pendentes(pedido: Pedido) {
   const linhas = await banco(`caneca_facil_robo?select=id,tentativas,medidas:ideia->medidas&situacao=eq.gerada&tentativas=lt.${TENTATIVAS}&order=criado_em&limit=3`);
   for (const l of linhas) await banco(`caneca_facil_robo?id=eq.${l.id}`, { tentativas: l.tentativas + 1 }, "PATCH");
   const [ajustes] = await banco("caneca_facil_robo_ajustes?select=acelerado_ate&id=eq.1");
+  const empresas = pedido.empresas === true ? await banco(`${MODELOS}?select=id,tentativas,dados&situacao=eq.gerada&tentativas=lt.${TENTATIVAS}&order=criado_em&limit=4`) : [];
+  for (const m of empresas) await banco(`${MODELOS}?id=eq.${m.id}`, { tentativas: m.tentativas + 1 }, "PATCH");
   // o plantão não depende de o robô estar ligado: uma pausa curta o derrubava, e ninguém o chamava de volta
-  return { esperar: acelerado(ajustes?.acelerado_ate), itens: linhas.map(({ id, medidas }: Pedido) => ({ id, medidas, arte: `${id}/arte.webp` })) };
+  return { esperar: acelerado(ajustes?.acelerado_ate), empresas: empresas.map(({ id, dados }: Pedido) => ({ id, dados })), itens: linhas.map(({ id, medidas }: Pedido) => ({ id, medidas, arte: `${id}/arte.webp` })) };
 }
 
 function arquivo(b64: unknown, eVideo = false): Uint8Array {
@@ -277,4 +366,17 @@ async function concluir(pedido: Pedido) {
   return { titulo: ideia.titulo };
 }
 
-atender({ criar, planejar, pendentes: comCracha(pendentes), concluir: comCracha(concluir) });
+/** As duas fotos da caneca, uma de cada lado: o modelo já aparece na página de empresas. */
+async function concluirEmpresa(pedido: Pedido) {
+  const id = typeof pedido.id === "string" && /^[0-9a-f-]{36}$/.test(pedido.id) ? pedido.id : "";
+  const [linha] = id ? await banco(`${MODELOS}?select=id,titulo&id=eq.${id}&situacao=eq.gerada`) : [];
+  if (!linha) throw new Erro(404, "Este modelo não está esperando.");
+  const fotos = (Array.isArray(pedido.fotos) ? pedido.fotos : []).slice(0, 2).map((f) => arquivo(f));
+  if (fotos.length !== 2) throw new Erro(400, "Faltam as fotos.");
+  const nome = crypto.randomUUID().slice(0, 8), caminhos = fotos.map((_, i) => `empresas/modelos/${id}-${nome}-${i + 1}.webp`);
+  for (const [i, f] of fotos.entries()) await guardarPublico(caminhos[i], f);
+  await banco(`${MODELOS}?id=eq.${id}`, { situacao: "pronta", fotos: caminhos }, "PATCH");
+  return { titulo: linha.titulo };
+}
+
+atender({ criar, criar_empresa: criarEmpresa, planejar, pendentes: comCracha(pendentes), concluir: comCracha(concluir), concluir_empresa: comCracha(concluirEmpresa) });

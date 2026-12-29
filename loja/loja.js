@@ -604,7 +604,7 @@ async function lerTentativas(a) {
 }
 
 async function abrirModelo(id) {
-  if (id === SUA_MARCA.modelo) { location.replace("#empresas"); return; }
+  if (id === SUA_MARCA.modelo) { location.replace("#empresas/montar"); return; }
   if (aberto?.modelo.id === id) return;
   fecharModelo();
   $("#personalizar").replaceChildren(el("p", { class: "sec" }, "Abrindo o modelo…"));
@@ -633,6 +633,20 @@ async function abrirModelo(id) {
 }
 
 /** Empresas e profissionais montam a caneca com a marca deles. O programa só é baixado aqui. */
+/** A página de empresas começa pelos modelos do robô; #empresas/montar abre a tela de montar. */
+async function abrirGaleria() {
+  fecharModelo();
+  document.title = "Canecas para empresas e profissionais | Caneca Fácil";
+  $("#personalizar").replaceChildren(el("p", { class: "sec" }, "Abrindo…"));
+  const vale = () => location.hash === "#empresas";
+  let telaGaleria;
+  try { [{ telaGaleria }] = await Promise.all([import("./galeria-empresas.js"), carregarModelos()]); }
+  catch { if (vale()) { recado("Não consegui abrir. Confira a internet e tente de novo."); location.hash = "modelos"; } return; }
+  if (!vale()) return;
+  telaGaleria({ vale, preco: padrao });
+  $("h1", $("#personalizar")).focus({ preventScroll: true });
+}
+
 async function abrirMarca() {
   if (aberto?.modelo.id === SUA_MARCA.modelo) return;
   fecharModelo();
@@ -640,8 +654,8 @@ async function abrirMarca() {
   $("#personalizar").replaceChildren(el("p", { class: "sec" }, "Abrindo…"));
   let telaMarca;
   try { [{ telaMarca }] = await Promise.all([import("./marca.js"), carregarModelos()]); }
-  catch { if (location.hash === "#empresas") { recado("Não consegui abrir. Confira a internet e tente de novo."); location.hash = "modelos"; } return; }
-  if (location.hash !== "#empresas") return;
+  catch { if (location.hash === "#empresas/montar") { recado("Não consegui abrir. Confira a internet e tente de novo."); location.hash = "modelos"; } return; }
+  if (location.hash !== "#empresas/montar") return;
   const modelo = { id: SUA_MARCA.modelo, titulo: SUA_MARCA.titulo, preco: padrao, medidas: { largura: 230, altura: 95 } };
   const a = (aberto = { modelo, versoes: [], fotos: [], escolhida: null, cena: null, angulo: 0, giro: { inicio: 0, curso: Math.PI }, qtd: 1, ocupado: false, sozinha: false });
   telaMarca(a, { vale: (x) => x === aberto, vestirCaneca, girar, girarSozinha, barraDeGiro, botaoGirarSozinha, verDePerto, ligarGiro, colocarNoCarrinho });
@@ -787,7 +801,7 @@ let posicao = -1; // quantas telas da loja ficaram para trás
 function marcarTela(tela, destino) {
   if (history.state?.posicao === undefined) history.replaceState({ posicao: posicao + 1 }, "");
   posicao = history.state.posicao;
-  const nome = tela === "pagina" ? PAGINAS[destino] : destino === "empresas" ? "A sua marca" : NOMES_NO_TOPO[tela];
+  const nome = tela === "pagina" ? PAGINAS[destino] : destino === "empresas" ? "Para empresas" : destino === "empresas/montar" ? "A sua marca" : NOMES_NO_TOPO[tela];
   document.body.dataset.tela = tela;
   $("#voltar").hidden = $("#titulo-tela").hidden = !nome;
   $("#titulo-tela").textContent = nome ?? "";
@@ -796,7 +810,7 @@ function marcarTela(tela, destino) {
 }
 $("#voltar").addEventListener("click", () => {
   if (posicao > 0) history.back();
-  else location.hash = { pagina: "mais", orcamento: "empresas", pedido: "pedidos", finalizar: "carrinho" }[document.body.dataset.tela] ?? "modelos";
+  else location.hash = location.hash === "#empresas/montar" ? "empresas" : { pagina: "mais", orcamento: "empresas", pedido: "pedidos", finalizar: "carrinho" }[document.body.dataset.tela] ?? "modelos";
 });
 
 let alturaDaVitrine = 0;
@@ -804,7 +818,7 @@ function navegar() {
   $("#recado").hidden = true;
   const destino = location.hash.slice(1);
   const id = destino.startsWith("modelo/") && destino.slice(7);
-  const tela = destino.startsWith("pedido/") ? "pedido" : id || destino === "empresas" ? "personalizar" : { mais: "mais", carrinho: "carrinho", finalizar: "finalizar", pedidos: "pedidos", orcamento: "orcamento" }[destino] || (Object.hasOwn(PAGINAS, destino) ? "pagina" : "inicio");
+  const tela = destino.startsWith("pedido/") ? "pedido" : id || /^empresas(\/montar)?$/.test(destino) ? "personalizar" : { mais: "mais", carrinho: "carrinho", finalizar: "finalizar", pedidos: "pedidos", orcamento: "orcamento" }[destino] || (Object.hasOwn(PAGINAS, destino) ? "pagina" : "inicio");
   const mudou = $("#inicio").hidden;
   const voltou = history.state?.posicao !== undefined; // pelo botão de voltar, e não por um link
   if (!mudou && tela !== "inicio") alturaDaVitrine = scrollY;
@@ -815,7 +829,8 @@ function navegar() {
   marcarTela(tela, destino);
   $("#compra").replaceChildren(); // não deixa dados pessoais na página
   if (id) { scrollTo(0, 0); abrirModelo(id); return; }
-  if (destino === "empresas") { scrollTo(0, 0); abrirMarca(); return; }
+  if (destino === "empresas") { scrollTo(0, 0); abrirGaleria(); return; }
+  if (destino === "empresas/montar") { scrollTo(0, 0); abrirMarca(); return; }
   fecharModelo();
   renderSacola();
   document.title = { carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Minha conta", orcamento: "Orçamento para muitas canecas", mais: "Mais", pagina: PAGINAS[destino] }[tela]?.concat(" | Caneca Fácil") || titulo;

@@ -164,6 +164,12 @@ async function artesDeEmpresas(pedido: Record<string, unknown>) {
   return { artes: await banco(`caneca_facil_empresas_artes?select=id,traco&tipo=eq.${pedido.tipo}&chave=eq.${chave}&escondida_em=is.null&order=criada_em.desc&limit=24`) };
 }
 
+/** Os modelos que o robô fez para a página de empresas (loja/modelos-empresas.js), do mais novo para o mais antigo. */
+async function modelosDeEmpresas() {
+  const linhas = await banco("caneca_facil_empresas_modelos?select=id,titulo,area:pauta->>area,formato:pauta->>formato,fotos,dados&situacao=eq.pronta&escondido_em=is.null&order=criado_em.desc&limit=120");
+  return { modelos: linhas };
+}
+
 /** O que existe na cidade. Perguntado uma vez só; se a IA de texto falhar, o desenho sai com o que a de imagem sabe. */
 async function conhecerCidade(chave: string) {
   const { nome, uf } = CIDADES.get(chave)!;
@@ -473,6 +479,7 @@ atender({
   restantes: async (pedido) => ({ restantes: await restantes(lerAparelho(pedido.aparelho)) }),
   personalizar,
   artes_de_empresas: artesDeEmpresas,
+  modelos_de_empresas: modelosDeEmpresas,
   arte_de_empresa: criarArteDeEmpresa,
   frete: verFrete,
   pedir: fazerPedido,

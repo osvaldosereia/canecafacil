@@ -9,7 +9,7 @@ const PEDIDO = "b".repeat(48);
 const amanha = new Date(Date.now() + 864e5).toISOString();
 const tabelas = {
   caneca_facil_equipe: [{ id: "00000000-0000-4000-8000-000000000001", nome: "Ana", email: "ana@exemplo.com", dono: true, senha: null, convite: resumo(CONVITE), convite_vence: amanha }],
-  caneca_facil_robo_ajustes: [{ id: 1, ligado: false, publicar: false, chave: "segredo", opcoes: {} }], caneca_facil_robo: [], caneca_facil_robo_ideias: [],
+  caneca_facil_robo_ajustes: [{ id: 1, ligado: false, publicar: false, chave: "segredo", opcoes: {} }], caneca_facil_robo: [], caneca_facil_robo_ideias: [], caneca_facil_empresas_modelos: [],
   caneca_facil_cupons: [], caneca_facil_avaliacoes: [], caneca_facil_carrinhos: [], caneca_facil_orcamentos: [], caneca_facil_datas: [], caneca_facil_visitas: [],
   caneca_facil_sessoes: [], caneca_facil_ajustes: [], caneca_facil_vitrine: [], caneca_facil_artes: [],
   caneca_facil_pedidos: [{ id: PEDIDO, numero: 1001, situacao: "novo", historico: [], itens: [{ arte: "x/1-arte.webp", foto: null }], rastreio: "", observacao: "", total: 2990, frete: null, teste: false, emails: [], cliente: { nome: "Zé Silva", email: "ze@exemplo.com" }, endereco: { cidade: "Natal", uf: "RN" } }],
@@ -154,6 +154,18 @@ test("artes de empresas: a equipe vê e tira da lista; a ideia livre de um clien
   assert.deepEqual((await pedir({ acao: "empresas_artes", sessao })).dados.artes.map((a) => a.id), [um]);
   assert.equal((await pedir({ acao: "empresas_arte_esconder", sessao, id: "x" })).status, 400);
   assert.deepEqual((await pedir({ acao: "empresas_arte_esconder", sessao, id: um })).dados.artes, []);
+});
+
+test("modelos de empresa do robô: aparecem na tela dele e a equipe esconde e mostra", async () => {
+  const id = "00000000-0000-4000-8000-00000000000a";
+  tabelas.caneca_facil_empresas_modelos = [{ id, situacao: "pronta", titulo: "Doce Lia", fotos: ["a", "b"], escondido_em: null }];
+  assert.equal((await pedir({ acao: "robo_empresa_mostrar", id })).status, 401);
+  assert.ok((await pedir({ acao: "robo_empresa_mostrar", sessao, id })).dados.empresas[0].escondido_em);
+  assert.equal((await pedir({ acao: "robo_empresa_mostrar", sessao, id, mostrar: true })).dados.empresas[0].escondido_em, null);
+  assert.equal((await pedir({ acao: "robo_empresa_mostrar", sessao, id: "x&id=gt.0" })).status, 400);
+  assert.equal((await pedir({ acao: "robo_empresa_agora", sessao })).status, 200);
+  assert.ok(chamouRobo);
+  chamouRobo = false;
 });
 
 test("robô: o dono liga, desliga e muda os ajustes, que são conferidos", async () => {

@@ -86,5 +86,5 @@ export function escolhaDoTexto({ d, area, opcoes, mudar, desenhar, virar, vale, 
     const longos = lista.filter((p) => { const avisos = new Set(); escreverNome(ctx, lugar, p, avisos); return avisos.size; });
     return longos.length ? [`Não coube tudo na caneca de ${longos.slice(0, 3).map((p) => p.nome).join(", ")}${longos.length > 3 ? ` e mais ${longos.length - 3}` : ""}. Encurte o cargo ou a frase.`] : [];
   }
-  return { caixa, campos, conferir, pessoa: () => (comNomes(d) ? lista[atual] ?? EXEMPLO : null), lista: () => lista, mostrar, miniaturas, mostrandoTodas: () => todas.open && !todas.hidden };
+  return { caixa, campos, conferir, pessoa: () => (comNomes(d) ? lista[atual] ?? (d.exemplo?.pessoa ? { nome: d.exemplo.pessoa, cargo: "" } : EXEMPLO) : null), lista: () => lista, mostrar, miniaturas, mostrandoTodas: () => todas.open && !todas.hidden };
 }

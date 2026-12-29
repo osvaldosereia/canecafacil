@@ -228,16 +228,17 @@ async function refazer(p: PedidoComNota, pedido: Pedido, pessoa: Pessoa) {
 const enxuto = ({ leitura: _l, estrategias, ...i }: Pedido) => ({ ...i, estrategias: (estrategias as Pedido[]).map(({ fiel: _f, ...e }) => e) });
 
 async function robo() {
-  const [[ajustes], linhas, ideias, pedidas] = await Promise.all([
+  const [[ajustes], linhas, ideias, pedidas, empresas] = await Promise.all([
     banco("caneca_facil_robo_ajustes?select=ligado,opcoes,acelerado_ate"),
     banco("caneca_facil_robo?select=id,criado_em,situacao,motivo,titulo:ideia->>titulo,porque:ideia->>porque,estilo:sorteio->>estilo,campos:ideia->campos&order=criado_em.desc&limit=48"),
     bancoTudo("caneca_facil_robo_ideias?select=*&order=criada_em,id"),
     bancoTudo("caneca_facil_robo?select=pedida,situacao,estrategia:sorteio->estrategia->>id&pedida=not.is.null&order=criado_em.desc,id"),
+    banco("caneca_facil_empresas_modelos?select=id,criado_em,extra,situacao,titulo,motivo,fotos,escondido_em,area:pauta->>area,formato:pauta->>formato&order=criado_em.desc&limit=200"),
   ]);
   const prontas = linhas.filter((l: { situacao: string }) => l.situacao === "pronta").map((l: { id: string }) => l.id);
   const artes = prontas.length ? await banco(`caneca_facil_artes?select=id,titulo,categoria,outras_categorias,tags,modelo,excluida_em&id=in.(${prontas.join(",")})`) : [];
   const links = await linksDasArtes(ideias.map((i: { imagem?: string }) => i.imagem).filter(Boolean)).catch(() => ({} as Record<string, string>));
-  return { ajustes: { ...ajustes, opcoes: normalizarOpcoes(ajustes?.opcoes) }, ideias: andamento(ideias, pedidas).map(enxuto).map((i: Pedido) => (i.imagem ? { ...i, imagem: links[i.imagem as string] ?? "#" } : i)),
+  return { empresas, ajustes: { ...ajustes, opcoes: normalizarOpcoes(ajustes?.opcoes) }, ideias: andamento(ideias, pedidas).map(enxuto).map((i: Pedido) => (i.imagem ? { ...i, imagem: links[i.imagem as string] ?? "#" } : i)),
     itens: linhas.map((l: { id: string }) => ({ ...l, arte: artes.find((a: { id: string }) => a.id === l.id) ?? null })) };
 }
 
@@ -581,6 +582,13 @@ async function mostrarDoRobo(pedido: Pedido) {
   return {};
 }
 
+/** Mostra ou esconde da página de empresas um modelo feito pelo robô. */
+async function mostrarModeloDeEmpresa(pedido: Pedido) {
+  const linhas = await banco(`caneca_facil_empresas_modelos?id=eq.${idUnico(pedido.id)}`, { escondido_em: pedido.mostrar === true ? null : new Date().toISOString() }, "PATCH");
+  if (!linhas.length) throw new Erro(404, "Não achei este modelo.");
+  return robo();
+}
+
 // ---------- artes das canecas de empresas ----------
 /** As que aparecem para os clientes escolherem. As de ideia livre são de quem pediu e ficam de fora. */
 async function artesDeEmpresas() {
@@ -645,6 +653,8 @@ atender({
   robo_planejar: soDono(planejar),
   robo_ideia: soDono(mudarIdeia),
   robo_ideia_apagar: soDono(apagarIdeia),
+  robo_empresa_agora: soDono(chamarRobo({ acao: "criar_empresa" })),
+  robo_empresa_mostrar: comLogin(mostrarModeloDeEmpresa),
   robo_mostrar: comLogin(mostrarDoRobo),
   empresas_artes: comLogin(artesDeEmpresas),
   empresas_arte_esconder: comLogin(esconderArteDeEmpresa),

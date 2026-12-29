@@ -68,6 +68,8 @@ export function escolhaDeArte({ d, opcoes, mudar, trocou, virar, vale }) {
       if (r) listas.set(qual, r.artes);
       if (!vale() || qual !== codigo()) return;
     }
+    // a arte do modelo escolhido continua valendo, mesmo se já saiu da lista
+    if (d.arteId && d.arteId === d.exemplo?.arteId && !(listas.get(qual) ?? []).some((x) => x.id === d.arteId)) listas.set(qual, [{ id: d.arteId, traco: d.traco }, ...(listas.get(qual) ?? [])]);
     const lista = listas.get(qual) ?? [], minha = lista.find((x) => x.id === d.arteId) ?? lista.find((x) => x.traco === d.traco) ?? lista[0];
     if (minha) usar(minha.id); else { arte = null; mudar({ arteId: "" }); }
     mostrarGaleria();

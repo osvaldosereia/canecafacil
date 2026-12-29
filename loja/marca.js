@@ -1,15 +1,18 @@
 // Tela "A sua marca na caneca": empresas e profissionais montam a caneca sozinhos, com a logo ou o nome.
-// Só é baixada quando alguém abre #empresas. A arte é desenhada em arte-empresa.js; o lado 2 é escolhido em escolher-arte.js e lista-de-nomes.js.
+// Só é baixada quando alguém abre #empresas/montar, do zero ou a partir de um modelo (galeria-empresas.js). A arte é desenhada em arte-empresa.js; o lado 2 é escolhido em escolher-arte.js e lista-de-nomes.js.
 
-import { $, el, lembrar, recado } from "./base.js";
+import { $, el, recado } from "./base.js";
 import { SUA_MARCA, ajustarQtd, emReais } from "./carrinho.js";
 import { calcular, nomeDaFaixa } from "./ofertas.js";
 import { loja } from "./sacola.js";
-import { CORES, ESTILOS, LADO_2, LETRAS, MEDIDAS, areaDe, carregarLetra, comNomes, desenharMarca, lerLogo, normalizarMarca, oQueFalta, prepararLogo, resumoDaMarca } from "./arte-empresa.js";
+import { CORES, ESTILOS, LADO_2, LETRAS, MEDIDAS, areaDe, carregarLetra, comNomes, desenharMarca, ehExemplo, lerLogo, oQueFalta, prepararLogo, resumoDaMarca } from "./arte-empresa.js";
 import { escolhaDeArte } from "./escolher-arte.js";
+import { rascunho } from "./galeria-empresas.js";
 import { escolhaDoTexto, frasesPara } from "./lista-de-nomes.js";
+import { logoDoModelo } from "./modelos-empresas.js";
 import { MAX_CANECAS, contarNomes } from "./nomes.js";
 import { AREAS, DESENHOS } from "./temas-empresas.js";
+import { urlArquivo } from "./lib/nuvem.js";
 
 /** Para quem são as canecas: um toque já deixa o lado 2 montado. */
 const PARA_QUEM = [
@@ -19,9 +22,8 @@ const PARA_QUEM = [
 ];
 
 let original = null; // a logo como veio do aparelho: continua aqui enquanto a página estiver aberta
-let nomeDoArquivo = "";
+let nomeDoArquivo = "", logoDeQual = ""; // o modelo de onde a logo de exemplo veio; vazio quando a logo é da pessoa
 
-const lerRascunho = () => { try { return JSON.parse(lembrar("caneca-marca")); } catch { return null; } };
 const paraJpeg = (canvas, q = 0.94) => new Promise((ok, falha) => canvas.toBlob((b) => (b ? ok(b) : falha(new Error("Não consegui preparar a arte. Tente de novo."))), "image/jpeg", q));
 
 /** Opções lado a lado, uma marcada. `lista`: { valor: nome }. */
@@ -39,7 +41,7 @@ function figura(nome) {
 
 /** `ajuda`: as peças da tela de personalizar (caneca girando, ver de perto, carrinho), que moram em loja.js. */
 export function telaMarca(a, ajuda) {
-  const d = normalizarMarca(lerRascunho());
+  const d = rascunho.ler();
   const t = (a.tela = { arte: el("img", { alt: "" }), barras: [], sozinhas: [] });
   let logo = null; // { imagem, tinhaFundo, cor }
 
@@ -57,6 +59,7 @@ export function telaMarca(a, ajuda) {
       await ajuda.vestirCaneca(a, arte, url);
       if (!ajuda.vale(a)) return;
       if (angulo !== null && angulo !== undefined) ajuda.girar(a, angulo); // continua no lado que a pessoa estava vendo
+      else if (d.exemplo?.logo) virar(1); // o modelo começa pela logo
       else if (!logo && !d.nome.trim()) virar(2); // sem a marca ainda, o lado 1 está em branco: começa pela arte
       if (urlAntiga) URL.revokeObjectURL(urlAntiga);
       urlAntiga = url;
@@ -68,8 +71,9 @@ export function telaMarca(a, ajuda) {
     const { canvas, avisos, lugar: doNome } = desenharMarca(d, logo?.imagem, 0.35, doLado2());
     t.vivo.replaceChildren(canvas);
     if (texto2.mostrandoTodas()) { const { canvas: base, lugar } = desenharMarca(d, logo?.imagem, 0.25, { arte: arteDaIa.arte() }); texto2.miniaturas(base, lugar); }
-    t.avisos.replaceChildren(...[...avisos, ...(doNome ? texto2.conferir(doNome) : [])].map((x) => el("li", {}, x)));
-    lembrar("caneca-marca", JSON.stringify(d));
+    t.avisos.replaceChildren(...[...avisos, ...(doNome ? texto2.conferir(doNome) : []), ...(ehExemplo(d, "faz") ? [`“${d.faz.trim()}” veio do modelo. Troque se não for o que você faz.`] : [])].map((x) => el("li", {}, x)));
+    for (const nome of ["nome", "faz", "registro", "telefone", "site", "instagram"]) campos[nome].classList.toggle("do-exemplo", ehExemplo(d, nome));
+    rascunho.guardar(d);
     clearTimeout(espera);
     espera = setTimeout(vestir, depois);
   }
@@ -84,7 +88,7 @@ export function telaMarca(a, ajuda) {
   // ---------- campos ----------
   const campos = {};
   const campo = (nome, rotulo, props = {}, dica = "") => {
-    const entrada = (campos[nome] = el("input", { name: nome, value: d[nome], autocomplete: "off", oninput: () => mudar({ [nome]: entrada.value }), onfocus: () => virar(1), ...props }));
+    const entrada = (campos[nome] = el("input", { name: nome, value: d[nome], autocomplete: "off", oninput: () => mudar({ [nome]: entrada.value }), onfocus: () => { virar(1); if (d.exemplo && ehExemplo(d, nome)) entrada.select(); }, ...props }));
     const texto = el("span", {}, rotulo);
     entrada.rotulo = texto;
     return el("label", {}, texto, dica && el("small", {}, dica), entrada);
@@ -103,7 +107,7 @@ export function telaMarca(a, ajuda) {
     } catch (falha) { original = null; erroDaLogo.textContent = falha.message; erroDaLogo.hidden = false; }
     semFundo.hidden = tamanho.hidden = previa.hidden = !logo;
     previa.replaceChildren(...(logo ? [logo.imagem] : []));
-    situacao.textContent = logo ? nomeDoArquivo : "PNG, JPG ou SVG. Quanto maior, melhor.";
+    situacao.textContent = logo && deExemplo() ? "Logo de exemplo. Envie a sua para trocar." : logo ? nomeDoArquivo : "PNG, JPG ou SVG. Quanto maior, melhor.";
     corDaMarca(nova);
     desenhar();
   }
@@ -115,11 +119,27 @@ export function telaMarca(a, ajuda) {
     try {
       original = await lerLogo(arquivo);
       nomeDoArquivo = arquivo.name;
+      logoDeQual = "";
+      if (d.exemplo) d.exemplo.logo = false;
       mostrarErro(null);
       virar(1);
       arrumarLogo(true);
     } catch (falha) { erroDaLogo.textContent = falha.message; erroDaLogo.hidden = false; }
   } });
+  const deExemplo = () => Boolean(logoDeQual);
+  /** A logo inventada do modelo, até a pessoa enviar a dela. */
+  async function abrirLogoDoModelo() {
+    if (original && !logoDeQual) { if (d.exemplo) d.exemplo.logo = false; return; } // já enviou a dela
+    const qual = d.exemplo?.logo ? d.exemplo.modelo : "";
+    if (original && logoDeQual === qual) return;
+    original = null;
+    logoDeQual = "";
+    if (!qual) return;
+    const r = await fetch(urlArquivo(logoDoModelo(qual))).catch(() => null), nova = r?.ok ? await r.blob().then(lerLogo).catch(() => null) : null;
+    if (!nova || !ajuda.vale(a) || original) return;
+    [original, logoDeQual] = [nova, qual];
+    arrumarLogo();
+  }
   const comLogo = el("div", { class: "campo", hidden: d.modo !== "logo" },
     el("div", { class: "foto" }, previa, el("label", { class: "bt" }, "Escolher a logo", campos.logo), situacao), erroDaLogo, semFundo, tamanho);
 
@@ -149,9 +169,11 @@ export function telaMarca(a, ajuda) {
   }
   const temaDaArea = el("div", { class: "campo" });
   const qualQr = el("div", { class: "campo" });
+  const chamada = campo("chamada", "Frase em cima do contato (opcional)", { maxlength: 40, placeholder: "Ex.: Fale com a gente", onfocus: () => virar(2) }, "O WhatsApp, o site e o Instagram são os que você escreveu no lado 1.");
   function mostrarLado2() {
     const area = areaDe(d);
-    temaDaArea.hidden = d.lado2 !== "tema";
+    temaDaArea.hidden = d.lado2 !== "tema" && d.lado2 !== "contato";
+    chamada.hidden = d.lado2 !== "contato";
     qualQr.hidden = d.lado2 !== "qr";
     arteDaIa.caixa.hidden = d.lado2 !== "arte";
     if (d.lado2 === "arte") arteDaIa.mostrar();
@@ -213,7 +235,7 @@ export function telaMarca(a, ajuda) {
   let comprando = false;
   async function comprar() {
     if (comprando) return;
-    const falta = oQueFalta(d, Boolean(logo), Boolean(arteDaIa.arte()))
+    const falta = oQueFalta(d, Boolean(logo) && !deExemplo(), Boolean(arteDaIa.arte()))
       ?? (comNomes(d) && contarNomes(texto2.lista()) > MAX_CANECAS ? { campo: "lista", erro: `Cabem até ${MAX_CANECAS} nomes em cada item do carrinho. Coloque o resto em outro.` } : null);
     mostrarErro(falta);
     if (falta) {
@@ -256,14 +278,15 @@ export function telaMarca(a, ajuda) {
   const nomes = campo("nome", "Nome da empresa ou o seu", { maxlength: 50, placeholder: "Ex.: Clínica Bem Cuidar", autocomplete: "organization" });
   const contato = loja.contato?.telefone?.replace(/^55(?=\d{10,11}$)/, "");
   $("#personalizar").replaceChildren(
-    el("a", { class: "volta", href: "#modelos" }, "Voltar aos modelos"),
+    el("a", { class: "volta", href: "#empresas" }, "Ver os modelos"),
     el("div", { class: "prod marca" },
       el("div", { class: "palco" }, t.giro, el("div", { class: "ver" }, t.sozinha, el("button", { type: "button", class: "ver-perto", onclick: () => ajuda.verDePerto(a, "caneca") }, "Ver de perto")), t.barras[0], t.vivo),
       el("div", {},
         el("h1", { tabindex: "-1", style: "font-size:clamp(30px,4vw,42px)" }, "A sua marca na caneca"),
         el("p", { class: "preco" }, emReais(preco), " ", el("small", {}, "caneca de cerâmica, 350 ml, a partir de 1")),
         el("p", { class: "chamada" }, "A sua marca com o contato de um lado. Do outro, uma arte bonita com o nome de cada pessoa, a sua cidade ou a sua profissão."),
-        el("p", { class: "tit-para-quem" }, "Para quem são as canecas?"), paraQuem,
+        ...(d.exemplo ? [el("p", { class: "alerta" }, "Este é um modelo com uma marca inventada. Troque a logo e os campos em laranja pelos seus. O carrinho só abre depois disso.")]
+          : [el("p", { class: "tit-para-quem" }, "Para quem são as canecas?"), paraQuem]),
         el("form", { class: "campos", novalidate: true, onsubmit: (e) => { e.preventDefault(); comprar(); } },
           el("label", {}, "Qual é a sua área?", escolherArea), aviso,
           el("fieldset", {}, el("legend", {}, "Lado 1: a sua marca"), el("div", { class: "campos" },
@@ -272,7 +295,7 @@ export function telaMarca(a, ajuda) {
             campo("telefone", "WhatsApp ou telefone, com DDD", { type: "tel", maxlength: 20, placeholder: "(65) 90000-0000", autocomplete: "tel-national" }),
             el("div", { class: "g2" }, campo("site", "Site (opcional)", { maxlength: 60, inputmode: "url", autocapitalize: "none", placeholder: "suaempresa.com.br" }), campo("instagram", "Instagram (opcional)", { maxlength: 40, autocapitalize: "none", placeholder: "@suaempresa" })))),
           el("fieldset", {}, el("legend", {}, "Lado 2: o outro lado"), el("div", { class: "campos" },
-            lados, arteDaIa.caixa, temaDaArea, texto2.caixa, qualQr)),
+            lados, arteDaIa.caixa, chamada, temaDaArea, texto2.caixa, qualQr)),
           el("fieldset", {}, el("legend", {}, "O visual"), el("div", { class: "campos" },
             opcoes("Fundo", "estilo", ESTILOS, d.estilo, (estilo) => mudar({ estilo })), amostras,
             opcoes("Letra", "letra", Object.fromEntries(Object.entries(LETRAS).map(([k, l]) => [k, l.nome])), d.letra, async (letra) => { mudar({ letra }); await carregarLetra(letra); if (ajuda.vale(a)) desenhar(); }))),
@@ -289,5 +312,6 @@ export function telaMarca(a, ajuda) {
   mostrarArea();
   contar(true);
   arrumarLogo();
+  abrirLogoDoModelo();
   letrasProntas().then(() => { if (ajuda.vale(a)) desenhar(0); });
 }

@@ -6,6 +6,8 @@
 import { criarVideo, fotosDaCaneca, fotosDeVitrine } from "/site/lib/giro.js";
 import { base64ParaBlob, blobParaBase64, miniatura } from "/site/lib/imagem.js";
 import { ladoDaArte } from "/site/lib/medidas.js";
+import { clarearFundo } from "/site/lib/branco.js";
+import { MEDIDAS, carregarLetra, comNomes, desenharMarca, lerLogo, prepararArte, prepararLogo } from "/loja/arte-empresa.js";
 
 window.fazer = async (base64, { largura, altura }) => {
   const arte = base64ParaBlob(base64, "image/webp");
@@ -18,5 +20,24 @@ window.fazer = async (base64, { largura, altura }) => {
     miniatura: await blobParaBase64(await miniatura(foto)),
     fotos: await Promise.all(fotos.map(blobParaBase64)), video: await blobParaBase64(video),
   };
+};
+
+// modelo da página de empresas: desenhado com a mesma função que a loja usa com a marca do cliente
+window.fazerEmpresa = async (d, logoB64, arteB64) => {
+  await Promise.all([carregarLetra(d.letra), carregarLetra(d.letraDoNome)]);
+  const logo = prepararLogo(await lerLogo(base64ParaBlob(logoB64, "image/webp")), d.semFundo).imagem;
+  let desenho = null;
+  if (arteB64) {
+    const bitmap = await createImageBitmap(base64ParaBlob(arteB64, "image/webp")), c = Object.assign(document.createElement("canvas"), { width: bitmap.width, height: bitmap.height }), ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(bitmap, 0, 0);
+    const pixels = ctx.getImageData(0, 0, c.width, c.height);
+    clarearFundo(pixels.data);
+    ctx.putImageData(pixels, 0, 0);
+    desenho = prepararArte(c);
+  }
+  const { canvas } = desenharMarca(d, logo, 0.8, { arte: desenho, pessoa: comNomes(d) ? { nome: d.exemplo.pessoa, cargo: "" } : null });
+  const arte = await new Promise((ok) => canvas.toBlob(ok, "image/webp", 0.95));
+  const fotos = await fotosDeVitrine({ arte, ...MEDIDAS, lado: "unica" });
+  return Promise.all(fotos.map(async (f) => blobParaBase64(await miniatura(f, 400))));
 };
 </script>
