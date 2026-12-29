@@ -24,13 +24,13 @@ export const LETRAS_DO_NOME = {
   ...LETRAS,
 };
 export const CORES_DO_NOME = { arte: "Da arte", marca: "Da marca", escura: "Escura" };
-export const LADO_2 = { arte: "Arte bonita", tema: "Desenho e frase", contato: "O contato", qr: "QR Code", marca: "A marca de novo", nada: "Em branco" };
+export const LADO_2 = { arte: "Arte que eu imaginar", tema: "Só uma frase", contato: "O contato", qr: "QR Code", marca: "A marca de novo", nada: "Em branco" };
 export const CORES = ["#1d3557", "#0f766e", "#166534", "#c2410c", "#a61b1b", "#7c2d6b", "#6b4423", "#222222"];
 
 export const VAZIA = {
   area: "empresa", modo: "logo", nome: "", faz: "", registro: "", telefone: "", site: "", instagram: "", tamanho: 100, semFundo: true,
-  lado2: "arte", arte: "enfeite", enfeite: "cafe", cidade: "", nomeDaCidade: "", traco: "aquarela", ideia: "", arteId: "",
-  escrita: "nomes", lista: "", fraseDoNome: "", letraDoNome: "elegante", corDoNome: "arte", frase: AREAS[0].frases[0], desenho: "", qr: "whatsapp", chamada: "Fale com a gente", estilo: "faixa", cor: CORES[0], letra: "moderna",
+  lado2: "arte", arte: "livre", enfeite: "cafe", cidade: "", nomeDaCidade: "", traco: "aquarela", ideia: "", arteId: "", frasesDoTema: [],
+  escrita: "frase", lista: "", fraseDoNome: "", letraDoNome: "elegante", corDoNome: "arte", frase: AREAS[0].frases[0], desenho: "", qr: "whatsapp", chamada: "Fale com a gente", estilo: "faixa", cor: CORES[0], letra: "moderna",
 };
 const LIMITES = { nome: 50, faz: 60, registro: 40, telefone: 20, site: 60, instagram: 40, frase: 70, fraseDoNome: 70, nomeDaCidade: 60, chamada: 40 };
 const texto = (v, n) => (typeof v === "string" ? v.replace(/\s+/g, " ").trimStart().slice(0, n) : "");
@@ -52,10 +52,10 @@ export function normalizarMarca(v) {
     ...Object.fromEntries(Object.entries(LIMITES).map(([k, n]) => [k, texto(d[k] ?? VAZIA[k], n)])),
     area: area.id, modo: d.modo === "nome" ? "nome" : "logo", semFundo: d.semFundo !== false, tamanho: Number.isFinite(d.tamanho) ? Math.min(130, Math.max(50, d.tamanho)) : 100,
     lado2: um(d.lado2, LADO_2, "arte"),
-    arte: um(d.arte, TIPOS_DE_ARTE, "enfeite"), enfeite: um(d.enfeite, ENFEITES, "cafe"), traco: um(d.traco, TRACOS, "aquarela"), cidade: /^[a-z]{2}(-[a-z0-9]+)+$/.test(d.cidade ?? "") ? d.cidade : "",
-    ideia: typeof d.ideia === "string" ? d.ideia.slice(0, MAX_IDEIA) : "", arteId: idDeArte(d.arteId), lista: typeof d.lista === "string" ? d.lista.slice(0, 8000) : "",
+    arte: um(d.arte, TIPOS_DE_ARTE, "livre"), enfeite: um(d.enfeite, ENFEITES, "cafe"), traco: um(d.traco, TRACOS, "aquarela"), cidade: /^[a-z]{2}(-[a-z0-9]+)+$/.test(d.cidade ?? "") ? d.cidade : "",
+    ideia: typeof d.ideia === "string" ? d.ideia.slice(0, MAX_IDEIA) : "", arteId: idDeArte(d.arteId), frasesDoTema: (Array.isArray(d.frasesDoTema) ? d.frasesDoTema : []).map((f) => texto(f, LIMITES.frase)).filter(Boolean).slice(0, 4), lista: typeof d.lista === "string" ? d.lista.slice(0, 8000) : "",
     // quem já tinha um rascunho de antes dos nomes continua com a frase que escreveu
-    escrita: d.escrita === "frase" || (d.lado2 && d.escrita !== "nomes") ? "frase" : "nomes", letraDoNome: um(d.letraDoNome, LETRAS_DO_NOME, "elegante"), corDoNome: um(d.corDoNome, CORES_DO_NOME, "arte"),
+    escrita: d.escrita === "nomes" ? "nomes" : "frase", letraDoNome: um(d.letraDoNome, LETRAS_DO_NOME, "elegante"), corDoNome: um(d.corDoNome, CORES_DO_NOME, "arte"),
     estilo: um(d.estilo, ESTILOS, "faixa"), letra: um(d.letra, LETRAS, "moderna"),
     cor: /^#[0-9a-f]{6}$/i.test(d.cor ?? "") ? d.cor : VAZIA.cor, desenho: area.desenhos.includes(d.desenho) ? d.desenho : area.desenhos[0], qr: ["whatsapp", "site", "instagram"].includes(d.qr) ? d.qr : "whatsapp",
     exemplo: normalizarExemplo(d.exemplo),
@@ -93,10 +93,7 @@ export function oQueFalta(d, temLogo, temArte = true) {
     const [campo, erro] = { whatsapp: ["telefone", "Escreva o WhatsApp com o DDD para o QR Code funcionar."], site: ["site", "Escreva o site para o QR Code funcionar, como suaempresa.com.br."], instagram: ["instagram", "Escreva o seu Instagram para o QR Code funcionar."] }[d.qr];
     return { campo, erro };
   }
-  if (d.lado2 === "arte" && !temArte) {
-    if (d.arte === "cidade" && !d.cidade) return { campo: "cidade", erro: "Escreva a cidade e toque no nome dela na lista." };
-    return { campo: "criar", erro: "Escolha uma arte pronta ou crie a sua para o lado 2." };
-  }
+  if (d.lado2 === "arte" && !temArte) return { campo: "ideia", erro: "Escreva como você imagina a arte do lado 2 e toque em “Criar a arte”." };
   if (comNomes(d) && !lerLista(d.lista).length) return { campo: "lista", erro: "Escreva os nomes, um em cada linha." };
   if (d.lado2 === "arte" && d.arte === "enfeite" && !comNomes(d) && !d.frase.trim()) return { campo: "frase", erro: "Escreva a frase que vai no meio do enfeite." };
   return null;
@@ -105,7 +102,7 @@ export function oQueFalta(d, temLogo, temArte = true) {
 /** As linhas que aparecem no carrinho, no pedido e na oficina. */
 export function resumoDaMarca(d) {
   const lado1 = [d.modo === "logo" && "logo enviada", d.nome.trim(), d.faz.trim(), d.registro.trim(), ...contatosDaMarca(d).map(([, t]) => t)].filter(Boolean).join(", ");
-  const daArte = { cidade: `arte de ${d.nomeDaCidade}`, area: `arte de ${areaDe(d).nome.toLowerCase()}`, enfeite: `enfeite: ${ENFEITES[d.enfeite].toLowerCase()}`, livre: `arte da ideia “${d.ideia.trim()}”` }[d.arte];
+  const daArte = { cidade: `arte de ${d.nomeDaCidade}`, area: `arte de ${areaDe(d).nome.toLowerCase()}`, enfeite: `enfeite: ${ENFEITES[d.enfeite].toLowerCase()}`, livre: `arte da ideia “${d.ideia.trim().slice(0, 200)}”` }[d.arte];
   if (comNomes(d)) return [`Lado 1: ${lado1}`, `Lado 2: ${d.lado2 === "arte" ? daArte : `desenho de ${areaDe(d).nome.toLowerCase()}`}, com um nome em cada caneca${d.fraseDoNome.trim() ? ` e “${d.fraseDoNome.trim()}”` : ""}`, ...nomesNoResumo(lerLista(d.lista))];
   const lado2 = { arte: `${daArte}${d.frase.trim() ? `, “${d.frase.trim()}”` : ""}`, tema: d.frase.trim() ? `“${d.frase.trim()}”` : `desenho de ${areaDe(d).nome.toLowerCase()}`, qr: `QR Code para ${enderecoDoQr(d).replace(/^https:\/\/(www\.)?/, "")}`, contato: `o contato${d.chamada.trim() ? `, “${d.chamada.trim()}”` : ""}: ${contatos(d).map(([, t]) => t).join(", ")}`, marca: "a mesma marca", nada: "em branco" }[d.lado2];
   return [`Lado 1: ${lado1}`, `Lado 2: ${lado2}`];

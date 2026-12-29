@@ -38,16 +38,3 @@ export const CIDADES = new Map(Object.entries(POR_ESTADO).flatMap(([uf, nomes]) 
   const chave = `${uf} ${semAcento(nome)}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-$/, "");
   return [chave, { chave, nome, uf, capital: !i }];
 })));
-
-/** As cidades que combinam com o que foi digitado ("cuiab", "são paulo sp"): primeiro as que começam assim, capitais na frente. */
-export function acharCidades(digitado, quantas = 6) {
-  const limpo = (t) => semAcento(t).replace(/[^a-z0-9]+/g, " ").trim(), alvo = limpo(digitado);
-  if (alvo.length < 2) return [];
-  const notas = [];
-  for (const c of CIDADES.values()) {
-    const nome = limpo(c.nome), inteiro = `${nome} ${c.uf.toLowerCase()}`;
-    const nota = nome === alvo || inteiro === alvo ? 0 : inteiro.startsWith(alvo) ? 1 : ` ${inteiro}`.includes(` ${alvo}`) ? 2 : null;
-    if (nota !== null) notas.push([nota * 2 + (c.capital ? 0 : 1), nome.length, c]);
-  }
-  return notas.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, quantas).map(([, , c]) => c);
-}

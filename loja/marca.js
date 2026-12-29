@@ -11,14 +11,14 @@ import { rascunho } from "./galeria-empresas.js";
 import { escolhaDoTexto, frasesPara } from "./lista-de-nomes.js";
 import { logoDoModelo } from "./modelos-empresas.js";
 import { MAX_CANECAS, contarNomes } from "./nomes.js";
-import { AREAS, DESENHOS } from "./temas-empresas.js";
+import { AREAS } from "./temas-empresas.js";
 import { urlArquivo } from "./lib/nuvem.js";
 
 /** Para quem são as canecas: um toque já deixa o lado 2 montado. */
 const PARA_QUEM = [
-  ["Para a equipe", "Um nome em cada caneca", { lado2: "arte", arte: "enfeite", escrita: "nomes" }],
-  ["Para clientes", "A sua cidade em uma arte bonita", { lado2: "arte", arte: "cidade", escrita: "frase" }],
-  ["Para divulgar", "Desenho e frase da sua profissão", { lado2: "tema", escrita: "frase" }],
+  ["Para a equipe", "Um nome em cada caneca", { lado2: "arte", escrita: "nomes" }],
+  ["Para clientes", "Uma arte da sua cidade ou do que quiser", { lado2: "arte", escrita: "frase" }],
+  ["Para divulgar", "O seu contato em destaque", { lado2: "contato", escrita: "frase" }],
 ];
 
 let original = null; // a logo como veio do aparelho: continua aqui enquanto a página estiver aberta
@@ -31,14 +31,6 @@ function opcoes(titulo, nome, lista, atual, aoMudar, mostrar = (_, t) => t, clas
   return el("div", { class: `quem-vai ${classe}`, role: "radiogroup", "aria-label": titulo }, titulo && el("span", { "aria-hidden": "true" }, titulo),
     Object.entries(lista).map(([valor, texto]) => el("label", {}, el("input", { type: "radio", name: nome, value: valor, checked: valor === atual, onchange: () => aoMudar(valor) }), mostrar(valor, texto))));
 }
-function figura(nome) {
-  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS(s.namespaceURI, "path");
-  s.setAttribute("viewBox", "0 0 256 256");
-  p.setAttribute("d", DESENHOS[nome]);
-  s.append(p);
-  return s;
-}
-
 /** `ajuda`: as peças da tela de personalizar (caneca girando, ver de perto, carrinho), que moram em loja.js. */
 export function telaMarca(a, ajuda) {
   const d = rascunho.ler();
@@ -157,7 +149,12 @@ export function telaMarca(a, ajuda) {
 
   // o outro lado
   const daTela = { d, opcoes, mudar, virar, vale: () => ajuda.vale(a) };
-  const arteDaIa = escolhaDeArte({ ...daTela, trocou: () => { trocarFrase(); texto2.mostrar(); } });
+  const arteDaIa = escolhaDeArte({ ...daTela, trocou: () => {
+    trocarFrase();
+    const [pedido] = d.frasesDoTema; // o nome da cidade ou o texto que a pessoa pediu na arte entra também embaixo dos nomes
+    if (comNomes(d) && !d.fraseDoNome.trim() && pedido && d.ideia.toLowerCase().includes(pedido.toLowerCase())) mudar({ fraseDoNome: campos.fraseDoNome.value = pedido });
+    texto2.mostrar();
+  } });
   const texto2 = escolhaDoTexto({ ...daTela, area: () => areaDe(d), desenhar: () => desenhar(), aoContar: () => contar(true) });
   Object.assign(campos, arteDaIa.campos, texto2.campos);
   let prontas = frasesPara(d, areaDe(d));
@@ -167,19 +164,15 @@ export function telaMarca(a, ajuda) {
     if (!d.frase.trim() || [prontas, ...AREAS.map((x) => x.frases)].some((l) => l.includes(d.frase))) mudar({ frase: novas[0] });
     prontas = novas;
   }
-  const temaDaArea = el("div", { class: "campo" });
   const qualQr = el("div", { class: "campo" });
   const chamada = campo("chamada", "Frase em cima do contato (opcional)", { maxlength: 40, placeholder: "Ex.: Fale com a gente", onfocus: () => virar(2) }, "O WhatsApp, o site e o Instagram são os que você escreveu no lado 1.");
   function mostrarLado2() {
     const area = areaDe(d);
-    temaDaArea.hidden = d.lado2 !== "tema" && d.lado2 !== "contato";
     chamada.hidden = d.lado2 !== "contato";
     qualQr.hidden = d.lado2 !== "qr";
     arteDaIa.caixa.hidden = d.lado2 !== "arte";
     if (d.lado2 === "arte") arteDaIa.mostrar();
     texto2.mostrar();
-    temaDaArea.replaceChildren(
-      opcoes("Desenho", "desenho", Object.fromEntries(area.desenhos.map((n, i) => [n, `Desenho ${i + 1}`])), d.desenho, (desenho) => { virar(2); mudar({ desenho }); }, (n, nome) => el("i", { role: "img", "aria-label": nome }, figura(n)), "figuras"));
     qualQr.replaceChildren(opcoes("O QR Code abre", "qr", { whatsapp: "WhatsApp", site: "Site", instagram: "Instagram" }, d.qr, (qr) => { virar(2); mudar({ qr }); }),
       el("small", {}, "Quem aponta a câmera do celular para a caneca cai direto no endereço que você escreveu no contato."));
   }
@@ -267,7 +260,7 @@ export function telaMarca(a, ajuda) {
   t.sozinha = ajuda.botaoGirarSozinha(a);
   t.sozinha.hidden = true;
   const paraQuem = el("div", { class: "para-quem" }, PARA_QUEM.map(([nome, texto, escolhas]) => el("button", { type: "button", onclick: () => {
-    mudar({ ...escolhas, arteId: escolhas.arte === d.arte ? d.arteId : "" });
+    mudar(escolhas);
     for (const r of lados.querySelectorAll("input")) r.checked = r.value === d.lado2;
     trocarFrase();
     mostrarLado2();
@@ -284,7 +277,7 @@ export function telaMarca(a, ajuda) {
       el("div", {},
         el("h1", { tabindex: "-1", style: "font-size:clamp(30px,4vw,42px)" }, "A sua marca na caneca"),
         el("p", { class: "preco" }, emReais(preco), " ", el("small", {}, "caneca de cerâmica, 350 ml, a partir de 1")),
-        el("p", { class: "chamada" }, "A sua marca com o contato de um lado. Do outro, uma arte bonita com o nome de cada pessoa, a sua cidade ou a sua profissão."),
+        el("p", { class: "chamada" }, "A sua marca com o contato de um lado. Do outro, a arte que você imaginar: é só escrever, e a inteligência artificial pesquisa e desenha."),
         ...(d.exemplo ? [el("p", { class: "alerta" }, "Este é um modelo com uma marca inventada. Troque a logo e os campos em laranja pelos seus. O carrinho só abre depois disso.")]
           : [el("p", { class: "tit-para-quem" }, "Para quem são as canecas?"), paraQuem]),
         el("form", { class: "campos", novalidate: true, onsubmit: (e) => { e.preventDefault(); comprar(); } },
@@ -295,7 +288,7 @@ export function telaMarca(a, ajuda) {
             campo("telefone", "WhatsApp ou telefone, com DDD", { type: "tel", maxlength: 20, placeholder: "(65) 90000-0000", autocomplete: "tel-national" }),
             el("div", { class: "g2" }, campo("site", "Site (opcional)", { maxlength: 60, inputmode: "url", autocapitalize: "none", placeholder: "suaempresa.com.br" }), campo("instagram", "Instagram (opcional)", { maxlength: 40, autocapitalize: "none", placeholder: "@suaempresa" })))),
           el("fieldset", {}, el("legend", {}, "Lado 2: o outro lado"), el("div", { class: "campos" },
-            lados, arteDaIa.caixa, chamada, temaDaArea, texto2.caixa, qualQr)),
+            lados, arteDaIa.caixa, chamada, texto2.caixa, qualQr)),
           el("fieldset", {}, el("legend", {}, "O visual"), el("div", { class: "campos" },
             opcoes("Fundo", "estilo", ESTILOS, d.estilo, (estilo) => mudar({ estilo })), amostras,
             opcoes("Letra", "letra", Object.fromEntries(Object.entries(LETRAS).map(([k, l]) => [k, l.nome])), d.letra, async (letra) => { mudar({ letra }); await carregarLetra(letra); if (ajuda.vale(a)) desenhar(); }))),

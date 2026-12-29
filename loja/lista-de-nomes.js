@@ -8,6 +8,7 @@ const EXEMPLO = { nome: "Ana Paula", cargo: "" }; // aparece na caneca até a pe
 
 /** Frases prontas para o tipo de arte escolhido; na área e no tema são as da profissão. */
 export function frasesPara(d, area) {
+  if (d.lado2 === "arte" && d.arte === "livre" && d.frasesDoTema.length) return d.frasesDoTema; // as que a IA pensou junto com o desenho
   if (d.lado2 === "arte" && d.arte === "cidade") {
     const cidade = d.nomeDaCidade.replace(/, [A-Z]{2}$/, "");
     return cidade ? [`Feito com carinho em ${cidade}`, `Orgulho de ser de ${cidade}`, cidade] : ["Feito com carinho na nossa cidade"];

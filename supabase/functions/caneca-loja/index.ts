@@ -7,10 +7,9 @@ import { erroNasRespostas, montarPersonalizacao, normalizarCampos } from "../../
 import { SUA_MARCA, ajustarQtd } from "../../../loja/carrinho.js";
 import { dataValida } from "../../../loja/datas.js";
 import { MAX_MENSAGEM, calcular, codigoDeCupom } from "../../../loja/ofertas.js";
-import { ARTES_POR_DIA, arquivoDaArte, lerChave, lerPedidoDeArte } from "../../../loja/artes-prontas.js";
-import { CIDADES } from "../../../loja/cidades.js";
+import { ARTES_POR_DIA, arquivoDaArte, lerPedidoDeArte } from "../../../loja/artes-prontas.js";
 import { contarNomes, normalizarNomes } from "../../../loja/nomes.js";
-import { PIXELS, lerCidade, perguntaDaCidade, promptDaArte } from "./artes.js";
+import { PIXELS, promptDaArte } from "./artes.js";
 import { MAX_ARTES, conferirDados, digitos, lojaNoRodape, paraCliente } from "../../../loja/pedido.js";
 import { autorizada } from "../../../loja/nota.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, guardarArte, guardarPublico, linksDasArtes, sortear, texto } from "../_comum/base.ts";
@@ -19,11 +18,11 @@ import { avisarCliente, avisarLoja } from "../_comum/email.ts";
 import { cotar } from "../_comum/frete.ts";
 import { linksDaNota } from "../_comum/nota.ts";
 import { type Cartao, chaveDoCartao, conferirPagamento, criarCobranca, gerarPix, pagarComCartao, pixValendo, pagamentoLigado } from "../_comum/pagamento.ts";
+import { entenderTema } from "../_comum/tema.ts";
 import { lerAjustes, lerVendidas } from "../_comum/vitrine.ts";
 import { precoDe } from "../../../site/lib/vitrine.js";
 
 const MODELO_IA = "gpt-image-2.6-flare";
-const MODELO_DE_TEXTO = "gpt-6-luna";
 const LIMITES_EMPRESAS = { conexao: 12, loja: 60 }; // artes novas para empresas por dia, além do limite de cada aparelho
 const LIMITES = { aparelho: 3, conexao: 9, loja: 60 }; // personalizações por dia
 const LIMITES_PEDIDO = { aparelho: 5, conexao: 15, loja: 100 }; // pedidos por dia
@@ -105,7 +104,7 @@ function lerTamanho(tamanho: unknown): string {
   return m[0];
 }
 
-async function desenhar(prompt: string, tamanho: string, imagens: File[]): Promise<string> {
+async function desenhar(prompt: string, tamanho: string, imagens: File[], espera = 110_000): Promise<string> {
   const opcoes = { model: MODELO_IA, prompt, size: tamanho, quality: "low", output_format: "webp", output_compression: "95", background: "opaque", n: "1" };
   const cabecalhos: Record<string, string> = { Authorization: "Bearer " + await chaveOpenAI() };
   let body: BodyInit;
@@ -118,7 +117,7 @@ async function desenhar(prompt: string, tamanho: string, imagens: File[]): Promi
     cabecalhos["Content-Type"] = "application/json";
     body = JSON.stringify({ ...opcoes, output_compression: 95, n: 1 });
   }
-  const r = await fetch(`https://api.openai.com/v1/images/${imagens.length ? "edits" : "generations"}`, { method: "POST", headers: cabecalhos, body, signal: AbortSignal.timeout(110_000) })
+  const r = await fetch(`https://api.openai.com/v1/images/${imagens.length ? "edits" : "generations"}`, { method: "POST", headers: cabecalhos, body, signal: AbortSignal.timeout(espera) })
     .catch(() => { throw new Erro(504, "O desenho demorou demais, e a tentativa não foi gasta. Tente de novo."); });
   const corpo = await r.json().catch(() => ({}));
   const imagem = corpo.data?.[0]?.b64_json;
@@ -157,55 +156,31 @@ async function personalizar(pedido: Record<string, unknown>, req: Request) {
 }
 
 // ---------- artes para empresas ----------
-/** As artes prontas de uma cidade, de uma área ou de um enfeite: [{ id, traco }], da mais nova para a mais antiga. */
-async function artesDeEmpresas(pedido: Record<string, unknown>) {
-  const chave = lerChave(pedido.tipo, pedido.chave, CIDADES);
-  if (!chave) throw new Erro(400, "Escolha a arte de novo.");
-  return { artes: await banco(`caneca_facil_empresas_artes?select=id,traco&tipo=eq.${pedido.tipo}&chave=eq.${chave}&escondida_em=is.null&order=criada_em.desc&limit=24`) };
-}
-
 /** Os modelos que o robô fez para a página de empresas (loja/modelos-empresas.js), do mais novo para o mais antigo. */
 async function modelosDeEmpresas() {
   const linhas = await banco("caneca_facil_empresas_modelos?select=id,titulo,area:pauta->>area,formato:pauta->>formato,fotos,dados&situacao=eq.pronta&escondido_em=is.null&order=criado_em.desc&limit=120");
   return { modelos: linhas };
 }
 
-/** O que existe na cidade. Perguntado uma vez só; se a IA de texto falhar, o desenho sai com o que a de imagem sabe. */
-async function conhecerCidade(chave: string) {
-  const { nome, uf } = CIDADES.get(chave)!;
-  const [guardada] = await banco(`caneca_facil_cidades?select=dados&chave=eq.${chave}`);
-  if (guardada) return { nome, uf, ...lerCidade(guardada.dados) };
-  try {
-    const { texto: pergunta, esquema } = perguntaDaCidade(nome, uf);
-    const r = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST", headers: { Authorization: "Bearer " + await chaveOpenAI(), "Content-Type": "application/json" }, signal: AbortSignal.timeout(40_000),
-      body: JSON.stringify({ model: MODELO_DE_TEXTO, store: false, reasoning: { effort: "low" }, input: pergunta, text: { format: { type: "json_schema", name: "cidade", strict: true, schema: esquema } } }),
-    });
-    const corpo = await r.json();
-    if (!r.ok) throw new Error(`${r.status} ${corpo.error?.code}`);
-    const saida = (corpo.output ?? []).flatMap((o: { content?: Array<{ type: string; text?: string }> }) => o.content ?? []).find((c: { type: string }) => c.type === "output_text")?.text;
-    const dados = lerCidade(JSON.parse(saida));
-    await banco("caneca_facil_cidades", { chave, dados }).catch(() => {}); // dois pedidos juntos: vale o primeiro
-    return { nome, uf, ...dados };
-  } catch (erro) {
-    console.error("[caneca-loja] cidade", chave, (erro as Error).message);
-    return { nome, uf, marcos: [], clima: "" };
-  }
-}
-
+/** O cliente escreve como imagina a arte; a IA de texto pesquisa e a de imagem desenha. */
 async function criarArteDeEmpresa(pedido: Record<string, unknown>, req: Request) {
-  const p = lerPedidoDeArte(pedido, CIDADES);
-  if (!p) throw new Erro(400, pedido.tipo === "livre" ? "Escreva a sua ideia com mais detalhes." : "Escolha a arte de novo.");
+  const p = lerPedidoDeArte(pedido);
+  if (!p) throw new Erro(400, "Escreva como você imagina a arte.");
   const aparelho = "emp" + lerAparelho(pedido.aparelho);
   const limites = { [aparelho]: ARTES_POR_DIA, ["empip:" + await conexao(req)]: LIMITES_EMPRESAS.conexao, empresas: LIMITES_EMPRESAS.loja };
   const cheia = await contar(limites);
-  if (cheia) throw new Erro(429, cheia === "empresas" ? "A loja chegou ao limite de artes novas de hoje. Escolha uma das prontas ou volte amanhã." : "Você já criou as artes novas de hoje. Escolha uma das prontas ou volte amanhã.");
+  if (cheia) throw new Erro(429, cheia === "empresas" ? "A loja chegou ao limite de artes novas de hoje. Use a arte de um dos modelos ou volte amanhã." : "Você já criou as artes de hoje. Use uma das que já fez ou volte amanhã.");
   try {
-    const imagem = await desenhar(promptDaArte(p, p.tipo === "cidade" ? await conhecerCidade(p.chave!) : undefined), PIXELS.tamanho, []);
+    const tema = await entenderTema(p).catch((erro) => {
+      console.error("[caneca-loja] tema", (erro as Error).message);
+      throw new Erro(502, "Não consegui entender o pedido agora, e a tentativa não foi gasta. Tente de novo.");
+    });
+    if (tema.recusar) throw new Erro(400, "Não podemos desenhar isso. Escreva outra ideia.");
+    const imagem = await desenhar(promptDaArte({ tipo: "tema", chave: "", traco: p.traco }, tema), PIXELS.tamanho, [], 85_000); // com a pesquisa, fica abaixo dos 150 s que a função pode levar
     const id = crypto.randomUUID();
     await guardarPublico(arquivoDaArte(id), Uint8Array.from(atob(imagem), (c) => c.charCodeAt(0)));
-    await banco("caneca_facil_empresas_artes", { id, tipo: p.tipo, chave: p.chave, traco: p.traco });
-    return { arte: { id, traco: p.traco } };
+    await banco("caneca_facil_empresas_artes", { id, tipo: "livre", chave: null, traco: p.traco });
+    return { arte: { id, traco: p.traco, frases: tema.frases, aviso: tema.aviso } };
   } catch (erro) {
     await contar(limites, -1).catch(() => {});
     throw erro;
@@ -478,7 +453,6 @@ atender({
   modelos: mostrarLoja,
   restantes: async (pedido) => ({ restantes: await restantes(lerAparelho(pedido.aparelho)) }),
   personalizar,
-  artes_de_empresas: artesDeEmpresas,
   modelos_de_empresas: modelosDeEmpresas,
   arte_de_empresa: criarArteDeEmpresa,
   frete: verFrete,

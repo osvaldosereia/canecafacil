@@ -61,10 +61,10 @@ test("nomes: um por caneca só quando o lado 2 aceita; rascunho antigo continua 
   assert.deepEqual(resumoDaMarca(d), ["Lado 1: Doce da Lia", "Lado 2: desenho de empresa ou escritório, com um nome em cada caneca e “Obrigado”", "Nomes: Ana × 2, Zé (Vendas)"].map((l, i) => (i === 1 ? resumoDaMarca(d)[1] : l)));
   assert.match(resumoDaMarca(d)[1], /um nome em cada caneca e “Obrigado”$/);
 });
-test("lado 2 com arte: precisa da arte, da cidade e, no enfeite, da frase", () => {
+test("lado 2 com arte: precisa da arte e, no enfeite, da frase", () => {
   const falta = (d, tem) => oQueFalta(marca({ lado2: "arte", escrita: "frase", ...d }), false, tem)?.campo ?? null;
-  assert.equal(falta({ arte: "cidade" }, false), "cidade");
-  assert.equal(falta({ arte: "cidade", cidade: "mt-cuiaba" }, false), "criar");
+  assert.equal(falta({}, false), "ideia");
+  assert.equal(falta({ arte: "cidade", cidade: "mt-cuiaba" }, false), "ideia");
   assert.equal(falta({ arte: "enfeite", frase: "" }, true), "frase");
   assert.equal(falta({ arte: "cidade", cidade: "mt-cuiaba", frase: "" }, true), null);
   assert.equal(normalizarMarca({ cidade: "../x", arteId: "../x" }).cidade, "");

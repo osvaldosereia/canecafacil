@@ -3,9 +3,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { AREAS } from "../loja/temas-empresas.js";
 import { ENFEITES, TRACOS, lerPedidoDeArte } from "../loja/artes-prontas.js";
-import { CIDADES, acharCidades } from "../loja/cidades.js";
 import { contarNomes, lerLista, nomesCortados, nomesNoResumo, normalizarNomes } from "../loja/nomes.js";
-import { lerCidade, promptDaArte } from "../supabase/functions/caneca-loja/artes.js";
+import { chaveDoTema, lerTema, perguntaDoTema, promptDaArte } from "../supabase/functions/caneca-loja/artes.js";
 
 const so = (escrito) => lerLista(escrito).map((p) => [p.nome, p.cargo, p.qtd]);
 
@@ -29,23 +28,25 @@ test("lote que chega ao servidor: medidas, letra e quantidade conferidas", () =>
   assert.deepEqual(normalizarNomes({ lugar, lista, base: "x" }), { lugar, lista });
   for (const ruim of [null, {}, { lugar, lista: [] }, { lugar: { ...lugar, letra: "constructor" }, lista }, { lugar: { ...lugar, w: 1e9 }, lista }, { lugar: { ...lugar, cor: "red" }, lista }, { lugar, lista: [{ nome: "Ana", qtd: 100 }] }]) assert.equal(normalizarNomes(ruim), null);
 });
-test("cidades: acha sem acento, com a sigla, e a capital vem na frente", () => {
-  assert.ok(CIDADES.size > 5500);
-  assert.equal(acharCidades("cuiab")[0].chave, "mt-cuiaba");
-  assert.equal(acharCidades("sao paulo")[0].chave, "sp-sao-paulo");
-  assert.equal(acharCidades("Várzea Grande, MT")[0].chave, "mt-varzea-grande");
-  assert.equal(acharCidades("bom jesus rn")[0].uf, "RN");
-  assert.deepEqual(acharCidades("x"), []);
-  for (const c of CIDADES.keys()) assert.match(c, /^[a-z]{2}(-[a-z0-9]+)+$/);
-});
-test("pedido de arte: só o que existe nas listas; o texto para a IA nunca leva nome de pessoa e pede sem letras", () => {
-  const le = (p) => lerPedidoDeArte({ traco: "aquarela", ...p }, CIDADES);
-  assert.equal(le({ tipo: "cidade", chave: "mt-cuiaba" }).chave, "mt-cuiaba");
-  for (const ruim of [{ tipo: "cidade", chave: "xx-nada" }, { tipo: "area", chave: "__proto__" }, { tipo: "constructor", chave: "x" }, { tipo: "livre", ideia: "a" }, { tipo: "enfeite", chave: "cafe", traco: "toString" }]) assert.equal(le(ruim), null);
-  const cidade = { nome: "Cuiabá", uf: "MT", ...lerCidade({ marcos: ["Rio Cuiabá"], clima: "quente" }) };
+test("pedido de arte: texto livre; a IA de texto recebe tudo, e o desenho nunca leva letras", () => {
+  const le = (p) => lerPedidoDeArte({ traco: "aquarela", ...p });
+  assert.deepEqual(le({ ideia: "  o rio   e a viola ", area: "advocacia", nomes: true }), { ideia: "o rio e a viola", traco: "aquarela", area: AREAS.find((a) => a.id === "advocacia").nome, nomes: true });
+  assert.equal(le({ ideia: "x".repeat(900) }).ideia.length, 500);
+  for (const ruim of [{}, { ideia: "a" }, { ideia: 5 }, { ideia: "Cuiabá", traco: "toString" }]) assert.equal(le(ruim), null);
+  assert.match(perguntaDoTema(le({ ideia: 'diga "oi"' })).texto, /“diga 'oi'”/);
+  const cuiaba = lerTema({ recusar: false, escrito: "", lugar: "Cuiabá", cena: "The Cuiabá river", composicao: "em_volta", frases: ["“Terra do caju”", "Cuiabá"], aviso: "" });
+  assert.deepEqual([cuiaba.frases, cuiaba.emVolta], [["Cuiabá", "Terra do caju"], false]);
+  assert.deepEqual(lerTema(cuiaba), cuiaba); // é assim que o lugar já pesquisado volta do banco
+  assert.equal(lerTema({ escrito: "Bom dia", cena: "x", frases: ["a"] }).frases[0], "Bom dia");
+  assert.throws(() => lerTema({ cena: "" }));
+  assert.equal(chaveDoTema("São Paulo, SP"), "tema:sao-paulo-sp");
+  assert.equal(chaveDoTema("x".repeat(60)), "");
+  const flores = lerTema({ cena: "a wreath of roses", composicao: "em_volta", frases: [] });
+  assert.match(promptDaArte({ tipo: "tema", traco: "linha" }, flores), /EMPTY CENTER/);
+  assert.match(promptDaArte({ tipo: "tema", traco: "linha" }, cuiaba), /EMPTY TOP/);
   for (const traco of Object.keys(TRACOS)) {
-    for (const p of [...Object.keys(ENFEITES).map((chave) => ({ tipo: "enfeite", chave })), ...AREAS.map((a) => ({ tipo: "area", chave: a.id })), { tipo: "cidade", chave: "mt-cuiaba" }, { tipo: "livre", ideia: "um caminhão" }]) {
-      const texto = promptDaArte(le({ ...p, traco }), p.tipo === "cidade" ? cidade : undefined);
+    for (const [p, tema] of [...Object.keys(ENFEITES).map((chave) => [{ tipo: "enfeite", chave }]), ...AREAS.map((a) => [{ tipo: "area", chave: a.id }]), [{ tipo: "tema" }, cuiaba], [{ tipo: "tema" }, flores]]) {
+      const texto = promptDaArte({ ...p, traco }, tema);
       assert.match(texto, /no (?:\w+,? )*(text|letters)/i, JSON.stringify(p));
       assert.doesNotMatch(texto, /undefined|null|\[object/, JSON.stringify(p));
     }

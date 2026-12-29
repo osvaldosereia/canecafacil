@@ -32,6 +32,7 @@ let ate = null, vezDaEmpresa = null, modelo = null;
 globalThis.fetch = async (url, { method = "GET", body, headers } = {}) => {
   feitos.push({ url, method, body, headers });
   if (url.includes("jwks")) return Response.json({ keys: [jwk] });
+  if (url.endsWith("/responses") && JSON.parse(body).text?.format?.name === "tema") return Response.json({ output: [{ content: [{ type: "output_text", text: '{"lugar":"Cuiabá","cena":"a river","frases":[]}' }] }] });
   if (url.endsWith("/responses")) return Response.json({ output: [{ content: [{ type: "output_text", text: JSON.stringify(respostas.shift()) }] }], usage: { input_tokens: 9 } });
   if (/\/images\/(generations|edits)$/.test(url)) return Response.json({ data: [{ b64_json: WEBP }], usage: {} });
   if (url.includes("/object/sign/caneca-pedidos") && method === "POST") return Response.json(JSON.parse(body).paths.map((path) => ({ path, signedURL: "/object/sign/x/" + path })));
@@ -42,7 +43,7 @@ globalThis.fetch = async (url, { method = "GET", body, headers } = {}) => {
     if (method === "PATCH") { Object.assign(modelo, JSON.parse(body)); return Response.json([modelo]); }
     return Response.json(url.includes("situacao=eq.gerada") && modelo?.situacao === "gerada" ? [modelo] : []);
   }
-  if (url.includes("caneca_facil_cidades")) return Response.json(method === "GET" ? [{ dados: { marcos: ["a white church"], clima: "" } }] : []);
+  if (url.includes("caneca_facil_cidades")) return Response.json([]);
   if (url.includes("caneca_facil_empresas_artes")) return Response.json([]);
   if (url.includes("robo_vez")) return Response.json(vez);
   if (url.includes("robo_ideias")) { if (method === "PATCH") Object.assign(ideias[0], JSON.parse(body)); return Response.json(ideias); }

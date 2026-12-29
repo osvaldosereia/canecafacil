@@ -311,21 +311,29 @@ test("orçamento e carrinho parado: confere o contato, e o título vem do cadast
   assert.equal((await pedir({ acao: "visita" })).status, 200);
 });
 
-test("arte para empresa: a cidade é estudada uma vez, a arte fica para os próximos e a falha devolve a vez", async () => {
-  const nova = { acao: "arte_de_empresa", aparelho, tipo: "cidade", chave: "mt-cuiaba", traco: "aquarela" };
-  const ok = (url) => (url.includes("responses") ? Response.json({ output: [{ content: [{ type: "output_text", text: JSON.stringify({ marcos: ["Rio Cuiabá"], clima: "quente" }) }] }] }) : Response.json({ data: [{ b64_json: "UklGRg==" }] }));
+test("arte para empresa: pesquisa o que o cliente escreveu, guarda o lugar, desenha, e a falha devolve a vez", async () => {
+  const nova = { acao: "arte_de_empresa", aparelho, ideia: "Cuiabá", traco: "aquarela", area: "advocacia" };
+  let tema = { recusar: false, escrito: "", lugar: "Cuiabá", cena: "The Cuiabá river and a viola de cocho", composicao: "cena", frases: ["Terra do caju"], aviso: "" };
+  const ok = (url) => (url.includes("responses") ? Response.json({ output: [{ type: "web_search_call" }, { content: [{ type: "output_text", text: JSON.stringify(tema) }] }] }) : Response.json({ data: [{ b64_json: "UklGRg==" }] }));
+  const perguntas = () => chamadas.filter((c) => c.url.includes("responses")).map((c) => JSON.parse(c.corpo));
   openai = ok;
   const { status, dados } = await pedir(nova);
   assert.equal(status, 200, JSON.stringify(dados));
   assert.match(dados.arte.id, /^[0-9a-f-]{36}$/);
+  assert.deepEqual(dados.arte.frases, ["Cuiabá", "Terra do caju"]);
   assert.deepEqual(contagens()[0].p_passo, 1);
-  assert.equal(chamadas.filter((c) => c.url.includes("responses")).length, 1);
-  assert.match(JSON.parse(chamadas.find((c) => c.url.includes("generations")).corpo).prompt, /Rio Cuiabá/);
-  await pedir(nova);
-  assert.equal(chamadas.filter((c) => c.url.includes("responses")).length, 0);
-  assert.equal((await pedir({ acao: "artes_de_empresas", tipo: "cidade", chave: "mt-cuiaba" })).dados.artes.length, 2);
-  for (const ruim of [{ chave: "mt-nada" }, { tipo: "livre", ideia: "" }, { traco: "x" }]) assert.equal((await pedir({ ...nova, ...ruim })).status, 400);
+  assert.equal(perguntas()[0].tools[0].type, "web_search");
+  assert.match(JSON.parse(chamadas.find((c) => c.url.includes("generations")).corpo).prompt, /viola de cocho/);
+  openai = (url) => (url.includes("responses") && !perguntas().at(-1).tools ? ok(url) : url.includes("responses") ? Response.json({ error: { code: "x" } }, { status: 500 }) : ok(url));
+  assert.equal((await pedir({ ...nova, ideia: "um caminhão na estrada ao pôr do sol" })).status, 200, "sem a pesquisa, segue com o que a IA sabe");
+  assert.equal(perguntas().length, 2);
+  for (const ruim of [{ ideia: "" }, { traco: "x" }]) assert.equal((await pedir({ ...nova, ...ruim })).status, 400);
   assert.ok(!chamouIA());
+  openai = ok;
+  tema = { ...tema, recusar: true };
+  assert.equal((await pedir({ ...nova, ideia: "algo ruim" })).status, 400);
+  assert.equal(contagens().at(-1).p_passo, -1);
+  tema = { ...tema, recusar: false };
   openai = (url) => (url.includes("responses") ? ok(url) : Response.json({ error: { code: "x" } }, { status: 500 }));
   assert.equal((await pedir(nova)).status, 502);
   assert.equal(contagens().at(-1).p_passo, -1);

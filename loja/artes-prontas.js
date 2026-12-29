@@ -1,31 +1,25 @@
-// O que dá para pedir de arte bonita para um lado da caneca de empresas: a cidade, a profissão, um enfeite ou uma ideia do cliente.
-// A IA desenha uma vez, sem nenhuma letra e com um lugar vazio. O nome de cada pessoa entra depois, em letra de verdade (arte-empresa.js):
-// sai sempre escrito certo, na hora e sem gastar outra arte. O pedido para a IA fica no servidor (caneca-loja/artes.js).
+// A arte da IA em um lado da caneca de empresas. O cliente escreve como imagina a arte, com as palavras dele; o robô dos modelos usa também a profissão e os enfeites.
+// A IA desenha uma vez, sem nenhuma letra e com um lugar vazio. O nome da cidade, da pessoa ou a frase entra depois, em letra de verdade (arte-empresa.js):
+// sai sempre escrito certo, dá para mudar na hora e não gasta outra arte. O pedido para a IA fica no servidor (caneca-loja/artes.js).
 
 import { AREAS } from "./temas-empresas.js";
 
 export const AREA_DA_ARTE = { largura: 105, altura: 80 }; // em mm
-export const MAX_IDEIA = 200;
+export const MIN_IDEIA = 3;
+export const MAX_IDEIA = 500;
 export const ARTES_POR_DIA = 5; // por aparelho
 
 export const TRACOS = { aquarela: "Aquarela", colorida: "Colorida", linha: "Traço fino", cordel: "Cordel" };
-/** Enfeites em volta do nome. */
+/** Enfeites em volta do nome, nos modelos do robô. */
 export const ENFEITES = { cafe: "Café", flores: "Flores", folhagem: "Folhagem", festa: "Comemoração", tropical: "Tropical", coracoes: "Corações", geometrico: "Moderno", natal: "Natal" };
-export const TIPOS_DE_ARTE = { enfeite: "Enfeite em volta", cidade: "A sua cidade", area: "A sua profissão", livre: "Uma ideia sua" };
+/** `livre` é o que o cliente escreveu; os outros vêm nos modelos do robô. */
+export const TIPOS_DE_ARTE = { enfeite: "Enfeite em volta", cidade: "Cidade", area: "Profissão", livre: "Ideia do cliente" };
 
-const texto = (v, n) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "");
-
-/** Confere o que o site pediu: { tipo, chave, traco, ideia } ou null. `cidades`: Map com o código de cada cidade. */
-export function lerPedidoDeArte(p, cidades) {
-  const traco = Object.hasOwn(TRACOS, p?.traco ?? "") ? p.traco : null;
-  if (!traco) return null;
-  if (p.tipo === "livre") { const ideia = texto(p.ideia, MAX_IDEIA); return ideia.length >= 4 ? { tipo: "livre", chave: null, traco, ideia } : null; }
-  const chave = lerChave(p.tipo, p.chave, cidades);
-  return chave && { tipo: p.tipo, chave, traco, ideia: "" };
-}
-export function lerChave(tipo, chave, cidades) {
-  const existe = { cidade: () => cidades.has(chave), area: () => AREAS.some((a) => a.id === chave), enfeite: () => Object.hasOwn(ENFEITES, chave) };
-  return typeof chave === "string" && Object.hasOwn(existe, tipo ?? "") && existe[tipo]() ? chave : null;
+/** Confere o que o site pediu: { ideia, traco, area, nomes } ou null. */
+export function lerPedidoDeArte(p) {
+  const ideia = typeof p?.ideia === "string" ? p.ideia.replace(/\s+/g, " ").trim().slice(0, MAX_IDEIA) : "";
+  if (!Object.hasOwn(TRACOS, p?.traco ?? "") || ideia.length < MIN_IDEIA) return null;
+  return { ideia, traco: p.traco, area: AREAS.find((a) => a.id === p.area)?.nome ?? "", nomes: p.nomes === true };
 }
 /** Onde o arquivo da arte fica, a partir do código dela. */
 export const idDeArte = (v) => (typeof v === "string" && /^[0-9a-f-]{36}$/.test(v) ? v : "");

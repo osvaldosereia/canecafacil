@@ -10,11 +10,12 @@ import { normalizarConfig } from "../../../site/lib/acervo.js";
 import { acelerado, andamento, empresasDevidas, normalizarOpcoes, proximaEstrategia, proximaIdeia, ritmo } from "../../../site/lib/robo.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, env, guardarPublico, linksDasArtes } from "../_comum/base.ts";
 import { crachaValido } from "../_comum/github.ts";
+import { entenderTema } from "../_comum/tema.ts";
 import { outrasCategorias } from "../../../site/lib/categorias.js";
 import { acabamentoDe, letraNaMedida, comandosDaImagem, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, camposComLugar, categoriasDoRobo, encomendar, instrucoesDaArte, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasAreas, pedidoDasEstrategias, pedidoDasPropostas, visualDaIdeia, soLetra, LETRA_SEM_FALHA } from "./ideias.js";
 import { arquivoDaArte } from "../../../loja/artes-prontas.js";
 import { CIDADES_DOS_MODELOS, logoDoModelo, montarModelo, proximaPauta } from "../../../loja/modelos-empresas.js";
-import { PIXELS, lerCidade, perguntaDaCidade, promptDaArte } from "../caneca-loja/artes.js";
+import { PIXELS, promptDaArte } from "../caneca-loja/artes.js";
 import { TAMANHO_DA_LOGO, lerMarca, nomeCerto, pedidoDaLeitura, pedidoDaMarca, promptDaLogo } from "./empresas.js";
 
 const IMAGEM = { model: "gpt-image-2.6-flare", quality: "low" };
@@ -209,18 +210,6 @@ async function desenhar(prompt: string, size: string, uso: unknown[], etapa: str
   return r.data[0].b64_json;
 }
 
-/** O que existe de verdade na cidade: guardado na primeira vez, e o mesmo que a loja usa (caneca-loja). */
-async function conhecerCidade(chave: string, uso: unknown[]) {
-  const [, nome, uf] = CIDADES_DOS_MODELOS.find(([c]) => c === chave)!;
-  const [guardada] = await banco(`caneca_facil_cidades?select=dados&chave=eq.${chave}`);
-  if (guardada) return { nome, uf, ...lerCidade(guardada.dados) };
-  const r = await perguntar(perguntaDaCidade(nome, uf), { esforco: "low" });
-  uso.push({ etapa: "cidade", ...r.uso });
-  const dados = lerCidade(r.dados);
-  await banco("caneca_facil_cidades", { chave, dados }).catch(() => {});
-  return { nome, uf, ...dados };
-}
-
 /** Uma marca inventada com a logo dela e o outro lado da caneca. As fotos vêm depois, no GitHub. */
 async function criarModeloDeEmpresa(id: string) {
   const uso: unknown[] = [];
@@ -244,8 +233,9 @@ async function criarModeloDeEmpresa(id: string) {
     };
     const doLado2 = async () => {
       if (!pauta.arte) return "";
-      const pedido = { tipo: pauta.arte, chave: pauta.chave, traco: pauta.traco, ideia: "" };
-      const imagem = await desenhar(promptDaArte(pedido, pauta.arte === "cidade" ? await conhecerCidade(pauta.chave, uso) : undefined), PIXELS.tamanho, uso, "arte");
+      const pedido = { tipo: pauta.arte, chave: pauta.chave, traco: pauta.traco }, cidade = CIDADES_DOS_MODELOS.find(([c]) => c === pauta.chave);
+      const tema = cidade && await entenderTema({ ideia: `${cidade[1]}, ${cidade[2]}`, area: "", nomes: false }); // a mesma pesquisa que o cliente faz com o tema dele
+      const imagem = await desenhar(promptDaArte(tema ? { ...pedido, tipo: "tema" } : pedido, tema), PIXELS.tamanho, uso, "arte");
       const arteId = crypto.randomUUID();
       await guardarPublico(arquivoDaArte(arteId), emBytes(imagem));
       await banco("caneca_facil_empresas_artes", { id: arteId, tipo: pedido.tipo, chave: pedido.chave, traco: pedido.traco }); // serve também a quem monta a caneca do zero
