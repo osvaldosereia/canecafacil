@@ -173,7 +173,7 @@ await writeFile(new URL("privacidade/index.html", saida), `${cabecaDaPagina({ ur
 </head>
 <body>
 ${topoDaPagina}
-<main class="dentro"><section class="texto"><h1>Privacidade</h1>
+<main class="dentro" style="padding-block:28px 48px"><h1 style="margin-bottom:20px">Privacidade</h1><section class="texto">
 ${lerPagina(textoDaPagina("privacidade", dados.vendas)).map(([marca, t]) => `<${marca}>${seguro(t)}</${marca}>`).join("\n")}
 <h2>Contato</h2><p>${[email && `<a href="mailto:${seguro(email)}">${seguro(email)}</a>`, telefone && `<a href="https://wa.me/55${seguro(telefone)}">WhatsApp</a>`].filter(Boolean).join(" ou ")}</p></section></main>
 ${rodapeDaPagina}
@@ -183,7 +183,7 @@ ${rodapeDaPagina}
 
 await writeFile(new URL("sitemap.xml", saida), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${[SITE, daMarca.url, ...itens.map(([, url]) => url)].map((u) => `<url><loc>${u}</loc></url>`).join("\n")}
+${[SITE, daMarca.url, `${SITE}privacidade/`, ...itens.map(([, url]) => url)].map((u) => `<url><loc>${u}</loc></url>`).join("\n")}
 </urlset>
 `);
 await writeFile(new URL("robots.txt", saida), `User-agent: *\nDisallow: /admin/\nSitemap: ${SITE}sitemap.xml\n`);
