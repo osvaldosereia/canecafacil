@@ -7,6 +7,7 @@ import { emailLigado, enviarCodigo } from "./email.ts";
 const SESSAO_DIAS = 30;
 const MAX_TENTATIVAS = 5;
 const PODE_CORRIGIR = ["novo", "pago", "producao", "produzido"]; // depois de embalado, o endereço já está na etiqueta
+const podeCorrigir = (p: { situacao: string; nota?: unknown; envio?: unknown }) => PODE_CORRIGIR.includes(p.situacao) && !p.nota && !p.envio; // nem depois de a nota ou a etiqueta saírem
 
 const lerEmail = (v: unknown) => {
   const e = texto(v, 120).toLowerCase();
@@ -58,10 +59,10 @@ async function logado(pedido: Record<string, unknown>) {
 
 async function ver(pedido: Record<string, unknown>) {
   const { c } = await logado(pedido);
-  const pedidos = await pedidosDe(c.email, "id,numero,criado_em,situacao,total,frete,rastreio,endereco,itens");
+  const pedidos = await pedidosDe(c.email, "id,numero,criado_em,situacao,total,frete,rastreio,endereco,itens,nota,envio");
   // quem nunca salvou os dados vê os do último pedido
   const [ultimo] = c.dados ? [] : await banco(`caneca_facil_pedidos?select=cliente,endereco&cliente->>email=eq.${encodeURIComponent(c.email)}&order=criado_em.desc&limit=1`);
-  return { email: c.email, dados: c.dados ?? (ultimo ? { ...ultimo.cliente, ...ultimo.endereco } : null), pedidos: pedidos.map(({ itens, ...p }: { situacao: string; itens?: Array<{ qtd: number; titulo: string }> }) => ({ ...p, situacao: paraCliente(p.situacao), itens: (itens ?? []).map((i) => `${i.qtd} × ${i.titulo}`), podeCorrigir: PODE_CORRIGIR.includes(p.situacao) })) };
+  return { email: c.email, dados: c.dados ?? (ultimo ? { ...ultimo.cliente, ...ultimo.endereco } : null), pedidos: pedidos.map(({ itens, nota, envio, ...p }: { situacao: string; nota?: unknown; envio?: unknown; itens?: Array<{ qtd: number; titulo: string }> }) => ({ ...p, situacao: paraCliente(p.situacao), itens: (itens ?? []).map((i) => `${i.qtd} × ${i.titulo}`), podeCorrigir: podeCorrigir({ situacao: p.situacao, nota, envio }) })) };
 }
 
 async function salvar(pedido: Record<string, unknown>) {
@@ -76,14 +77,14 @@ async function salvar(pedido: Record<string, unknown>) {
 /** Rua, número, complemento e bairro. O CEP muda o frete, então cidade e CEP só com a equipe. */
 async function corrigirEndereco(pedido: Record<string, unknown>) {
   const { c } = await logado(pedido);
-  const meus = await pedidosDe(c.email, "id,situacao,endereco");
+  const meus = await pedidosDe(c.email, "id,situacao,endereco,nota,envio");
   const p = meus.find((x: { id: string }) => x.id === pedido.id);
   if (!p) throw new Erro(404, "Pedido não encontrado.");
-  if (!PODE_CORRIGIR.includes(p.situacao)) throw new Erro(409, "Este pedido já foi embalado. Fale com a gente.");
+  if (!podeCorrigir(p)) throw new Erro(409, "Este pedido já foi embalado. Fale com a gente.");
   const v = (pedido.endereco ?? {}) as Record<string, unknown>;
   const endereco = { ...p.endereco, rua: texto(v.rua, 120), numero: texto(v.numero, 20), complemento: texto(v.complemento, 80), bairro: texto(v.bairro, 80) };
   if (!endereco.rua || !endereco.numero || !endereco.bairro) throw new Erro(400, "Preencha a rua, o número e o bairro.");
-  if (!(await banco(`caneca_facil_pedidos?id=eq.${p.id}&situacao=in.(${PODE_CORRIGIR.join(",")})`, { endereco }, "PATCH")).length) throw new Erro(409, "Este pedido já foi enviado. Fale com a gente.");
+  if (!(await banco(`caneca_facil_pedidos?id=eq.${p.id}&situacao=in.(${PODE_CORRIGIR.join(",")})&nota=is.null&envio=is.null`, { endereco }, "PATCH")).length) throw new Erro(409, "Este pedido já foi embalado. Fale com a gente.");
   return { endereco };
 }
 

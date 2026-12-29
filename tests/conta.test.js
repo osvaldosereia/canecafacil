@@ -38,6 +38,11 @@ test("conta: só entra com o código do e-mail, e só mexe nos próprios pedidos
   await assert.rejects(conta.conta_endereco({ sessao, id: "b".repeat(48), endereco: {} }), /não encontrado/);
   await conta.conta_endereco({ sessao, id: pedidos[0].id, endereco: { rua: "Nova", numero: "2", bairro: "C", cep: "01310100" } });
   assert.deepEqual([pedidos[0].endereco.rua, pedidos[0].endereco.cep], ["Nova", "78005000"]);
+  Object.assign(pedidos[0], { situacao: "produzido", envio: { estado: "pronta" } });
+  assert.equal((await conta.conta({ sessao })).pedidos[0].podeCorrigir, false);
+  await assert.rejects(conta.conta_endereco({ sessao, id: pedidos[0].id, endereco: { rua: "R", numero: "3", bairro: "C" } }), /já foi embalado/, "a etiqueta já tem o endereço");
+  Object.assign(pedidos[0], { situacao: "embalado", envio: null });
+  assert.equal((await conta.conta({ sessao })).pedidos[0].situacao, "produzido", "a etapa só da equipe não aparece");
   pedidos[0].situacao = "enviado";
   await assert.rejects(conta.conta_endereco({ sessao, id: pedidos[0].id, endereco: { rua: "R", numero: "3", bairro: "C" } }), /já foi embalado/);
 });
