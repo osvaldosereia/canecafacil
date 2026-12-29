@@ -5,7 +5,7 @@ import { avisarCliente, type PedidoGravado } from "./email.ts";
 
 export const pagamentoLigado = () => Boolean(env("MERCADOPAGO_TOKEN"));
 
-async function mercadopago(caminho: string, corpo?: unknown, chave?: string) {
+export async function mercadopago(caminho: string, corpo?: unknown, chave?: string) {
   const r = await fetch("https://api.mercadopago.com" + caminho, {
     method: corpo ? "POST" : "GET",
     signal: AbortSignal.timeout(10000),
@@ -117,7 +117,7 @@ export async function gerarPix(p: ComPix & { cliente: { cpf: string } }): Promis
 /** A chave pública pode ir para o navegador: só serve para o formulário de cartão do Mercado Pago. */
 export const chaveDoCartao = () => pagamentoLigado() ? env("MERCADOPAGO_PUBLIC_KEY") ?? "" : "";
 
-const RECUSAS: Record<string, string> = {
+export const RECUSAS: Record<string, string> = {
   cc_rejected_insufficient_amount: "O cartão não tem limite ou saldo suficiente.",
   cc_rejected_bad_filled_security_code: "Confira o código de segurança do cartão.",
   cc_rejected_bad_filled_date: "Confira a validade do cartão.",

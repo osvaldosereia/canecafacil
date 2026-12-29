@@ -56,6 +56,10 @@ export async function bancoTudo(caminho: string) {
   }
 }
 
+/** Onde o pedido está guardado. Os do Bendito3D (caneca-ponte) têm número em texto, "B3D-…"; os das canecas, número mesmo. */
+export const doBendito = (p: { numero: unknown }) => typeof p.numero === "string";
+export const tabelaDo = (p: { numero: unknown }) => (doBendito(p) ? "bendito3d_documentos" : "caneca_facil_pedidos");
+
 /** Conta uma vez em cada chave (passo -1 devolve). Responde a chave que chegou ao limite, ou null. */
 export const contar = (limites: Record<string, number>, passo = 1): Promise<string | null> =>
   banco("rpc/caneca_facil_loja_contar", { p_chaves: Object.keys(limites), p_limites: Object.values(limites), p_passo: passo });

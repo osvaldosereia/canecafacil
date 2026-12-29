@@ -1,6 +1,6 @@
 // A nota fiscal de um pedido: emitir, conferir e guardar. A nota só vai uma vez para a Sefaz; na dúvida, confere antes de repetir.
 import { PAGOS, autorizada, horaDaqui, lerXml, montarNota, normalizarFiscal } from "../../../loja/nota.js";
-import { Erro, banco, guardarArte, linksDasArtes } from "./base.ts";
+import { Erro, banco, doBendito, guardarArte, linksDasArtes, tabelaDo } from "./base.ts";
 import { Incerto, bling, documento } from "./bling.ts";
 import { type PedidoGravado, enviarNota } from "./email.ts";
 
@@ -18,7 +18,7 @@ export async function lerFiscal() {
 }
 
 const gravar = async (p: PedidoComNota, nota: Nota | null, filtro = ""): Promise<PedidoComNota | null> =>
-  (await banco(`caneca_facil_pedidos?id=eq.${p.id}${filtro}`, { nota }, "PATCH"))[0] ?? null;
+  (await banco(`${tabelaDo(p)}?id=eq.${p.id}${filtro}`, { nota }, "PATCH"))[0] ?? null;
 const lerNota = async (id: number) => (await bling(`/nfe/${id}`))?.data;
 const arquivo = (p: { id: string }, tipo: "pdf" | "xml") => `${p.id}/nota.${tipo}`;
 export const arquivosDaNota = (p: { id: string; nota?: Nota | null }) => (p.nota?.arquivos ? [arquivo(p, "pdf"), arquivo(p, "xml")] : []);
@@ -35,9 +35,9 @@ export async function linksDaNota(p: PedidoComNota) {
 const VALE = [5, 6, 7], NAO_VALE = [4, 9, 11];
 
 /** Emite de verdade. Quem chama já perguntou se é para emitir. */
-export async function emitirNota(p: PedidoComNota, por: string): Promise<PedidoComNota> {
-  const fiscal = await lerFiscal();
-  if (!fiscal.ligado) throw new Erro(400, "A emissão está desligada. Ligue em Dados da loja, na parte Nota fiscal.");
+export async function emitirNota(p: PedidoComNota, por: string, escolhas?: ReturnType<typeof normalizarFiscal>): Promise<PedidoComNota> {
+  const fiscal = escolhas ?? await lerFiscal();
+  if (!fiscal.ligado) throw new Erro(400, "A emissão está desligada. Ligue nos dados da loja, na parte Nota fiscal.");
   if (p.teste) throw new Erro(400, "Pedido de teste não tem nota.");
   if (!PAGOS.includes(p.situacao) || p.frete === null) throw new Erro(400, "A nota sai depois que o pedido estiver pago.");
   const antes = p.nota;
@@ -135,7 +135,7 @@ async function guardar(p: PedidoComNota, nota: Nota): Promise<PedidoComNota> {
   }
   // o filtro deixa só uma das conferências mandar o e-mail
   const gravada = await gravar(p, nova, primeira ? "&nota->arquivos=is.null" : "");
-  if (gravada && nova.arquivos && primeira && pdf && xml) await enviarNota(gravada, pdf, xml);
+  if (gravada && nova.arquivos && primeira && pdf && xml && !doBendito(p)) await enviarNota(gravada, pdf, xml); // o Bendito3D manda o e-mail dele
   return gravada ?? p;
 }
 
@@ -145,7 +145,8 @@ async function procurar(p: PedidoComNota, nota: Nota): Promise<PedidoComNota> {
   const { data } = await bling(`/nfe?tipo=1&limite=100&dataEmissaoInicial=${horaDaqui(new Date(nota.em)).slice(0, 10)}%2000:00:00`);
   for (const n of (data ?? []).filter((n: { contato?: { numeroDocumento?: string } }) => String(n.contato?.numeroDocumento ?? "").replace(/\D/g, "") === p.cliente.cpf)) {
     if (Math.abs(Math.round(Number((await lerNota(n.id))?.valorNota) * 100) - p.total - (p.frete ?? 0)) > 1) continue;
-    if ((await banco(`caneca_facil_pedidos?select=id&nota->>id=eq.${n.id}`)).length) continue; // é de outro pedido do mesmo cliente
+    const donos = await Promise.all(["caneca_facil_pedidos", "bendito3d_documentos"].map((t) => banco(`${t}?select=id&nota->>id=eq.${n.id}`)));
+    if (donos.flat().length) continue; // é de outro pedido do mesmo cliente, desta loja ou da outra
     return conferirNota(await gravar(p, { ...nota, id: n.id, estado: Number(n.situacao?.id ?? n.situacao) === 1 ? "pronta" : "enviada" }) ?? p);
   }
   return await gravar(p, null) ?? p;

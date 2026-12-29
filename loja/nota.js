@@ -38,10 +38,10 @@ export function montarNota(p, fiscal, produto, agora = new Date()) {
     naturezaOperacao: { id: Number(fiscal.natureza) },
     ...(extras.desconto > 0 && { desconto: reais(extras.desconto) }),
     ...(extras.presente?.valor > 0 && { despesas: reais(extras.presente.valor) }),
-    observacoes: `Pedido ${p.numero} da loja Caneca Fácil.`,
+    observacoes: `Pedido ${p.numero} da loja ${extras.loja ?? "Caneca Fácil"}.`,
     itens,
     parcelas: [{ data: horaDaqui(agora).slice(0, 10), valor: reais(total), formaPagamento: { id: Number(extras.pagamento?.meio === "cartao" ? fiscal.cartao : fiscal.pix) } }],
-    transporte: { fretePorConta: propria ? 3 : 0, frete: reais(p.frete), volume: { quantidade: 1, especie: 2, pesoBruto: quantas * 0.5 } },
+    transporte: { fretePorConta: propria ? 3 : 0, frete: reais(p.frete), volume: { quantidade: 1, especie: 2, pesoBruto: extras.peso ?? quantas * 0.5 } },
   };
 }
 
