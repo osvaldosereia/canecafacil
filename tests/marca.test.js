@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AREAS, DESENHOS } from "../loja/temas-empresas.js";
-import { CORES_DAS_MARCAS, FORMATOS, CIDADES_DOS_MODELOS, montarModelo, proximaPauta, usarModelo } from "../loja/modelos-empresas.js";
+import { CORES_DAS_MARCAS, FORMATOS, MOTIVACIONAIS, CIDADES_DOS_MODELOS, montarModelo, proximaPauta, usarModelo } from "../loja/modelos-empresas.js";
 import { apagarFundo, comNomes, contraste, corDaLogo, enderecoDoQr, lerVazio, letraSobre, miolo, normalizarMarca, oQueFalta, resumoDaMarca, telefoneBonito } from "../loja/arte-empresa.js";
 
 const marca = (d) => normalizarMarca({ modo: "nome", nome: "Doce da Lia", lado2: "tema", ...d });
@@ -80,7 +80,7 @@ test("acha o vazio no meio da arte para o nome, e avisa quando não tem", () => 
 });
 
 const MODELO = "00000000-0000-4000-8000-000000000001", ARTE = "00000000-0000-4000-8000-000000000002";
-const inventada = { nome: "Doce Lia", faz: "Bolos", pessoa: "Bia" };
+const inventada = { nome: "Doce Lia", faz: "Bolos", pessoa: "Bia", personagem: "Uma confeiteira sorrindo com um bolo" };
 test("modelos do robô: áreas e formatos se revezam, e todo modelo é um rascunho válido", () => {
   const pautas = [];
   for (let i = 0; i < AREAS.length * 7; i++) pautas.unshift(proximaPauta(pautas));
@@ -88,15 +88,17 @@ test("modelos do robô: áreas e formatos se revezam, e todo modelo é um rascun
   for (const [chave, nome, uf] of CIDADES_DOS_MODELOS) assert.equal(chave, `${uf} ${nome}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replaceAll(" ", "-"));
   for (const c of CORES_DAS_MARCAS) assert.ok(contraste(c, "#ffffff") >= 4.5, c);
   for (const p of pautas) {
-    const d = montarModelo(MODELO, p, inventada, { arteId: p.arte ? ARTE : "" });
+    const d = montarModelo(MODELO, p, inventada, { arteId: ARTE });
     assert.deepEqual(normalizarMarca(d), d);
-    assert.equal(d.lado2, FORMATOS[p.formato].lado2);
-    assert.equal(d.arteId, p.arte ? ARTE : "");
+    assert.deepEqual([d.lado2, d.arteId, d.telefone, d.faz], ["arte", ARTE, "(00) 00000-0000", "Bolos"], "logo e dados de um lado, arte do outro");
+    if (p.formato === "cidade") assert.equal(d.frase, d.nomeDaCidade.slice(0, -4));
+    if (p.formato === "frase") assert.ok(MOTIVACIONAIS.includes(d.frase));
+    assert.deepEqual([d.escrita, d.ideia, d.traco === "quadrinhos"], p.formato === "quadrinhos" ? ["nomes", inventada.personagem, true] : ["frase", "", false]);
     assert.equal(oQueFalta(d, false).campo, "logo", "a logo inventada não vale");
   }
 });
 test("modelo: nada do exemplo vai para o carrinho, e o que a pessoa já escreveu entra no lugar", () => {
-  const pauta = { ...proximaPauta([]), formato: "contato", area: "odontologia" }, dados = montarModelo(MODELO, pauta, inventada), { rascunho: d } = usarModelo(normalizarMarca(null), { dados });
+  const pauta = { formato: "cidade", area: "odontologia", arte: "cidade", chave: "mt-cuiaba", traco: "cordel", estilo: "limpo", letra: "moderna", cor: "#0f766e" }, dados = montarModelo(MODELO, pauta, inventada, { arteId: ARTE }), { rascunho: d } = usarModelo(normalizarMarca(null), { dados });
   assert.equal(oQueFalta(d, true).campo, "registro");
   d.registro = "";
   assert.equal(oQueFalta(d, true).campo, "telefone");
@@ -104,12 +106,11 @@ test("modelo: nada do exemplo vai para o carrinho, e o que a pessoa já escreveu
   Object.assign(d, { telefone: "(65) 99999-0000", site: "" });
   assert.equal(oQueFalta(d, true).campo, "instagram");
   d.instagram = "@clinica";
-  assert.equal(oQueFalta(d, true), null);
-  assert.match(resumoDaMarca(d)[1], /^Lado 2: o contato, “Agende a sua consulta”: \(65\) 99999-0000, @clinica$/);
-  assert.equal(oQueFalta({ ...d, telefone: "", instagram: "" }, true).campo, "telefone");
-  // troca para um modelo sem contato e depois para outro com: o telefone dela volta
-  const semContato = usarModelo(d, { dados: montarModelo(MODELO, { ...pauta, formato: "frase" }, inventada) });
-  assert.equal(semContato.rascunho.telefone, "");
-  assert.equal(usarModelo(semContato.rascunho, { dados }, semContato.meus).rascunho.telefone, "(65) 99999-0000");
+  assert.equal(oQueFalta(d, true, true), null);
+  assert.match(resumoDaMarca(d)[1], /^Lado 2: arte de Cuiabá, MT, “Cuiabá”$/);
+  // troca para outro modelo: o que ela já escreveu vai junto, e o que é do exemplo não
+  const outro = usarModelo(d, { dados: montarModelo(MODELO, { ...pauta, formato: "quadrinhos", arte: "livre", chave: undefined, traco: "quadrinhos", frase: "Orgulho do nosso time" }, inventada, { arteId: ARTE }) });
+  assert.deepEqual([outro.rascunho.telefone, outro.rascunho.instagram, outro.rascunho.faz], ["(65) 99999-0000", "@clinica", "Bolos"]);
+  assert.equal(oQueFalta({ ...outro.rascunho, faz: "", registro: "", site: "" }, true, true).campo, "lista");
   assert.equal(usarModelo(marca({}), { dados }).rascunho.modo, "nome", "quem não tem logo continua com o nome");
 });

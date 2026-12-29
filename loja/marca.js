@@ -14,13 +14,6 @@ import { MAX_CANECAS, contarNomes } from "./nomes.js";
 import { AREAS } from "./temas-empresas.js";
 import { urlArquivo } from "./lib/nuvem.js";
 
-/** Para quem são as canecas: um toque já deixa o lado 2 montado. */
-const PARA_QUEM = [
-  ["Para a equipe", "Um nome em cada caneca", { lado2: "arte", escrita: "nomes" }],
-  ["Para clientes", "Uma arte da sua cidade ou do que quiser", { lado2: "arte", escrita: "frase" }],
-  ["Para divulgar", "O seu contato em destaque", { lado2: "contato", escrita: "frase" }],
-];
-
 let original = null; // a logo como veio do aparelho: continua aqui enquanto a página estiver aberta
 let nomeDoArquivo = "", logoDeQual = ""; // o modelo de onde a logo de exemplo veio; vazio quando a logo é da pessoa
 
@@ -149,7 +142,7 @@ export function telaMarca(a, ajuda) {
 
   // o outro lado
   const daTela = { d, opcoes, mudar, virar, vale: () => ajuda.vale(a) };
-  const arteDaIa = escolhaDeArte({ ...daTela, trocou: () => {
+  const arteDaIa = escolhaDeArte({ ...daTela, mudouTexto: () => { texto2.mostrar(); contar(true); }, trocou: () => {
     trocarFrase();
     const [pedido] = d.frasesDoTema; // o nome da cidade ou o texto que a pessoa pediu na arte entra também embaixo dos nomes
     if (comNomes(d) && !d.fraseDoNome.trim() && pedido && d.ideia.toLowerCase().includes(pedido.toLowerCase())) mudar({ fraseDoNome: campos.fraseDoNome.value = pedido });
@@ -259,14 +252,6 @@ export function telaMarca(a, ajuda) {
   t.barras.push(ajuda.barraDeGiro(a));
   t.sozinha = ajuda.botaoGirarSozinha(a);
   t.sozinha.hidden = true;
-  const paraQuem = el("div", { class: "para-quem" }, PARA_QUEM.map(([nome, texto, escolhas]) => el("button", { type: "button", onclick: () => {
-    mudar(escolhas);
-    for (const r of lados.querySelectorAll("input")) r.checked = r.value === d.lado2;
-    trocarFrase();
-    mostrarLado2();
-    virar(2);
-    lados.closest("fieldset").scrollIntoView({ block: "start", behavior: "smooth" });
-  } }, el("b", {}, nome), el("span", {}, texto))));
   const lados = opcoes("", "lado2", LADO_2, d.lado2, (lado2) => { mudar({ lado2 }); trocarFrase(); mostrarLado2(); virar(2); });
   const nomes = campo("nome", "Nome da empresa ou o seu", { maxlength: 50, placeholder: "Ex.: Clínica Bem Cuidar", autocomplete: "organization" });
   const contato = loja.contato?.telefone?.replace(/^55(?=\d{10,11}$)/, "");
@@ -278,8 +263,7 @@ export function telaMarca(a, ajuda) {
         el("h1", { tabindex: "-1", style: "font-size:clamp(30px,4vw,42px)" }, "A sua marca na caneca"),
         el("p", { class: "preco" }, emReais(preco), " ", el("small", {}, "caneca de cerâmica, 350 ml, a partir de 1")),
         el("p", { class: "chamada" }, "A sua marca com o contato de um lado. Do outro, a arte que você imaginar: é só escrever, e a inteligência artificial pesquisa e desenha."),
-        ...(d.exemplo ? [el("p", { class: "alerta" }, "Este é um modelo com uma marca inventada. Troque a logo e os campos em laranja pelos seus. O carrinho só abre depois disso.")]
-          : [el("p", { class: "tit-para-quem" }, "Para quem são as canecas?"), paraQuem]),
+        d.exemplo && el("p", { class: "alerta" }, "Este é um modelo com uma marca inventada. Troque a logo e os campos em laranja pelos seus. O carrinho só abre depois disso."),
         el("form", { class: "campos", novalidate: true, onsubmit: (e) => { e.preventDefault(); comprar(); } },
           el("label", {}, "Qual é a sua área?", escolherArea), aviso,
           el("fieldset", {}, el("legend", {}, "Lado 1: a sua marca"), el("div", { class: "campos" },

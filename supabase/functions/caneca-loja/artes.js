@@ -12,6 +12,7 @@ export const TRACOS_EM_INGLES = {
   colorida: "modern flat vector-like illustration, bold clean shapes, cheerful saturated palette of 5 to 7 colors, crisp edges, no gradients",
   linha: "minimalist continuous-line drawing: thin, even dark ink outlines of a single weight, NO shading, NO texture, NO realistic rendering, shapes left white inside, with only one or two small flat accents of color; airy and sophisticated",
   cordel: "Brazilian cordel woodcut (xilogravura): hand-carved black shapes with visible gouge marks and 2 or 3 flat earthy accent colors",
+  quadrinhos: "polished modern comic-book illustration: confident black ink outlines of varying weight, vivid flat colors with crisp cel shading and a few halftone dots, expressive face and lively pose; one single drawing, with NO panels, NO speech balloons and NO sound-effect words",
 };
 export const ENFEITES_EM_INGLES = {
   cafe: "a wreath of coffee branches with red cherries and white coffee blossoms, a few roasted beans and small swirls of steam",
@@ -21,6 +22,7 @@ export const ENFEITES_EM_INGLES = {
   tropical: "a vibrant wreath of Brazilian tropical leaves and hibiscus, with a toucan perched on one side",
   coracoes: "a sweet ring of hand-painted hearts of several sizes, with tiny flowers and dots",
   geometrico: "a contemporary ring of overlapping geometric shapes, arcs and dots, like the pattern of a designer brand",
+  conquista: "a lively ring of mountain peaks, paper planes, a small rocket, light bulbs, stars and a rising sun, like a journey towards a goal",
   natal: "a Christmas wreath of pine, holly, red baubles, a bow and small golden stars",
 };
 /** Cenas das áreas em que o desenho óbvio seria pobre. Nas outras, a IA parte do nome da área. */
@@ -48,7 +50,7 @@ export function promptDaArte({ tipo, chave, traco }, tema) {
       const { nome } = AREAS.find((a) => a.id === chave);
       return `A beautiful, warm vignette about the profession or business "${nome}" in Brazil: ${CENAS[chave] ?? "its most recognizable tools and symbols, arranged as an elegant still life with leaves and flowers"}. Elegant enough to give to a client. No logo, coat of arms or official emblem of any professional council.`;
     },
-    enfeite: () => `An ornament to surround a person's name: ${ENFEITES_EM_INGLES[chave]}. Elegant, giftable, balanced.`,
+    enfeite: () => `An ornament to surround a short handwritten text: ${ENFEITES_EM_INGLES[chave]}. Elegant, giftable, balanced.`,
   }[tipo]();
   return [
     montarPromptLado({ area: AREA_DA_ARTE, pixels: PIXELS, solta: true, textoLivre: true, extra: `Drawing technique (follow it strictly): ${TRACOS_EM_INGLES[traco]}.` }),
@@ -71,6 +73,7 @@ export function perguntaDoTema({ ideia, area, nomes }) {
       "Se o pedido for só abstrato ou decorativo, não precisa pesquisar.",
       "Se o pedido citar time, marca, personagem, música ou pessoa conhecida, desenhe o assunto de um jeito genérico, sem escudo, símbolo, rosto nem frase protegida, e explique em “aviso”.",
       nomes ? "Em cada caneca vai o nome de uma pessoa da equipe ou de um cliente junto da arte." : "",
+      "Se o pedido for uma pessoa, como um colaborador, desenhe um personagem fictício com a aparência, a roupa e a atividade descritas, da cintura para cima, simpático e sem caricatura ofensiva.",
       "As frases são curtas e naturais, sem trocadilho forçado, sem clichê de motivação e sem citar a empresa.",
     ].filter(Boolean).join("\n"),
     esquema: {

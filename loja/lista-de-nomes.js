@@ -2,6 +2,7 @@
 
 import { el } from "./base.js";
 import { CORES_DO_NOME, LETRAS_DO_NOME, MEDIDAS, carregarLetra, comNomes, escreverNome } from "./arte-empresa.js";
+import { MOTIVACIONAIS } from "./modelos-empresas.js";
 import { MAX_CANECAS, contarNomes, lerLista, nomesCortados } from "./nomes.js";
 
 const EXEMPLO = { nome: "Ana Paula", cargo: "" }; // aparece na caneca até a pessoa escrever a lista
@@ -11,9 +12,9 @@ export function frasesPara(d, area) {
   if (d.lado2 === "arte" && d.arte === "livre" && d.frasesDoTema.length) return d.frasesDoTema; // as que a IA pensou junto com o desenho
   if (d.lado2 === "arte" && d.arte === "cidade") {
     const cidade = d.nomeDaCidade.replace(/, [A-Z]{2}$/, "");
-    return cidade ? [`Feito com carinho em ${cidade}`, `Orgulho de ser de ${cidade}`, cidade] : ["Feito com carinho na nossa cidade"];
+    return cidade ? [cidade, `Orgulho de ser de ${cidade}`, `Feito com carinho em ${cidade}`] : ["Feito com carinho na nossa cidade"];
   }
-  return d.lado2 === "arte" && d.arte === "enfeite" ? ["Obrigado por fazer parte", "Café, trabalho e gratidão", "Feliz aniversário", "Boas festas"] : area.frases;
+  return d.lado2 === "arte" && d.arte === "enfeite" ? MOTIVACIONAIS.slice(0, 5) : area.frases;
 }
 
 /** `aoContar()`: mudou quantas canecas são. Devolve { caixa, campos, conferir(lugar), pessoa(), lista(), mostrar(), miniaturas(base, lugar) }. */

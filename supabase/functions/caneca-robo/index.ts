@@ -232,13 +232,13 @@ async function criarModeloDeEmpresa(id: string) {
       return { logo: await desenhar(promptDaLogo(marca, false), TAMANHO_DA_LOGO, uso, "símbolo"), logoComNome: false };
     };
     const doLado2 = async () => {
-      if (!pauta.arte) return "";
       const pedido = { tipo: pauta.arte, chave: pauta.chave, traco: pauta.traco }, cidade = CIDADES_DOS_MODELOS.find(([c]) => c === pauta.chave);
-      const tema = cidade && await entenderTema({ ideia: `${cidade[1]}, ${cidade[2]}`, area: "", nomes: false }); // a mesma pesquisa que o cliente faz com o tema dele
+      const tema = cidade && await entenderTema({ ideia: `${cidade[1]}, ${cidade[2]}`, area: "", nomes: false }) // a mesma pesquisa que o cliente faz com a ideia dele
+        || pauta.formato === "quadrinhos" && { cena: `ONE single fictional person, seen from the waist up, warm and charismatic, with a colorful comic burst behind: ${marca.personagem || pauta.quem}.` };
       const imagem = await desenhar(promptDaArte(tema ? { ...pedido, tipo: "tema" } : pedido, tema), PIXELS.tamanho, uso, "arte");
       const arteId = crypto.randomUUID();
       await guardarPublico(arquivoDaArte(arteId), emBytes(imagem));
-      await banco("caneca_facil_empresas_artes", { id: arteId, tipo: pedido.tipo, chave: pedido.chave, traco: pedido.traco });
+      await banco("caneca_facil_empresas_artes", { id: arteId, tipo: pedido.tipo, chave: pedido.chave ?? null, traco: pedido.traco });
       return arteId;
     };
     const [{ logo, logoComNome }, arteId] = await Promise.all([daLogo(), doLado2()]);

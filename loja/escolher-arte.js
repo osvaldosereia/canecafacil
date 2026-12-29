@@ -9,8 +9,12 @@ import { SUPABASE, urlArquivo } from "./lib/nuvem.js";
 const miniatura = (id) => `${SUPABASE}/storage/v1/render/image/public/caneca-facil/${arquivoDaArte(id)}?width=280&quality=70`;
 const abertas = new Map(); // id → arte preparada
 const lerMinhas = () => { try { const v = JSON.parse(lembrar("caneca-marca-artes")); return Array.isArray(v) ? v : []; } catch { return []; } };
-/** Pontos de partida: um toque escreve o começo, e a pessoa muda à vontade. */
-const IDEIAS = [["A minha cidade", "Ex.: O nome da minha cidade, Cuiabá, com o rio, a viola de cocho, o caju e as festas de lá"], ["O meu trabalho", "Uma cena bonita do meu trabalho, com os objetos do dia a dia"], ["Flores e o nome", "Uma coroa de flores delicadas em volta, com espaço para o nome no meio"]];
+/** Pontos de partida: [nome, o começo do texto, o que mais muda]. A pessoa reescreve à vontade. */
+const IDEIAS = [
+  ["A minha cidade", "Ex.: O nome da minha cidade, Cuiabá, com o rio, a viola de cocho, o caju e as festas de lá", { escrita: "frase" }],
+  ["Frase motivacional", "A frase “Juntos a gente vai mais longe” com folhas, café e estrelas em volta", { escrita: "frase" }],
+  ["Colaborador em quadrinhos", "Uma mulher de cabelo cacheado e uniforme azul, sorrindo, atendendo no balcão", { escrita: "nomes", traco: "quadrinhos" }],
+];
 const PASSOS = [[0, "Pesquisando o que você pediu…"], [5, "Escolhendo o que não pode faltar…"], [9, "Desenhando…"], [22, "Caprichando nos detalhes…"]]; // em segundos
 
 async function abrirArte(id) {
@@ -31,12 +35,12 @@ async function abrirArte(id) {
  * `d`: o rascunho. `mudar(mudancas)`: guarda e desenha. `trocou()`: a arte é de outro tema. `vale()`: a tela ainda está aberta.
  * Devolve { caixa, campos, arte(), mostrar() }.
  */
-export function escolhaDeArte({ d, opcoes, mudar, trocou, virar, vale }) {
+export function escolhaDeArte({ d, opcoes, mudar, trocou, mudouTexto, virar, vale }) {
   const campos = {};
   let arte = null, criando = false;
   // a arte do modelo escolhido na abertura também dá para usar de novo
   const doModelo = d.exemplo?.arteId ? { id: d.exemplo.arteId, tema: "Arte do modelo", volta: { arte: d.arte, ideia: d.ideia, frase: d.frase, frasesDoTema: d.frasesDoTema } } : null;
-  if (doModelo && d.arte === "livre") doModelo.volta = null; // já trocou por uma dela, e o que era do modelo se perdeu
+  if (doModelo && d.arteId !== doModelo.id) doModelo.volta = null; // já trocou por uma dela, e o que era do modelo se perdeu
 
   // ---------- as que a pessoa já criou ----------
   const galeria = el("div", { class: "artes-prontas", role: "radiogroup", "aria-label": "As suas artes" }), tituloDaGaleria = el("p", { class: "tit-artes" }, "As suas artes");
@@ -69,9 +73,11 @@ export function escolhaDeArte({ d, opcoes, mudar, trocou, virar, vale }) {
 
   // ---------- o tema ----------
   campos.ideia = el("textarea", { name: "ideia", rows: 4, maxlength: MAX_IDEIA, placeholder: IDEIAS[0][1], onfocus: () => virar(2), oninput: () => mudar({ ideia: campos.ideia.value }) }, d.ideia);
-  const ideias = el("div", { class: "frases", role: "group", "aria-label": "Para começar" }, IDEIAS.map(([nome, comeco], i) => el("button", { type: "button", onclick: () => {
+  const ideias = el("div", { class: "frases", role: "group", "aria-label": "Para começar" }, IDEIAS.map(([nome, comeco, muda], i) => el("button", { type: "button", onclick: () => {
     campos.ideia.value = i ? comeco : ""; // a da cidade só aparece como exemplo: cada um tem a sua
-    mudar({ ideia: campos.ideia.value });
+    mudar({ ideia: campos.ideia.value, ...muda });
+    for (const r of tracos.querySelectorAll("input")) r.checked = r.value === d.traco;
+    mudouTexto();
     campos.ideia.focus();
   } }, nome)));
   const andamento = el("i"), passo = el("span", {}, ""), progresso = el("div", { class: "criando", hidden: true, role: "status" }, passo, el("div", { class: "barra" }, andamento), el("small", {}, "Leva menos de um minuto. Você pode continuar preenchendo."));

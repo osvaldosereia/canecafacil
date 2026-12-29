@@ -45,12 +45,12 @@ export function telaGaleria({ vale, preco }) {
     grade.replaceChildren(...lista.slice(0, mostrados).map(cartao));
     mais.hidden = lista.length <= mostrados;
   }
-  const doZero = (forte) => el("a", { class: forte ? "bt forte" : "bt", href: "#empresas/montar" }, rascunho.comecou() ? "Continuar a minha caneca" : "Montar do zero");
+  const doZero = (forte) => el("a", { class: forte ? "bt forte" : "bt", href: "#empresas/montar" }, rascunho.comecou() ? "Continuar a minha caneca" : "Criar do zero");
   $("#personalizar").replaceChildren(
     el("a", { class: "volta", href: "#modelos" }, "Voltar às canecas"),
     el("div", { class: "galeria-empresas" },
       el("h1", { tabindex: "-1" }, "Canecas para a sua empresa"),
-      el("p", { class: "chamada" }, "Escolha um modelo e troque pela sua logo, o seu contato e as suas frases. A arte muda na hora."),
+      el("p", { class: "chamada" }, "Escolha um modelo e troque pela sua logo e os seus dados. Ou crie do zero: no outro lado, escreva o que você imagina, e a arte é criada na hora."),
       el("div", { class: "lin acoes-galeria" }, el("p", { class: "preco" }, emReais(preco), " ", el("small", {}, "cada, a partir de 1 caneca")), doZero(false)),
       filtro, situacao, grade, mais,
       el("p", { class: "tent" }, "As marcas e os contatos dos modelos são inventados. Só os seus dados são impressos."),
@@ -59,7 +59,7 @@ export function telaGaleria({ vale, preco }) {
     if (!vale()) return;
     modelos = lista;
     situacao.hidden = modelos.length > 0;
-    situacao.textContent = "Os modelos estão a caminho. Enquanto isso, você já pode montar a sua do zero.";
+    situacao.textContent = "Os modelos estão a caminho. Enquanto isso, você já pode criar a sua do zero.";
     const areas = AREAS.filter((x) => modelos.some((m) => m.area === x.id));
     if (modelos.length > 8 && areas.length > 2) {
       filtro.append(el("select", { name: "area", onchange: (e) => { area = e.target.value; mostrados = POR_VEZ; mostrar(); } }, el("option", { value: "" }, "Todas as áreas"), areas.map((x) => el("option", { value: x.id, selected: x.id === area }, x.nome))));

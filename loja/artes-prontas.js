@@ -9,9 +9,9 @@ export const MIN_IDEIA = 3;
 export const MAX_IDEIA = 500;
 export const ARTES_POR_DIA = 5; // por aparelho
 
-export const TRACOS = { aquarela: "Aquarela", colorida: "Colorida", linha: "Traço fino", cordel: "Cordel" };
+export const TRACOS = { aquarela: "Aquarela", colorida: "Colorida", linha: "Traço fino", cordel: "Cordel", quadrinhos: "Quadrinhos" };
 /** Enfeites em volta do nome, nos modelos do robô. */
-export const ENFEITES = { cafe: "Café", flores: "Flores", folhagem: "Folhagem", festa: "Comemoração", tropical: "Tropical", coracoes: "Corações", geometrico: "Moderno", natal: "Natal" };
+export const ENFEITES = { cafe: "Café", flores: "Flores", folhagem: "Folhagem", festa: "Comemoração", tropical: "Tropical", coracoes: "Corações", geometrico: "Moderno", conquista: "Conquista", natal: "Natal" };
 /** `livre` é o que o cliente escreveu; os outros vêm nos modelos do robô. */
 export const TIPOS_DE_ARTE = { enfeite: "Enfeite em volta", cidade: "Cidade", area: "Profissão", livre: "Ideia do cliente" };
 
