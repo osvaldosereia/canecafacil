@@ -52,7 +52,8 @@ test("tira o fundo liso da logo e deixa o branco de dentro", () => {
   assert.equal(corDaLogo({ data: new Uint8ClampedArray(4000).fill(128) }), null);
 });
 test("nomes: um por caneca só quando o lado 2 aceita; rascunho antigo continua com a frase", () => {
-  assert.equal(comNomes(normalizarMarca(null)), true);
+  assert.equal(comNomes(normalizarMarca(null)), false); // a tela nova abre com a frase
+  assert.equal(comNomes(normalizarMarca({ escrita: "nomes" })), true);
   assert.equal(comNomes(normalizarMarca({ lado2: "qr", escrita: "nomes" })), false);
   assert.equal(comNomes(normalizarMarca({ lado2: "tema", frase: "Bom dia" })), false); // salvo antes de existir a lista
   const d = marca({ escrita: "nomes", lista: "Ana\nZé, Vendas\nAna", fraseDoNome: "Obrigado" });
