@@ -8,6 +8,7 @@ import { Erro, banco, env, linksDasArtes, texto } from "../_comum/base.ts";
 import { Incerto, bling } from "../_comum/bling.ts";
 import { comImagensDentro, emailLigado } from "../_comum/email.ts";
 import { type Peca, comprarEnvio, conferirEnvio, cotarCarga, imprimirEnvio, opcoesDeEnvio, permissoes, saldo } from "../_comum/frete.ts";
+import { comecarLigacao, conferirMeta, desligarMeta, estadoDaMeta } from "../_comum/meta.ts";
 import { type PedidoComNota, arquivosDaNota, conferirNota, emitirNota, lerFiscal, linksDaNota } from "../_comum/nota.ts";
 import { type Cartao, RECUSAS, chaveDoCartao, mercadopago, pagamentoLigado } from "../_comum/pagamento.ts";
 import { lerAjustes } from "../_comum/vitrine.ts";
@@ -171,6 +172,10 @@ const acoes: Record<string, (pedido: Pedido) => Promise<unknown>> = {
   estado: async () => ({ pagamento: pagamentoLigado(), cartao: chaveDoCartao(), email: emailLigado() }),
   conferir, numero_da_cobranca: numeroDaCobranca, pix, cartao, frete, email, listas,
   remetente: async () => ({ loja: await loja() }),
+  meta: () => estadoDaMeta("bendito3d"),
+  meta_ligar: () => comecarLigacao("bendito3d"),
+  meta_conferir: () => conferirMeta("bendito3d"),
+  meta_desligar: () => desligarMeta("bendito3d"),
   nota_emitir: async (d) => resposta(await emitirNota(await guardar(d.pedido), texto(d.por, 60) || MARCA, normalizarFiscal(d.fiscal))),
   nota_conferir: async (d) => resposta(await conferirNota(await ler(d.id))),
   nota_links: async (d) => linksDaNota(await ler(d.id)),

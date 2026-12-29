@@ -13,6 +13,7 @@ import { avisarCliente, emailLigado } from "../_comum/email.ts";
 import { normalizarFiscal } from "../../../loja/nota.js";
 import { bling } from "../_comum/bling.ts";
 import { type PedidoComNota, arquivosDaNota, conferirNota, emitirNota, lerFiscal, linksDaNota, reenviarNota } from "../_comum/nota.ts";
+import { comecarLigacao, conferirMeta, desligarMeta, estadoDaMeta, salvarApp } from "../_comum/meta.ts";
 import { comprarEnvio, conferirEnvio, imprimirEnvio, opcoesDeEnvio, permissoes, saldo } from "../_comum/frete.ts";
 
 const DIAS_SESSAO = 30;
@@ -633,6 +634,11 @@ atender({
   robo_mostrar: comLogin(mostrarDoRobo),
   vitrine: soDono(vitrine),
   vitrine_salvar: soDono(salvarVitrine),
+  meta: soDono(() => estadoDaMeta("canecafacil")),
+  meta_app: soDono(salvarApp),
+  meta_ligar: soDono(() => comecarLigacao("canecafacil")),
+  meta_conferir: soDono(() => conferirMeta("canecafacil")),
+  meta_desligar: soDono(() => desligarMeta("canecafacil")),
   equipe: soDono(equipe),
   convidar: soDono(convidar),
   remover: soDono(remover),

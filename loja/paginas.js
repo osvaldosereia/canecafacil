@@ -27,6 +27,8 @@ A foto que você envia para personalizar vai para a OpenAI, empresa dos Estados 
 Se você preencher os seus dados e não terminar a compra, podemos mandar um lembrete. Dá para recusar na própria página. Esses dados são apagados em até 30 dias.
 ## Medição
 Contamos quantas vezes cada página é aberta, sem saber quem abriu. Serviços de medição de outras empresas só são ligados se você aceitar.
+## Instagram
+Se você comentar ou mandar mensagem nos perfis da Caneca Fácil ou do Bendito3D, lojas da mesma empresa, a Meta nos passa o seu nome de usuário e o que você escreveu, para podermos responder. Para apagar esses dados, fale com a gente pelo contato no fim desta página.
 ## Com quem dividimos
 Só com quem é preciso para entregar o seu pedido, como a transportadora e a empresa de pagamento. Não vendemos os seus dados.
 ## Seus direitos

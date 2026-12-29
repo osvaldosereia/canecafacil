@@ -165,6 +165,22 @@ ${rodapeDaPagina}
 </html>
 `);
 
+// ---------- privacidade com endereço próprio: a Meta e o Google pedem um que abra sem a loja ----------
+const { lerPagina, textoDaPagina } = await import(new URL("paginas.js", saida));
+const { email = "", telefone = "" } = dados.contato ?? {};
+await mkdir(new URL("privacidade/", saida), { recursive: true });
+await writeFile(new URL("privacidade/index.html", saida), `${cabecaDaPagina({ url: `${SITE}privacidade/`, foto: `${SITE}img/empresas.jpg`, titulo: "Privacidade", descricao: "Que dados a Caneca Fácil guarda, para quê, e como pedir para ver, corrigir ou apagar os seus.", produto: { "@context": "https://schema.org", "@type": "WebPage", name: "Privacidade", url: `${SITE}privacidade/` } })}
+</head>
+<body>
+${topoDaPagina}
+<main class="dentro"><section class="texto"><h1>Privacidade</h1>
+${lerPagina(textoDaPagina("privacidade", dados.vendas)).map(([marca, t]) => `<${marca}>${seguro(t)}</${marca}>`).join("\n")}
+<h2>Contato</h2><p>${[email && `<a href="mailto:${seguro(email)}">${seguro(email)}</a>`, telefone && `<a href="https://wa.me/55${seguro(telefone)}">WhatsApp</a>`].filter(Boolean).join(" ou ")}</p></section></main>
+${rodapeDaPagina}
+</body>
+</html>
+`);
+
 await writeFile(new URL("sitemap.xml", saida), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${[SITE, daMarca.url, ...itens.map(([, url]) => url)].map((u) => `<url><loc>${u}</loc></url>`).join("\n")}

@@ -123,3 +123,5 @@ details.cartao { margin-top: .75rem; } details.cartao > summary { cursor: pointe
 .trilho { height: 10px; } .trilho i { display: block; height: 100%; background: var(--cor); border-radius: 4px; }
 @media (max-width: 600px) { .barras li { grid-template-columns: minmax(0, 1fr) 2.2rem 5.5rem; } .trilho { grid-column: 1 / -1; grid-row: 2; } }
 .periodos + .resultado { display: grid; gap: 1rem; } .periodos + .resultado > * { margin: 0; min-width: 0; } .periodos + .resultado .numero { background: var(--cartao); align-content: start; }
+.dobra-meta { margin-top: 1rem; border-top: 1px solid var(--linha); padding-top: .75rem; } .dobra-meta summary { font-weight: 600; min-height: 32px; cursor: pointer; } .dobra-meta ol { padding-left: 1.2rem; display: grid; gap: .35rem; } .dobra-meta form { margin-block: 1rem; } #instagram ul { padding-left: 1.2rem; }
+.para-copiar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; } .para-copiar > div { min-width: 0; } .para-copiar .endereco-catalogo { margin-block: .1rem .5rem; font-weight: 400; }
