@@ -20,3 +20,14 @@ test("e-mail: foto e logo vão dentro da mensagem, e falha numa delas não estra
     assert.deepEqual(attachments.map((a) => [a.content_id, a.filename, a.content]), [["imagem-1", "imagem-1.png", "AQID"], ["imagem-2", "imagem-2.png", "AQID"]]);
   } finally { globalThis.fetch = antes; }
 });
+
+test("e-mail: propaganda do Bendito3D com o cupom já no link, menos no pedido cancelado", async () => {
+  globalThis.Deno = { env: { get: () => "https://x.test" } };
+  const { montarEmail } = await import("../supabase/functions/_comum/email.ts");
+  const p = { id: "a", numero: 1, situacao: "pago", total: 1990, frete: 700, rastreio: "", teste: false, cliente: { nome: "Ana", email: "a@a.test" }, endereco: { cidade: "Cuiabá", uf: "MT" }, itens: [{ titulo: "Caneca", qtd: 1 }] };
+  const pago = montarEmail(p), cancelado = montarEmail({ ...p, situacao: "cancelado" });
+  assert.match(pago.html, /href="https:\/\/bendito3d\.com\.br\/\?cupom=CANECA10&#38;/);
+  assert.match(pago.html, /bendito3d-logo\.png/);
+  assert.match(pago.texto, /bendito3d\.com\.br\/\?cupom=CANECA10&utm/);
+  assert.doesNotMatch(cancelado.html + cancelado.texto, /bendito3d/i);
+});
