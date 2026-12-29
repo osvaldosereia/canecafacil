@@ -48,3 +48,28 @@ test("e-mail: a propaganda editada no admin entra no lugar do padrão, desliga e
   assert.equal(normalizarPropaganda({ link: "javascript:alert(1)", foto: "../x" }).link, "");
   assert.equal(erroDaPropaganda(normalizarPropaganda({ titulo: "a", botao: "b", link: "http://x.com.br" })), "Confira o endereço do site.");
 });
+
+test("aviso de venda: vai para o e-mail da loja, com o caminho do pedido, e não aceita código no nome", async () => {
+  globalThis.Deno = { env: { get: (k) => (k === "SUPABASE_URL" ? "https://x.test" : "s") } };
+  const { avisarLoja, montarAvisoDaLoja } = await import("../supabase/functions/_comum/email.ts");
+  const p = { id: "abc", numero: 7, situacao: "pago", total: 1990, frete: 700, rastreio: "", teste: false, extras: { pagamento: { meio: "pix" } }, cliente: { nome: "<b>Ana</b> Lima", email: "a@a.test", whatsapp: "65999990000" }, endereco: { cidade: "Cuiabá", uf: "MT" }, itens: [{ titulo: "Mãe leoa", qtd: 2 }] };
+  const antes = globalThis.fetch, cartas = [];
+  let email = "loja@x.test";
+  globalThis.fetch = async (url, o = {}) => {
+    if (String(url).includes("resend")) { cartas.push({ ...JSON.parse(o.body), chave: o.headers["Idempotency-Key"] }); return Response.json({}); }
+    return Response.json([{ id: 1, dados: {}, loja: { email }, vendas: {}, propaganda: null }]);
+  };
+  try {
+    await avisarLoja(p);
+    assert.deepEqual([cartas[0].to, cartas[0].subject.replace(/\s/g, " "), cartas[0].chave], [["loja@x.test"], "Venda nova: R$ 26,90 (pedido 7)", "abc-loja-pago"]);
+    assert.match(cartas[0].html, /admin\/#pedido=abc/);
+    assert.match(cartas[0].text, /pago por Pix[\s\S]*2 × Mãe leoa[\s\S]*wa\.me\/5565999990000/);
+    assert.doesNotMatch(cartas[0].html, /<b>Ana/);
+    email = "";
+    await avisarLoja(p);
+    assert.equal(cartas.length, 1, "sem e-mail em Dados da loja, não há para quem mandar");
+    assert.match(montarAvisoDaLoja({ ...p, situacao: "novo", frete: null }).assunto, /falta combinar o frete/);
+    globalThis.fetch = async () => { throw new TypeError("caiu"); };
+    await avisarLoja(p); // não lança: o pedido vale mais que o aviso
+  } finally { globalThis.fetch = antes; }
+});

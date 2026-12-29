@@ -11,7 +11,7 @@ import { MAX_ARTES, conferirDados, digitos, lojaNoRodape, paraCliente } from "..
 import { autorizada } from "../../../loja/nota.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, guardarArte, linksDasArtes, sortear, texto } from "../_comum/base.ts";
 import { acoesDaConta } from "../_comum/conta.ts";
-import { avisarCliente } from "../_comum/email.ts";
+import { avisarCliente, avisarLoja } from "../_comum/email.ts";
 import { cotar } from "../_comum/frete.ts";
 import { linksDaNota } from "../_comum/nota.ts";
 import { type Cartao, chaveDoCartao, conferirPagamento, criarCobranca, gerarPix, pagarComCartao, pixValendo, pagamentoLigado } from "../_comum/pagamento.ts";
@@ -220,7 +220,8 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
     // sem o valor do frete não há o que cobrar ainda: a equipe combina
     const cobranca = linha.frete === null ? null : await criarCobranca(id, linha.numero, linha.total + linha.frete, `https://www.canecafacil.com.br/#pedido/${id}`);
     if (cobranca) linha.extras = { ...linha.extras, pagamento: cobranca };
-    return { id, numero: linha.numero, email: await avisarCliente(linha) === "enviado" };
+    const [email] = await Promise.all([avisarCliente(linha), !cobranca && avisarLoja(linha)]); // sem cobrança, a equipe precisa agir
+    return { id, numero: linha.numero, email: email === "enviado" };
   } catch (erro) {
     await contar(limites, -1).catch(() => {});
     throw erro;

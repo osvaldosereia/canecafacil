@@ -12,7 +12,7 @@ const LOJA = "https://www.canecafacil.com.br";
 type Item = { titulo: string; qtd: number; modelo?: string };
 export type PedidoGravado = {
   id: string; numero: number; situacao: string; total: number; frete: number | null; rastreio: string; teste: boolean;
-  cliente: { nome: string; email: string }; endereco: { cidade: string; uf: string }; itens: Item[];
+  cliente: { nome: string; email: string; whatsapp?: string }; endereco: { cidade: string; uf: string }; itens: Item[];
   extras?: { desconto?: number; motivo?: string; subtotal?: number; presente?: { valor: number } | null };
   emails?: Array<{ situacao: string; rastreio: string; em: string; ok: boolean }>;
 };
@@ -165,6 +165,39 @@ export async function avisarCliente(p: PedidoGravado): Promise<"enviado" | "falh
   p.emails = [...emails, { situacao: p.situacao, rastreio, em: new Date().toISOString(), ok }];
   await banco(`caneca_facil_pedidos?id=eq.${p.id}`, { emails: p.emails }, "PATCH").catch(() => {});
   return ok ? "enviado" : "falhou";
+}
+
+/** O aviso de venda para a própria loja: vai para o e-mail de "Dados da loja" e leva direto ao pedido no admin. */
+export function montarAvisoDaLoja(p: PedidoGravado) {
+  const pago = p.situacao !== "novo", total = emReais(p.total + (p.frete ?? 0));
+  const meio = { pix: "Pix", cartao: "cartão" }[(p.extras as { pagamento?: { meio?: string } })?.pagamento?.meio ?? ""];
+  const link = `${LOJA}/admin/#pedido=${p.id}`, zap = (p.cliente.whatsapp ?? "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+  const titulo = pago ? `Venda nova: ${total}` : `Pedido novo, falta combinar o ${p.frete === null ? "frete" : "pagamento"}`;
+  const linhas = [`Pedido ${p.numero}${pago ? `, pago${meio ? ` por ${meio}` : ""}` : ", ainda sem pagamento"}`, ...p.itens.map((i) => `${i.qtd} × ${i.titulo}`), `Total${p.frete === null ? " sem o frete" : ""}: ${total}`,
+    `Cliente: ${p.cliente.nome}, ${p.endereco.cidade}, ${p.endereco.uf}`];
+  const conversa = zap && `https://wa.me/55${zap}`;
+  return {
+    assunto: `${titulo} (pedido ${p.numero})`,
+    texto: [linhas.join("\n"), `Abrir no admin: ${link}`, conversa && `WhatsApp do cliente: ${conversa}`].filter(Boolean).join("\n\n"),
+    html: `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f6efea;padding:24px 12px;font:16px/1.5 Arial,sans-serif;color:#2b1509"><div style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;padding:26px 28px"><p style="margin:0 0 4px;font-size:14px;color:#6d5548">Caneca Fácil</p><h1 style="margin:0 0 14px;font-size:25px;line-height:1.25">${seguro(titulo)}</h1>${linhas.map((l) => `<p style="margin:0 0 6px">${seguro(l)}</p>`).join("")}<p style="margin:20px 0 0"><a href="${link}" style="display:inline-block;background:#c2410c;color:#fff;text-decoration:none;font-weight:bold;border-radius:12px;padding:13px 24px">Abrir pedido no admin</a></p>${conversa ? `<p style="margin:16px 0 0"><a href="${conversa}" style="color:#2b1509">Falar com o cliente no WhatsApp</a></p>` : ""}</div></body></html>`,
+  };
+}
+
+/** Nunca lança erro: o pedido vale mais que o aviso. A chave no Resend impede o mesmo aviso duas vezes. */
+export async function avisarLoja(p: PedidoGravado) {
+  if (!emailLigado()) return;
+  try {
+    const para = (await lerAjustes()).loja?.email;
+    if (!para) return;
+    const { assunto, texto, html } = montarAvisoDaLoja(p);
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + env("RESEND_API_KEY"), "Content-Type": "application/json", "Idempotency-Key": `${p.id}-loja-${p.situacao}` },
+      body: JSON.stringify({ from: env("EMAIL_REMETENTE") || "Caneca Fácil <onboarding@resend.dev>", to: [para], subject: assunto, text: texto, html }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) console.error("[caneca] aviso de venda", r.status);
+  } catch (erro) { console.error("[caneca] aviso de venda", (erro as Error).name); }
 }
 
 /** Manda ao cliente o PDF e o XML da nota, uma vez só, a não ser que a equipe peça de novo. */

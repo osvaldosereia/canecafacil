@@ -1,7 +1,7 @@
 // Pagamento pelo Mercado Pago (Checkout Pro): o cliente paga numa página deles. Só liga com o segredo MERCADOPAGO_TOKEN.
 import { maxParcelas } from "../../../loja/ofertas.js";
 import { banco, env, sortear } from "./base.ts";
-import { avisarCliente, type PedidoGravado } from "./email.ts";
+import { avisarCliente, avisarLoja, type PedidoGravado } from "./email.ts";
 
 export const pagamentoLigado = () => Boolean(env("MERCADOPAGO_TOKEN"));
 
@@ -55,7 +55,7 @@ async function marcarPago<T extends PedidoGravado & { historico: unknown[] }>(p:
     extras: { ...p.extras, pagamento: { ...(p.extras as { pagamento?: object })?.pagamento, meio } }, // a nota fiscal pede
   }, "PATCH");
   if (!linha) return p;
-  await avisarCliente(linha);
+  await Promise.all([avisarCliente(linha), avisarLoja(linha)]);
   return linha;
 }
 
