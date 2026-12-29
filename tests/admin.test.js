@@ -137,6 +137,23 @@ test("etapas da produção: despachar não avisa o cliente, e a caneca com defei
   assert.equal((await acao({ acao: "refazer", feita: 1 })).status, 409);
   assert.equal((await pedir({ acao: "refazer", id: PEDIDO, item: 0, qtd: 1 })).status, 401);
   assert.equal((await acao({ acao: "pedidos" })).dados.prazo, null);
+  // num lote de nomes, a equipe diz de quem é a caneca; a arte sem nome chega como link
+  p.itens[0].nomes = { base: "x/1-base.webp", lugar: {}, lista: [{ nome: "Ana", cargo: "", qtd: 1 }, { nome: "Bia", cargo: "", qtd: 1 }] };
+  assert.equal((await acao({ acao: "refazer", item: 0, qtd: 1 })).status, 400);
+  assert.equal((await acao({ acao: "refazer", item: 0, qtd: 1, nome: 2 })).status, 400);
+  assert.equal((await acao({ acao: "refazer", item: 0, qtd: 1, nome: 1 })).dados.pedido.refazer.at(-1).nome, 1);
+  assert.match((await acao({ acao: "pedido" })).dados.pedido.itens[0].nomes.base, /^https:.*1-base\.webp/);
+  assert.equal(p.itens[0].nomes.base, "x/1-base.webp");
+  delete p.itens[0].nomes;
+});
+
+test("artes de empresas: a equipe vê e tira da lista; a ideia livre de um cliente não aparece", async () => {
+  const [um, livre] = [crypto.randomUUID(), crypto.randomUUID()];
+  tabelas.caneca_facil_empresas_artes = [{ id: um, tipo: "cidade", chave: "mt-cuiaba", traco: "cordel", escondida_em: null }, { id: livre, tipo: "livre", chave: null, traco: "linha", escondida_em: null }];
+  assert.equal((await pedir({ acao: "empresas_artes" })).status, 401);
+  assert.deepEqual((await pedir({ acao: "empresas_artes", sessao })).dados.artes.map((a) => a.id), [um]);
+  assert.equal((await pedir({ acao: "empresas_arte_esconder", sessao, id: "x" })).status, 400);
+  assert.deepEqual((await pedir({ acao: "empresas_arte_esconder", sessao, id: um })).dados.artes, []);
 });
 
 test("robô: o dono liga, desliga e muda os ajustes, que são conferidos", async () => {

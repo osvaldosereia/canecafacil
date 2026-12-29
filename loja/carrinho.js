@@ -1,6 +1,6 @@
 // Artes criadas e carrinho, guardados só no aparelho do cliente (IndexedDB).
 // Cada registro é uma arte; ela está no carrinho quando `qtd` é maior que zero.
-// { id, modelo, titulo, resumo, medidas, criada, qtd, preco, arte: Blob, foto: Blob | null }
+// { id, modelo, titulo, resumo, medidas, criada, qtd, preco, arte: Blob, foto: Blob | null, nomes?: { base: Blob, lugar, lista } }
 
 const PRECO = 2990; // em centavos, para a conta não ter erro de arredondamento; vale até a loja dizer o preço de cada caneca
 /** A caneca que empresas e profissionais montam em #empresas: não é um modelo da vitrine. */

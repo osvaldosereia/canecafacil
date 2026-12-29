@@ -7,9 +7,13 @@ import { erroNasRespostas, montarPersonalizacao, normalizarCampos } from "../../
 import { SUA_MARCA, ajustarQtd } from "../../../loja/carrinho.js";
 import { dataValida } from "../../../loja/datas.js";
 import { MAX_MENSAGEM, calcular, codigoDeCupom } from "../../../loja/ofertas.js";
+import { ARTES_POR_DIA, arquivoDaArte, lerChave, lerPedidoDeArte } from "../../../loja/artes-prontas.js";
+import { CIDADES } from "../../../loja/cidades.js";
+import { contarNomes, normalizarNomes } from "../../../loja/nomes.js";
+import { PIXELS, lerCidade, perguntaDaCidade, promptDaArte } from "./artes.js";
 import { MAX_ARTES, conferirDados, digitos, lojaNoRodape, paraCliente } from "../../../loja/pedido.js";
 import { autorizada } from "../../../loja/nota.js";
-import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, guardarArte, linksDasArtes, sortear, texto } from "../_comum/base.ts";
+import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, guardarArte, guardarPublico, linksDasArtes, sortear, texto } from "../_comum/base.ts";
 import { acoesDaConta } from "../_comum/conta.ts";
 import { avisarCliente, avisarLoja } from "../_comum/email.ts";
 import { cotar } from "../_comum/frete.ts";
@@ -19,6 +23,8 @@ import { lerAjustes, lerVendidas } from "../_comum/vitrine.ts";
 import { precoDe } from "../../../site/lib/vitrine.js";
 
 const MODELO_IA = "gpt-image-2.6-flare";
+const MODELO_DE_TEXTO = "gpt-6-luna";
+const LIMITES_EMPRESAS = { conexao: 12, loja: 60 }; // artes novas para empresas por dia, além do limite de cada aparelho
 const LIMITES = { aparelho: 3, conexao: 9, loja: 60 }; // personalizações por dia
 const LIMITES_PEDIDO = { aparelho: 5, conexao: 15, loja: 100 }; // pedidos por dia
 const MAX_BYTES_IMAGEM = 8 * 1024 * 1024;
@@ -100,17 +106,26 @@ function lerTamanho(tamanho: unknown): string {
 }
 
 async function desenhar(prompt: string, tamanho: string, imagens: File[]): Promise<string> {
-  const form = new FormData();
   const opcoes = { model: MODELO_IA, prompt, size: tamanho, quality: "low", output_format: "webp", output_compression: "95", background: "opaque", n: "1" };
-  for (const [nome, valor] of Object.entries(opcoes)) form.set(nome, valor);
-  for (const img of imagens) form.append("image[]", img);
-  const r = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: "Bearer " + await chaveOpenAI() }, body: form });
+  const cabecalhos: Record<string, string> = { Authorization: "Bearer " + await chaveOpenAI() };
+  let body: BodyInit;
+  if (imagens.length) {
+    const form = new FormData();
+    for (const [nome, valor] of Object.entries(opcoes)) form.set(nome, valor);
+    for (const img of imagens) form.append("image[]", img);
+    body = form;
+  } else {
+    cabecalhos["Content-Type"] = "application/json";
+    body = JSON.stringify({ ...opcoes, output_compression: 95, n: 1 });
+  }
+  const r = await fetch(`https://api.openai.com/v1/images/${imagens.length ? "edits" : "generations"}`, { method: "POST", headers: cabecalhos, body, signal: AbortSignal.timeout(110_000) })
+    .catch(() => { throw new Erro(504, "O desenho demorou demais, e a tentativa não foi gasta. Tente de novo."); });
   const corpo = await r.json().catch(() => ({}));
   const imagem = corpo.data?.[0]?.b64_json;
   if (r.ok && imagem) return imagem;
   console.error("[caneca-loja] openai", r.status, r.headers.get("x-request-id"), corpo.error?.code);
   throw new Erro(502, corpo.error?.code === "moderation_blocked"
-    ? "Não podemos criar essa arte. Mude o texto ou a foto."
+    ? `Não podemos criar essa arte. ${imagens.length ? "Mude o texto ou a foto." : "Mude a ideia."}`
     : "Não deu certo desta vez, e a tentativa não foi gasta. Tente de novo.");
 }
 
@@ -137,6 +152,56 @@ async function personalizar(pedido: Record<string, unknown>, req: Request) {
     return { imagem, tipo: "image/webp", restantes: await restantes(aparelho).catch(() => null) };
   } catch (erro) {
     await contar(limites, -1).catch(() => {}); // sem arte, a tentativa volta
+    throw erro;
+  }
+}
+
+// ---------- artes para empresas ----------
+/** As artes prontas de uma cidade, de uma área ou de um enfeite: [{ id, traco }], da mais nova para a mais antiga. */
+async function artesDeEmpresas(pedido: Record<string, unknown>) {
+  const chave = lerChave(pedido.tipo, pedido.chave, CIDADES);
+  if (!chave) throw new Erro(400, "Escolha a arte de novo.");
+  return { artes: await banco(`caneca_facil_empresas_artes?select=id,traco&tipo=eq.${pedido.tipo}&chave=eq.${chave}&escondida_em=is.null&order=criada_em.desc&limit=24`) };
+}
+
+/** O que existe na cidade. Perguntado uma vez só; se a IA de texto falhar, o desenho sai com o que a de imagem sabe. */
+async function conhecerCidade(chave: string) {
+  const { nome, uf } = CIDADES.get(chave)!;
+  const [guardada] = await banco(`caneca_facil_cidades?select=dados&chave=eq.${chave}`);
+  if (guardada) return { nome, uf, ...lerCidade(guardada.dados) };
+  try {
+    const { texto: pergunta, esquema } = perguntaDaCidade(nome, uf);
+    const r = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST", headers: { Authorization: "Bearer " + await chaveOpenAI(), "Content-Type": "application/json" }, signal: AbortSignal.timeout(40_000),
+      body: JSON.stringify({ model: MODELO_DE_TEXTO, store: false, reasoning: { effort: "low" }, input: pergunta, text: { format: { type: "json_schema", name: "cidade", strict: true, schema: esquema } } }),
+    });
+    const corpo = await r.json();
+    if (!r.ok) throw new Error(`${r.status} ${corpo.error?.code}`);
+    const saida = (corpo.output ?? []).flatMap((o: { content?: Array<{ type: string; text?: string }> }) => o.content ?? []).find((c: { type: string }) => c.type === "output_text")?.text;
+    const dados = lerCidade(JSON.parse(saida));
+    await banco("caneca_facil_cidades", { chave, dados }).catch(() => {}); // dois pedidos juntos: vale o primeiro
+    return { nome, uf, ...dados };
+  } catch (erro) {
+    console.error("[caneca-loja] cidade", chave, (erro as Error).message);
+    return { nome, uf, marcos: [], clima: "" };
+  }
+}
+
+async function criarArteDeEmpresa(pedido: Record<string, unknown>, req: Request) {
+  const p = lerPedidoDeArte(pedido, CIDADES);
+  if (!p) throw new Erro(400, pedido.tipo === "livre" ? "Escreva a sua ideia com mais detalhes." : "Escolha a arte de novo.");
+  const aparelho = "emp" + lerAparelho(pedido.aparelho);
+  const limites = { [aparelho]: ARTES_POR_DIA, ["empip:" + await conexao(req)]: LIMITES_EMPRESAS.conexao, empresas: LIMITES_EMPRESAS.loja };
+  const cheia = await contar(limites);
+  if (cheia) throw new Erro(429, cheia === "empresas" ? "A loja chegou ao limite de artes novas de hoje. Escolha uma das prontas ou volte amanhã." : "Você já criou as artes novas de hoje. Escolha uma das prontas ou volte amanhã.");
+  try {
+    const imagem = await desenhar(promptDaArte(p, p.tipo === "cidade" ? await conhecerCidade(p.chave!) : undefined), PIXELS.tamanho, []);
+    const id = crypto.randomUUID();
+    await guardarPublico(arquivoDaArte(id), Uint8Array.from(atob(imagem), (c) => c.charCodeAt(0)));
+    await banco("caneca_facil_empresas_artes", { id, tipo: p.tipo, chave: p.chave, traco: p.traco });
+    return { arte: { id, traco: p.traco } };
+  } catch (erro) {
+    await contar(limites, -1).catch(() => {});
     throw erro;
   }
 }
@@ -177,9 +242,18 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
     const foto = i.foto ? `${id}/${n + 1}-foto.webp` : null;
     if (foto) arquivos.push([foto, lerArte(i.foto)]);
     const { largura, altura } = i.medidas ?? {};
+    const nomes = i.nomes ? normalizarNomes(i.nomes) : null;
+    if (i.nomes && !nomes) throw new Erro(400, "Não consegui ler a lista de nomes. Tire ela do carrinho e monte de novo.");
+    let base = null; // a arte sem o nome: a oficina imprime uma caneca para cada pessoa
+    if (nomes) {
+      const daBase = lerArte(i.nomes.base);
+      base = `${id}/${n + 1}-base.${daBase.tipo === "image/jpeg" ? "jpg" : "webp"}`;
+      arquivos.push([base, daBase]);
+    }
     const medidas = [largura, altura].every((v) => Number.isFinite(v) && v >= 20 && v <= 400) ? { largura, altura } : { largura: 210, altura: 95 };
     return {
-      modelo: texto(i.modelo, 40), titulo: "Caneca personalizada", qtd: ajustarQtd(i.qtd), medidas, arte, foto,
+      modelo: texto(i.modelo, 40), titulo: "Caneca personalizada", qtd: nomes ? contarNomes(nomes.lista) : ajustarQtd(i.qtd), medidas, arte, foto,
+      ...(nomes && { nomes: { base, ...nomes } }),
       resumo: (Array.isArray(i.resumo) ? i.resumo : []).slice(0, 12).map((r: unknown) => texto(r, 400)).filter(Boolean),
     };
   });
@@ -398,6 +472,8 @@ atender({
   modelos: mostrarLoja,
   restantes: async (pedido) => ({ restantes: await restantes(lerAparelho(pedido.aparelho)) }),
   personalizar,
+  artes_de_empresas: artesDeEmpresas,
+  arte_de_empresa: criarArteDeEmpresa,
   frete: verFrete,
   pedir: fazerPedido,
   acompanhar,

@@ -127,12 +127,12 @@ async function remover(pedido: Pedido, dono: Pessoa) {
 }
 
 // ---------- pedidos ----------
-type Item = { arte: string; foto: string | null };
+type Item = { arte: string; foto: string | null; qtd: number; nomes?: { base: string | null; lista: unknown[] } };
 type Linha = { id: string; itens: Item[]; historico: unknown[]; situacao: string };
 
 async function comLinks(linhas: Linha[]) {
-  const links = await linksDasArtes(linhas.flatMap((p) => p.itens.flatMap((i) => [i.arte, i.foto].filter((c): c is string => Boolean(c)))));
-  return linhas.map((p) => ({ ...p, itens: p.itens.map((i) => ({ ...i, arte: links[i.arte] ?? null, foto: i.foto ? links[i.foto] ?? null : null })) }));
+  const links = await linksDasArtes(linhas.flatMap((p) => p.itens.flatMap((i) => [i.arte, i.foto, i.nomes?.base].filter((c): c is string => Boolean(c)))));
+  return linhas.map((p) => ({ ...p, itens: p.itens.map((i) => ({ ...i, arte: links[i.arte] ?? null, foto: i.foto ? links[i.foto] ?? null : null, ...(i.nomes && { nomes: { ...i.nomes, base: links[i.nomes.base ?? ""] ?? null } }) })) }));
 }
 
 async function listar() {
@@ -164,7 +164,7 @@ async function excluirPedido(pedido: Pedido) {
   const avaliacoes: Array<{ id: string; foto: string | null }> = await banco(`caneca_facil_avaliacoes?select=id,foto&pedido=eq.${linha.id}`);
   if (avaliacoes.length) await banco(`caneca_facil_avaliacoes?id=in.(${avaliacoes.map((a) => a.id).join(",")})`, { foto: null, pedido: null }, "PATCH"); // a cópia publicada continua na loja
   await banco(`caneca_facil_pedidos?id=eq.${linha.id}`, undefined, "DELETE");
-  const arquivos = [...linha.itens.flatMap((i) => [i.arte, i.foto]), ...avaliacoes.map((a) => a.foto), ...arquivosDaNota(linha)].filter((c): c is string => Boolean(c));
+  const arquivos = [...linha.itens.flatMap((i) => [i.arte, i.foto, i.nomes?.base]), ...avaliacoes.map((a) => a.foto), ...arquivosDaNota(linha)].filter((c): c is string => Boolean(c));
   await Promise.all(arquivos.map((c) => apagarArte(c).catch((e) => console.error("[caneca] arquivo do pedido", e))));
   return {};
 }
@@ -214,8 +214,11 @@ async function refazer(p: PedidoComNota, pedido: Pedido, pessoa: Pessoa) {
     const qtd = Number(pedido.qtd), item = Number.isInteger(pedido.item) ? linha.itens[pedido.item as number] : null;
     if (["novo", "pago", "cancelado"].includes(p.situacao)) throw new Erro(400, "Só dá para refazer caneca que já entrou em produção.");
     if (!item || !Number.isInteger(qtd) || qtd < 1 || qtd > item.qtd) throw new Erro(400, "Confira quantas canecas precisam ser refeitas.");
+    // num lote de nomes, qual deles: a posição na lista
+    const quem = Number.isInteger(pedido.nome) && item.nomes?.lista[pedido.nome as number] ? pedido.nome as number : null;
+    if (item.nomes && quem === null) throw new Erro(400, "Escolha o nome da caneca que precisa ser refeita.");
     if (lista.length >= 30) throw new Erro(400, "Este pedido já tem refações demais.");
-    nova = [...lista, { item: pedido.item, qtd, motivo: texto(pedido.motivo, 200), em: new Date().toISOString(), por: pessoa.nome }];
+    nova = [...lista, { item: pedido.item, qtd, ...(quem !== null && { nome: quem }), motivo: texto(pedido.motivo, 200), em: new Date().toISOString(), por: pessoa.nome }];
   }
   return (await banco(`caneca_facil_pedidos?id=eq.${p.id}`, { refazer: nova }, "PATCH"))[0];
 }
@@ -578,6 +581,17 @@ async function mostrarDoRobo(pedido: Pedido) {
   return {};
 }
 
+// ---------- artes das canecas de empresas ----------
+/** As que aparecem para os clientes escolherem. As de ideia livre são de quem pediu e ficam de fora. */
+async function artesDeEmpresas() {
+  return { artes: await bancoTudo("caneca_facil_empresas_artes?select=id,tipo,chave,traco,criada_em&tipo=neq.livre&escondida_em=is.null&order=criada_em.desc,id") };
+}
+/** Tira da lista. O arquivo fica: pode estar no carrinho de alguém. */
+async function esconderArteDeEmpresa(pedido: Pedido) {
+  await banco(`caneca_facil_empresas_artes?id=eq.${idUnico(pedido.id)}`, { escondida_em: new Date().toISOString() }, "PATCH");
+  return artesDeEmpresas();
+}
+
 atender({
   entrar,
   convite: async (pedido) => publica(await lerConvite(pedido)),
@@ -632,6 +646,8 @@ atender({
   robo_ideia: soDono(mudarIdeia),
   robo_ideia_apagar: soDono(apagarIdeia),
   robo_mostrar: comLogin(mostrarDoRobo),
+  empresas_artes: comLogin(artesDeEmpresas),
+  empresas_arte_esconder: comLogin(esconderArteDeEmpresa),
   vitrine: soDono(vitrine),
   vitrine_salvar: soDono(salvarVitrine),
   meta: soDono(() => estadoDaMeta("canecafacil")),

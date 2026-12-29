@@ -1,7 +1,10 @@
 
-Figtree, Fredoka, Oswald e Playfair Display
+Figtree, Fredoka, Oswald, Playfair Display, Great Vibes, Pacifico e Dancing Script
 SIL Open Font License 1.1: https://openfontlicense.org
 Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
 Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
 Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)
 Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display)
+Copyright 2018 The Great Vibes Project Authors (https://github.com/googlefonts/great-vibes)
+Copyright 2018 The Pacifico Project Authors (https://github.com/googlefonts/Pacifico)
+Copyright 2016 The Dancing Script Project Authors (https://github.com/googlefonts/DancingScript)

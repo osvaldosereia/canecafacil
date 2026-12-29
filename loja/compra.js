@@ -135,6 +135,7 @@ async function enviar(form, itens, erro, botao, freteEscolhido, cotarDeNovo, pag
       itens: await Promise.all(itens.map(async (i) => ({
         modelo: i.modelo, titulo: i.titulo, resumo: i.resumo, qtd: i.qtd, medidas: i.medidas, arte: await blobParaBase64(i.arte),
         foto: i.foto?.type === "image/webp" ? await blobParaBase64(i.foto) : null, // o Safari não cria WebP
+        ...(i.nomes && { nomes: { base: await blobParaBase64(i.nomes.base), lugar: i.nomes.lugar, lista: i.nomes.lista } }),
       }))),
     });
     meusPedidos({ id, numero, em: Date.now() });

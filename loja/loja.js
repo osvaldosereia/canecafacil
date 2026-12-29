@@ -683,7 +683,7 @@ function linhaDoCarrinho(item) {
     el("img", { src: url, alt: "", class: item.foto ? null : "plana" }),
     el("div", {}, el("h3", {}, item.titulo), item.resumo.map((r) => el("p", {}, r)),
       el("div", { class: "lin" },
-        seletor(item.qtd, (n) => { item.qtd = n; guardar(item); valor.textContent = emReais(resumir([item]).total); renderResumo(); }, item.titulo),
+        item.nomes ? el("p", { class: "por-nome" }, `${item.qtd === 1 ? "1 caneca" : `${item.qtd} canecas`}, uma para cada nome`) : seletor(item.qtd, (n) => { item.qtd = n; guardar(item); valor.textContent = emReais(resumir([item]).total); renderResumo(); }, item.titulo),
         el("button", { type: "button", class: "simples", "aria-label": `Tirar do carrinho: ${item.titulo}`, onclick: () => { item.qtd = 0; guardar(item); renderCarrinho(); } }, "Tirar"))),
     valor);
 }

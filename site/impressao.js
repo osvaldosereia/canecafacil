@@ -137,13 +137,15 @@ export async function imprimirLote(lista, { papel, espelhar }) {
   }
   const prontas = new Map(); // folhas iguais são desenhadas uma vez só
   const urls = [];
-  for (const folha of folhas) {
+  for (const [n, folha] of folhas.entries()) {
     const chave = folha.map((a) => lista.indexOf(a)).join();
     if (!prontas.has(chave)) {
       const canvas = montarFolha(await Promise.all(folha.map(bitmap)), { papel, arte: folha[0].medidas, espelhar }, DPI);
       prontas.set(chave, URL.createObjectURL(await canvasParaPng(canvas)));
       canvas.width = canvas.height = 0; // devolve a memória antes da próxima
     }
+    // a arte que não volta em outra folha também sai da memória: um lote pode ter 99 diferentes
+    for (const a of new Set(folha)) if (a.bitmap && !folhas.slice(n + 1).some((f) => f.includes(a))) { (await a.bitmap).close(); a.bitmap = null; }
     urls.push(prontas.get(chave));
   }
   const estilo = document.createElement("style");

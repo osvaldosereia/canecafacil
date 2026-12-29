@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AREAS, DESENHOS } from "../loja/temas-empresas.js";
-import { apagarFundo, contraste, corDaLogo, enderecoDoQr, letraSobre, miolo, normalizarMarca, oQueFalta, resumoDaMarca, telefoneBonito } from "../loja/arte-empresa.js";
+import { apagarFundo, comNomes, contraste, corDaLogo, enderecoDoQr, lerVazio, letraSobre, miolo, normalizarMarca, oQueFalta, resumoDaMarca, telefoneBonito } from "../loja/arte-empresa.js";
 
-const marca = (d) => normalizarMarca({ modo: "nome", nome: "Doce da Lia", ...d });
+const marca = (d) => normalizarMarca({ modo: "nome", nome: "Doce da Lia", lado2: "tema", ...d });
 
 test("toda área tem frases que cabem e desenhos que existem", () => {
   assert.equal(new Set(AREAS.map((a) => a.id)).size, AREAS.length);
@@ -15,7 +15,7 @@ test("toda área tem frases que cabem e desenhos que existem", () => {
 test("rascunho estragado vira uma marca válida", () => {
   for (const v of [null, 3, { cor: "red", letra: "__proto__", estilo: "x", lado2: [], area: "nada", desenho: "church", tamanho: "9", nome: 5 }]) {
     const d = normalizarMarca(v);
-    assert.deepEqual([d.cor, d.letra, d.estilo, d.lado2, d.area, d.desenho, d.tamanho, d.nome], ["#1d3557", "moderna", "faixa", "tema", "empresa", "buildings", 100, ""]);
+    assert.deepEqual([d.cor, d.letra, d.estilo, d.lado2, d.area, d.desenho, d.tamanho, d.nome], ["#1d3557", "moderna", "faixa", "arte", "empresa", "buildings", 100, ""]);
   }
 });
 test("telefone e endereços do QR Code", () => {
@@ -48,4 +48,31 @@ test("tira o fundo liso da logo e deixa o branco de dentro", () => {
   assert.deepEqual(miolo(img), { x: 2, y: 2, w: 3, h: 3 });
   assert.equal(apagarFundo(img), false); // já está sem fundo
   assert.equal(corDaLogo({ data: new Uint8ClampedArray(4000).fill(128) }), null);
+});
+test("nomes: um por caneca só quando o lado 2 aceita; rascunho antigo continua com a frase", () => {
+  assert.equal(comNomes(normalizarMarca(null)), true);
+  assert.equal(comNomes(normalizarMarca({ lado2: "qr", escrita: "nomes" })), false);
+  assert.equal(comNomes(normalizarMarca({ lado2: "tema", frase: "Bom dia" })), false); // salvo antes de existir a lista
+  const d = marca({ escrita: "nomes", lista: "Ana\nZé, Vendas\nAna", fraseDoNome: "Obrigado" });
+  assert.equal(oQueFalta(marca({ escrita: "nomes" }), false).campo, "lista");
+  assert.equal(oQueFalta(d, false), null);
+  assert.deepEqual(resumoDaMarca(d), ["Lado 1: Doce da Lia", "Lado 2: desenho de empresa ou escritório, com um nome em cada caneca e “Obrigado”", "Nomes: Ana × 2, Zé (Vendas)"].map((l, i) => (i === 1 ? resumoDaMarca(d)[1] : l)));
+  assert.match(resumoDaMarca(d)[1], /um nome em cada caneca e “Obrigado”$/);
+});
+test("lado 2 com arte: precisa da arte, da cidade e, no enfeite, da frase", () => {
+  const falta = (d, tem) => oQueFalta(marca({ lado2: "arte", escrita: "frase", ...d }), false, tem)?.campo ?? null;
+  assert.equal(falta({ arte: "cidade" }, false), "cidade");
+  assert.equal(falta({ arte: "cidade", cidade: "mt-cuiaba" }, false), "criar");
+  assert.equal(falta({ arte: "enfeite", frase: "" }, true), "frase");
+  assert.equal(falta({ arte: "cidade", cidade: "mt-cuiaba", frase: "" }, true), null);
+  assert.equal(normalizarMarca({ cidade: "../x", arteId: "../x" }).cidade, "");
+  assert.equal(normalizarMarca({ arteId: "../x" }).arteId, "");
+});
+test("acha o vazio no meio da arte para o nome, e avisa quando não tem", () => {
+  const w = 400, h = 304, papel = (pinta) => { const data = new Uint8ClampedArray(w * h * 4).fill(255); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (pinta(x, y)) data.set([30, 90, 60, 255], (y * w + x) * 4); return { data, width: w, height: h }; };
+  const { caixa, meio } = lerVazio(papel((x, y) => x >= 40 && x < 360 && y >= 40 && y < 264 && (x < 90 || x >= 310 || y < 80 || y >= 224)));
+  assert.deepEqual(caixa, { x: 40, y: 40, w: 320, h: 224 });
+  assert.ok(meio.w > 0.6 && meio.w < 0.7 && meio.h > 0.55 && Math.abs(meio.x + meio.w / 2 - 0.5) < 0.03, JSON.stringify(meio));
+  assert.equal(lerVazio(papel((x, y) => y > 120)).meio, null); // paisagem cheia: o texto vai por cima
+  assert.deepEqual(lerVazio(papel(() => false)), { caixa: null, meio: null });
 });

@@ -10,7 +10,7 @@ let vitrineGravada = null;
 let vendasGravadas = null;
 let jaComprou = false;
 let usosDoCupom = [];
-const outras = { cupons: [], avaliacoes: [], datas: [], orcamentos: [], carrinhos: [] };
+const outras = { cupons: [], avaliacoes: [], datas: [], orcamentos: [], carrinhos: [], empresas: [], cidades: [] };
 let cheia = null;
 let openai;
 let gravado = null;
@@ -23,7 +23,12 @@ globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { handler = h; } 
 globalThis.fetch = async (url, opcoes = {}) => {
   chamadas.push({ url, corpo: opcoes.body });
   if (url.includes("api.resend.com")) { cartas.push({ ...JSON.parse(opcoes.body), chave: opcoes.headers["Idempotency-Key"] }); return resend(); }
-  if (url.includes("openai")) return openai();
+  if (url.includes("openai")) return openai(url);
+  if (url.includes("caneca_facil_empresas_artes") || url.includes("caneca_facil_cidades")) {
+    const nome = url.includes("cidades") ? "cidades" : "empresas";
+    if (opcoes.method === "POST") { outras[nome].push(JSON.parse(opcoes.body)); return Response.json([]); }
+    return Response.json(outras[nome].filter((l) => url.includes(`chave=eq.${l.chave}`)));
+  }
   if (url.includes("loja_contar")) return Response.json(JSON.parse(opcoes.body).p_passo > 0 ? cheia : null);
   if (url.includes("loja_uso")) return Response.json([{ total: 1 }]);
   if (url.includes("/storage/v1/object/sign/")) return Response.json(JSON.parse(opcoes.body).paths.map((path) => ({ path, signedURL: "/object/sign/" + path + "?token=t" })));
@@ -304,4 +309,42 @@ test("orçamento e carrinho parado: confere o contato, e o título vem do cadast
   assert.equal((await pedir({ ...c, whatsapp: "" })).status, 400);
   assert.equal((await pedir({ acao: "visita", modelo: "x'y" })).status, 400);
   assert.equal((await pedir({ acao: "visita" })).status, 200);
+});
+
+test("arte para empresa: a cidade é estudada uma vez, a arte fica para os próximos e a falha devolve a vez", async () => {
+  const nova = { acao: "arte_de_empresa", aparelho, tipo: "cidade", chave: "mt-cuiaba", traco: "aquarela" };
+  const ok = (url) => (url.includes("responses") ? Response.json({ output: [{ content: [{ type: "output_text", text: JSON.stringify({ marcos: ["Rio Cuiabá"], clima: "quente" }) }] }] }) : Response.json({ data: [{ b64_json: "UklGRg==" }] }));
+  openai = ok;
+  const { status, dados } = await pedir(nova);
+  assert.equal(status, 200, JSON.stringify(dados));
+  assert.match(dados.arte.id, /^[0-9a-f-]{36}$/);
+  assert.deepEqual(contagens()[0].p_passo, 1);
+  assert.equal(chamadas.filter((c) => c.url.includes("responses")).length, 1);
+  assert.match(JSON.parse(chamadas.find((c) => c.url.includes("generations")).corpo).prompt, /Rio Cuiabá/);
+  await pedir(nova);
+  assert.equal(chamadas.filter((c) => c.url.includes("responses")).length, 0);
+  assert.equal((await pedir({ acao: "artes_de_empresas", tipo: "cidade", chave: "mt-cuiaba" })).dados.artes.length, 2);
+  for (const ruim of [{ chave: "mt-nada" }, { tipo: "livre", ideia: "" }, { traco: "x" }]) assert.equal((await pedir({ ...nova, ...ruim })).status, 400);
+  assert.ok(!chamouIA());
+  openai = (url) => (url.includes("responses") ? ok(url) : Response.json({ error: { code: "x" } }, { status: 500 }));
+  assert.equal((await pedir(nova)).status, 502);
+  assert.equal(contagens().at(-1).p_passo, -1);
+  cheia = "empresas";
+  assert.equal((await pedir(nova)).status, 429);
+  assert.ok(!chamouIA());
+});
+
+test("pedido em lote: a quantidade é a de nomes, a arte sem nome vai junto e lista ruim não grava", async () => {
+  const { itens: [item] } = compra(), lugar = { x: 140, y: 20, w: 60, h: 30, letra: "elegante", letra2: "moderna", cor: "#112233", cor2: "#333333", frase: "" };
+  const comNomes = (nomes) => compra({ itens: [{ ...item, modelo: "sua-marca", qtd: 1, foto: null, nomes }] });
+  const { status, dados } = await pedir(comNomes({ base: WEBP, lugar, lista: [{ nome: "Ana", cargo: "Vendas", qtd: 2 }, { nome: "Zé", cargo: "", qtd: 1 }] }));
+  assert.equal(status, 200, JSON.stringify(dados));
+  assert.equal(gravado.itens[0].qtd, 3);
+  assert.match(gravado.itens[0].nomes.base, /1-base\.webp$/);
+  assert.deepEqual(gravado.itens[0].nomes.lista.map((p) => p.nome), ["Ana", "Zé"]);
+  assert.equal(chamadas.filter((c) => c.url.includes("/storage/v1/object/caneca-pedidos/")).length, 2);
+  assert.doesNotMatch(JSON.stringify((await pedir({ acao: "acompanhar", id: dados.id })).dados), /base\.webp/);
+  gravado = null;
+  for (const ruim of [{ base: WEBP, lugar, lista: [] }, { base: "x", lugar, lista: [{ nome: "Ana" }] }, { base: WEBP, lugar: null, lista: [{ nome: "Ana" }] }]) assert.equal((await pedir(comNomes(ruim))).status, 400);
+  assert.equal(gravado, null);
 });

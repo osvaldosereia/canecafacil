@@ -8,6 +8,7 @@ import { baixarJpg } from "../lib/imagem.js";
 import { urlArquivo } from "../lib/nuvem.js";
 import { semAcento } from "../lib/texto.js";
 import { lerPreco } from "../lib/vitrine.js";
+import { arteComNome } from "../arte-empresa.js";
 import { SUA_MARCA, emReais } from "../carrinho.js";
 import { buscarCep } from "../cep.js";
 import { NA_OFICINA, SITUACOES, UFS, aRefazer, diasQueFaltam, digitos, emPlanilha, pagoEm, prazoEscrito, proxima } from "../pedido.js";
@@ -116,9 +117,8 @@ async function imprimirArtes(lista) {
     const r = await pedir({ acao: "pedido", id: p.id });
     config = normalizarConfig(r.config);
     const abertas = aRefazer(r.pedido);
-    const copias = r.pedido.itens.map((i) => (abertas.length ? 0 : i.qtd));
-    for (const x of abertas) copias[x.item] += x.qtd;
-    r.pedido.itens.forEach((i, n) => { if (copias[n]) artes.push({ carregar: carregarArte(i.arte), medidas: i.medidas, copias: copias[n] }); });
+    if (abertas.length) for (const x of abertas) artes.push(...folhasDoItem(r.pedido.itens[x.item], x));
+    else for (const i of r.pedido.itens) artes.push(...folhasDoItem(i));
   }
   const folhas = await imprimirLote(artes, config);
   aviso(`${plural(artes.reduce((s, a) => s + a.copias, 0), "arte", "artes")} em ${plural(folhas, "folha", "folhas")}.`);
@@ -195,7 +195,30 @@ const carregarArte = (url) => async () => {
   return r.blob();
 };
 
+/** O que imprimir de um item: a arte dele ou, no lote de nomes, uma arte para cada pessoa. `refazer`: { qtd, nome }, só essa caneca. */
+function folhasDoItem(i, refazer) {
+  if (!i.nomes) return [{ carregar: carregarArte(i.arte), medidas: i.medidas, copias: refazer?.qtd ?? i.qtd }];
+  let base; // uma vez só para o lote inteiro
+  const buscar = carregarArte(i.nomes.base);
+  return (refazer ? [i.nomes.lista[refazer.nome]] : i.nomes.lista).filter(Boolean).map((pessoa) => ({
+    carregar: async () => arteComNome(await (base ??= buscar().catch((erro) => { base = null; throw erro; })), i.nomes.lugar, pessoa, i.medidas), medidas: i.medidas, copias: refazer?.qtd ?? pessoa.qtd, pessoa,
+  }));
+}
+
+/** Lote de nomes: tudo de uma vez, ou uma caneca só. */
+function itemComNomes(p, i, n, config, refazer) {
+  const folhas = folhasDoItem(i), arquivo = (f) => `pedido-${p.numero}-${n + 1}-${semAcento(f.pessoa.nome).toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const imprimir = async (lista) => { const quantas = await imprimirLote(lista.map((f) => ({ ...f })), config); aviso(`${plural(lista.reduce((s, f) => s + f.copias, 0), "arte", "artes")} em ${plural(quantas, "folha", "folhas")}.`); };
+  return el("div", { class: "ped-item" }, el("a", { href: i.arte, target: "_blank", rel: "noopener" }, el("img", { src: i.arte, alt: `Arte: ${i.titulo}`, loading: "lazy" })),
+    el("div", {}, el("h3", {}, `${i.qtd} × ${i.titulo}`), el("p", { class: "mini" }, el("strong", {}, "Cada caneca tem um nome diferente.")), i.resumo.map((r) => el("p", { class: "mini" }, r)), i.preco && el("p", { class: "mini" }, `${emReais(i.preco)} cada`)),
+    el("div", { class: "botoes" },
+      botao(`Imprimir as ${i.qtd}`, () => imprimir(folhas), { classe: p.situacao === "pago" ? "primario" : "", desenho: "imprimir" }), refazer && botao("Refazer", refazer)),
+    el("details", { class: "lote-nomes" }, el("summary", {}, "Uma por uma"), el("ul", {}, folhas.map((f) => el("li", {}, el("span", {}, f.pessoa.nome, f.pessoa.cargo && el("span", { class: "mini" }, f.pessoa.cargo), f.copias > 1 && ` × ${f.copias}`),
+      el("div", { class: "botoes" }, botao("Imprimir", () => imprimir([f]), { desenho: "imprimir" }), botao("Baixar", async () => baixarJpg(await f.carregar(), arquivo(f), i.medidas.largura), { desenho: "baixar" })))))));
+}
+
 function itemDoPedido(p, i, n, config, refazer) {
+  if (i.nomes) return itemComNomes(p, i, n, config, refazer);
   const nome = `pedido-${p.numero}-${n + 1}`;
   return el("div", { class: "ped-item" }, el("a", { href: i.arte, target: "_blank", rel: "noopener" }, el("img", { src: i.arte, alt: `Arte: ${i.titulo}`, loading: "lazy" })),
     el("div", {}, el("h3", {}, `${i.qtd} × ${i.titulo}`), i.resumo.map((r) => el("p", { class: "mini" }, r)), i.preco && el("p", { class: "mini" }, `${emReais(i.preco)} cada`)),
@@ -209,13 +232,15 @@ function itemDoPedido(p, i, n, config, refazer) {
 
 /** Pergunta quantas e por quê, e devolve a caneca para a produção. */
 function pedirRefazer(p, n, feito) {
-  const i = p.itens[n];
+  const i = p.itens[n], pessoas = i.nomes?.lista;
+  const quantas = escolha("Quantas", Array.from({ length: pessoas ? pessoas[0].qtd : i.qtd }, (_, k) => [k + 1, k + 1]), 1, { name: "qtd" });
+  const contar = (ev) => quantas.querySelector("select").replaceChildren(...Array.from({ length: pessoas[ev.target.value].qtd }, (_, k) => el("option", { value: k + 1 }, k + 1)));
   const form = el("form", { onsubmit: (e) => { e.preventDefault(); comBotao(e.submitter, async () => {
     const d = new FormData(form);
-    const { pedido } = await pedir({ acao: "refazer", id: p.id, item: n, qtd: Number(d.get("qtd")), motivo: d.get("motivo") });
+    const { pedido } = await pedir({ acao: "refazer", id: p.id, item: n, qtd: Number(d.get("qtd")), ...(pessoas && { nome: Number(d.get("nome")) }), motivo: d.get("motivo") });
     fechar();
     feito(pedido, p.situacao === "producao" ? "Anotado: refazer." : "A caneca voltou para Produzir.");
-  }); } }, el("div", { class: "grade-campos" }, escolha("Quantas", Array.from({ length: i.qtd }, (_, k) => [k + 1, k + 1]), 1, { name: "qtd" }), campo("Motivo (opcional)", { name: "motivo", maxlength: 200, required: false, placeholder: "Ex.: mancha na alça" })),
+  }); } }, el("div", { class: "grade-campos" }, pessoas && escolha("De quem é a caneca", pessoas.map((x, k) => [k, x.nome]), 0, { name: "nome", onchange: contar }), quantas, campo("Motivo (opcional)", { name: "motivo", maxlength: 200, required: false, placeholder: "Ex.: mancha na alça" })),
   el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Refazer")));
   const fechar = abrirJanela(`Refazer: ${i.titulo}`, form);
 }
@@ -257,7 +282,7 @@ function renderPedido(p, config) {
     el("div", { class: "duas-colunas" },
       el("div", {},
         el("section", { class: "cartao" }, el("h2", {}, "Produtos"), p.itens.map((i, n) => itemDoPedido(p, i, n, config, !["novo", "pago", "cancelado"].includes(p.situacao) && (() => pedirRefazer(p, n, trocar)))),
-          abertas.map((r) => el("div", { class: "refazer" }, el("p", {}, el("strong", {}, `Refazer ${r.qtd} × ${p.itens[r.item].titulo}`), el("span", { class: "mini" }, `${r.motivo ? `${r.motivo}. ` : ""}${data(r.em)}${r.por ? `, ${r.por}` : ""}`)),
+          abertas.map((r) => el("div", { class: "refazer" }, el("p", {}, el("strong", {}, `Refazer ${r.qtd} × ${p.itens[r.item].titulo}${p.itens[r.item].nomes ? `, de ${p.itens[r.item].nomes.lista[r.nome]?.nome}` : ""}`), el("span", { class: "mini" }, `${r.motivo ? `${r.motivo}. ` : ""}${data(r.em)}${r.por ? `, ${r.por}` : ""}`)),
             botao("Já refiz", async () => trocar((await pedir({ acao: "refazer", id: p.id, feita: r.i })).pedido, "Caneca refeita."))))),
         p.extras?.presente && el("section", { class: "cartao" }, el("h2", {}, "É presente"), el("p", { class: "mini" }, "Usar a embalagem especial."),
           p.extras.presente.mensagem ? [el("h3", {}, "Mensagem do cartão"), el("p", { class: "linhas" }, p.extras.presente.mensagem)] : el("p", { class: "mini" }, "Sem mensagem no cartão.")),

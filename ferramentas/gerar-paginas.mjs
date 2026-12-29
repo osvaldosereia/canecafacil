@@ -144,7 +144,7 @@ itens.sort(([a], [b]) => modelos.indexOf(a) - modelos.indexOf(b));
 const { AREAS } = await import(new URL("temas-empresas.js", saida));
 const daMarca = {
   url: `${SITE}empresas/`, foto: `${SITE}img/empresas.jpg`, preco: dados.padrao, titulo: "Canecas personalizadas para empresas e profissionais",
-  descricao: "Coloque a logo, o WhatsApp e o site da sua empresa na caneca e veja pronta na hora, girando na tela. A partir de 1 caneca, com desconto por quantidade.",
+  descricao: "A sua logo de um lado e, do outro, o nome de cada pessoa da equipe ou uma arte da sua cidade. Monte você mesmo e veja pronta na hora. A partir de 1 caneca, com desconto por quantidade.",
 };
 const faixas = (dados.vendas?.faixas ?? []).map((f) => `<li>A partir de ${f.quantas} canecas: ${f.desconto}% de desconto</li>`).join("");
 await mkdir(new URL("empresas/", saida), { recursive: true });
@@ -156,7 +156,9 @@ ${topoDaPagina}
 <div class="prod propria"><img class="foto-grande" src="/img/empresas.jpg" alt="Caneca com a marca e o contato de uma confeitaria de um lado e uma frase do outro" width="1200" height="800">
 <div><h1>${daMarca.titulo}</h1><p class="preco">${emReais(daMarca.preco)} <small>caneca de cerâmica, 350 ml</small></p><p class="chamada">${daMarca.descricao}</p>
 <a class="bt forte largo" href="/#empresas">Criar a minha caneca</a><p class="tent">Enviamos para todo o Brasil</p></div></div>
-<section class="texto"><h2>Como funciona</h2><p>Envie a logo ou escreva o nome da empresa, preencha o WhatsApp, o site e o Instagram e escolha a cor. Do outro lado vai uma frase da sua área, um QR Code para o seu WhatsApp ou a marca de novo. Você aprova a arte antes de comprar.</p>
+<section class="texto"><h2>Como funciona</h2><p>Envie a logo ou escreva o nome da empresa, preencha o WhatsApp, o site e o Instagram e escolha a cor. Do outro lado vai uma arte bonita, um QR Code para o seu WhatsApp ou a marca de novo. Você aprova a arte antes de comprar.</p>
+<h2>Um nome em cada caneca</h2><p>Para a equipe, para clientes ou para um evento: cole a lista de nomes e cada caneca sai com o nome de uma pessoa dentro da arte. Dá para pôr o cargo e uma frase, e conferir todas antes de comprar.</p>
+<h2>A sua cidade na caneca</h2><p>Escolha a cidade, e o desenho traz o que lembra o lugar: paisagem, construções e natureza, em aquarela, colorido, traço fino ou cordel. Também dá para pedir a arte da sua profissão ou contar a sua ideia.</p>
 ${faixas ? `<h2>Desconto por quantidade</h2><ul>${faixas}</ul>` : ""}
 <h2>Temas prontos para a sua área</h2><p>${AREAS.slice(1).map((a) => seguro(a.nome)).join(", ")}.</p></section>
 </main>
