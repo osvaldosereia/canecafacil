@@ -147,15 +147,6 @@ test("etapas da produção: despachar não avisa o cliente, e a caneca com defei
   delete p.itens[0].nomes;
 });
 
-test("artes de empresas: a equipe vê e tira da lista; a ideia livre de um cliente não aparece", async () => {
-  const [um, livre] = [crypto.randomUUID(), crypto.randomUUID()];
-  tabelas.caneca_facil_empresas_artes = [{ id: um, tipo: "cidade", chave: "mt-cuiaba", traco: "cordel", escondida_em: null }, { id: livre, tipo: "livre", chave: null, traco: "linha", escondida_em: null }];
-  assert.equal((await pedir({ acao: "empresas_artes" })).status, 401);
-  assert.deepEqual((await pedir({ acao: "empresas_artes", sessao })).dados.artes.map((a) => a.id), [um]);
-  assert.equal((await pedir({ acao: "empresas_arte_esconder", sessao, id: "x" })).status, 400);
-  assert.deepEqual((await pedir({ acao: "empresas_arte_esconder", sessao, id: um })).dados.artes, []);
-});
-
 test("modelos de empresa do robô: aparecem na tela dele e a equipe esconde e mostra", async () => {
   const id = "00000000-0000-4000-8000-00000000000a";
   tabelas.caneca_facil_empresas_modelos = [{ id, situacao: "pronta", titulo: "Doce Lia", fotos: ["a", "b"], escondido_em: null }];

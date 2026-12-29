@@ -87,11 +87,13 @@ export function perguntaDoTema({ ideia, area, nomes }) {
     },
   };
 }
+/** A pesquisa às vezes cola a fonte no texto: "(([site](https://…)))". */
+const semFonte = (v) => (typeof v === "string" ? v.replace(/\(*\[[^\]]*\]\([^)]*\)\)*|https?:\/\/\S+/g, "") : v);
 /** Confere a resposta: { recusar, lugar, cena, emVolta, frases, aviso }. Nas frases vem primeiro o que a pessoa pediu escrito e, depois, o nome do lugar. */
 export function lerTema(r) {
-  const lugar = texto(r?.lugar, 40), frases = (Array.isArray(r?.frases) ? r.frases : []).map((f) => texto(f, 60).replace(/^["“]|["”]$/g, "")).filter(Boolean), cena = texto(r?.cena, 1200), recusar = r?.recusar === true;
+  const lugar = texto(r?.lugar, 40), frases = (Array.isArray(r?.frases) ? r.frases : []).map((f) => texto(semFonte(f), 60).replace(/^["“]|["”]$/g, "")).filter(Boolean), cena = texto(semFonte(r?.cena), 1200), recusar = r?.recusar === true;
   if (!cena && !recusar) throw new Error("A IA não entendeu o tema.");
-  return { recusar, lugar, cena, emVolta: !lugar && (r?.composicao === "em_volta" || r?.emVolta === true), frases: [...new Set([texto(r?.escrito, 60), lugar, ...frases].filter(Boolean))].slice(0, 4), aviso: texto(r?.aviso, 160) };
+  return { recusar, lugar, cena, emVolta: !lugar && (r?.composicao === "em_volta" || r?.emVolta === true), frases: [...new Set([texto(r?.escrito, 60), lugar, ...frases].filter(Boolean))].slice(0, 4), aviso: texto(semFonte(r?.aviso), 160) };
 }
 /** Com que nome o lugar pesquisado fica guardado; vazio se o tema é comprido demais para ser só um lugar. */
 export const chaveDoTema = (ideia) => { const c = ideia.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); return c && ideia.length <= 50 ? `tema:${c}` : ""; };

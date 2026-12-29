@@ -38,6 +38,7 @@ test("pedido de arte: texto livre; a IA de texto recebe tudo, e o desenho nunca 
   assert.deepEqual([cuiaba.frases, cuiaba.emVolta], [["Cuiabá", "Terra do caju"], false]);
   assert.deepEqual(lerTema(cuiaba), cuiaba); // é assim que o lugar já pesquisado volta do banco
   assert.equal(lerTema({ escrito: "Bom dia", cena: "x", frases: ["a"] }).frases[0], "Bom dia");
+  assert.equal(lerTema({ cena: "A river. ([turismo.gov.br](https://turismo.gov.br/x?utm=1))" }).cena, "A river.");
   assert.throws(() => lerTema({ cena: "" }));
   assert.equal(chaveDoTema("São Paulo, SP"), "tema:sao-paulo-sp");
   assert.equal(chaveDoTema("x".repeat(60)), "");

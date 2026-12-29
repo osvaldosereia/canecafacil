@@ -238,7 +238,7 @@ async function criarModeloDeEmpresa(id: string) {
       const imagem = await desenhar(promptDaArte(tema ? { ...pedido, tipo: "tema" } : pedido, tema), PIXELS.tamanho, uso, "arte");
       const arteId = crypto.randomUUID();
       await guardarPublico(arquivoDaArte(arteId), emBytes(imagem));
-      await banco("caneca_facil_empresas_artes", { id: arteId, tipo: pedido.tipo, chave: pedido.chave, traco: pedido.traco }); // serve também a quem monta a caneca do zero
+      await banco("caneca_facil_empresas_artes", { id: arteId, tipo: pedido.tipo, chave: pedido.chave, traco: pedido.traco });
       return arteId;
     };
     const [{ logo, logoComNome }, arteId] = await Promise.all([daLogo(), doLado2()]);

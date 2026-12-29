@@ -7,7 +7,7 @@ const GRUPOS = [
   ["Vendas", [["pedidos", "Pedidos", "sacola"], ["clientes", "Clientes", "clientes"], ["orcamentos", "Orçamentos", "texto"], ["lembretes", "Lembretes", "conversa"], ["etiquetas", "Etiquetas", "etiqueta"], ["relatorios", "Relatórios", "grafico"]]],
   ["Catálogo", [["produtos", "Produtos", "caneca"], ["precos", "Preços e promoção", "preco", "dono"], ["filtros", "Filtros da loja", "filtro", "dono"]]],
   ["Marketing", [["ofertas", "Cupons e ofertas", "etiqueta", "dono"], ["avaliacoes", "Avaliações", "estrela"], ["propaganda", "Faixa dos e-mails", "imagem", "dono"], ["divulgar", "Google e Instagram", "enviar", "dono"]]],
-  ["Artes", [["criar", "Criar arte", "criar"], ["vitrine", "Acervo de artes", "vitrine"], ["empresas", "Artes de empresas", "loja"], ["robo", "Robô", "robo"]]],
+  ["Artes", [["criar", "Criar arte", "criar"], ["vitrine", "Acervo de artes", "vitrine"], ["robo", "Robô", "robo"]]],
   ["Configurações", [["loja", "Dados da loja", "loja", "dono"], ["equipe", "Equipe", "chave", "dono"], ["ajustes", "Medidas e categorias", "ajustes"]]],
 ];
 const DAS_ARTES = ["criar", "vitrine", "ajustes"];

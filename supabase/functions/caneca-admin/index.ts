@@ -589,17 +589,6 @@ async function mostrarModeloDeEmpresa(pedido: Pedido) {
   return robo();
 }
 
-// ---------- artes das canecas de empresas ----------
-/** As que aparecem para os clientes escolherem. As de ideia livre são de quem pediu e ficam de fora. */
-async function artesDeEmpresas() {
-  return { artes: await bancoTudo("caneca_facil_empresas_artes?select=id,tipo,chave,traco,criada_em&tipo=neq.livre&escondida_em=is.null&order=criada_em.desc,id") };
-}
-/** Tira da lista. O arquivo fica: pode estar no carrinho de alguém. */
-async function esconderArteDeEmpresa(pedido: Pedido) {
-  await banco(`caneca_facil_empresas_artes?id=eq.${idUnico(pedido.id)}`, { escondida_em: new Date().toISOString() }, "PATCH");
-  return artesDeEmpresas();
-}
-
 atender({
   entrar,
   convite: async (pedido) => publica(await lerConvite(pedido)),
@@ -656,8 +645,6 @@ atender({
   robo_empresa_agora: soDono(chamarRobo({ acao: "criar_empresa" })),
   robo_empresa_mostrar: comLogin(mostrarModeloDeEmpresa),
   robo_mostrar: comLogin(mostrarDoRobo),
-  empresas_artes: comLogin(artesDeEmpresas),
-  empresas_arte_esconder: comLogin(esconderArteDeEmpresa),
   vitrine: soDono(vitrine),
   vitrine_salvar: soDono(salvarVitrine),
   meta: soDono(() => estadoDaMeta("canecafacil")),
