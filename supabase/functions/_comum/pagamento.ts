@@ -176,8 +176,9 @@ export async function gerarBoleto(p: ComBoleto): Promise<Boleto | null> {
         address: { zip_code: e.cep.replace(/\D/g, ""), street_name: e.rua, street_number: e.numero || "S/N", neighborhood: e.bairro, city: e.cidade, federal_unit: e.uf },
       },
     }, `${codigo}-boleto-${valor}-${dia}`);
-    const url = String(r.transaction_details?.external_resource_url ?? "");
-    if (!/^https:\/\/[\w.-]+\.mercado(pago|libre)\.com(\.br)?\//.test(url)) throw new Error("resposta sem o boleto");
+    const url = String(r.transaction_details?.external_resource_url ?? r.point_of_interaction?.transaction_data?.ticket_url ?? "");
+    // se não reconhecer, diz só a situação, o site do endereço e os nomes dos campos
+    if (!/^https:\/\/([\w-]+\.)*mercado(pago|libre|livre)\.com(\.br)?\//.test(url)) throw new Error(`resposta sem o boleto: ${r.status} ${r.status_detail} ${url.split("/")[2] ?? "sem endereço"} ${Object.keys(r.transaction_details ?? {}).join(",")}`.slice(0, 300));
     const linha = String(r.transaction_details?.digitable_line ?? r.barcode?.content ?? "").replace(/[^\d]/g, "");
     const boleto = { url, linha, valor, vence };
     await banco(`caneca_facil_pedidos?id=eq.${p.id}`, { extras: { ...p.extras, pagamento: { ...antes, codigo, valor, boleto } } }, "PATCH");
