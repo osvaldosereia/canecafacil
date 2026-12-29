@@ -1,10 +1,8 @@
 // Tela do robô que cria artes.
 
-import { ACELERADO, DETALHES, DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, MAX_EMPRESAS, MAX_POR_IDEIA, TROCAS_DO_TEMA, acelerado, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
+import { ACELERADO, DETALHES, DOLARES_POR_ARTE, INTERVALOS, MAX_DIA, MAX_POR_IDEIA, TROCAS_DO_TEMA, acelerado, artesPorDia, normalizarOpcoes } from "../lib/robo.js";
 import { blobParaBase64, prepararInspiracao } from "../lib/imagem.js";
 import { urlArquivo } from "../lib/nuvem.js";
-import { FORMATOS } from "../modelos-empresas.js";
-import { AREAS } from "../temas-empresas.js";
 import { aviso, el } from "./ui.js";
 import { aosPoucos, botaoComCerteza, comBotao, data, mostrar, pedir, uso } from "./base.js";
 
@@ -27,8 +25,8 @@ function ajustesDoRobo({ opcoes }) {
     return normalizarOpcoes(Object.fromEntries(d));
   };
   const contas = () => {
-    const n = artesPorDia(ler()), { empresas: m } = ler();
-    custo.textContent = `Até ${n} ${n === 1 ? "arte" : "artes"}${m ? ` e ${m} ${m === 1 ? "modelo" : "modelos"} de empresa` : ""} por dia: cerca de US$ ${((n + m * 2) * 30 * DOLARES_POR_ARTE).toFixed(0)} por mês na OpenAI.`; // o modelo de empresa leva duas imagens
+    const n = artesPorDia(ler());
+    custo.textContent = `Até ${n} ${n === 1 ? "arte" : "artes"} por dia: cerca de US$ ${(n * 30 * DOLARES_POR_ARTE).toFixed(0)} por mês na OpenAI.`;
   };
   const form = el("form", { oninput: contas, onsubmit: (e) => {
     e.preventDefault();
@@ -36,8 +34,7 @@ function ajustesDoRobo({ opcoes }) {
   } }, el("fieldset", { disabled: !uso.pessoa.dono },
     el("div", { class: "grade-campos" },
       el("label", { class: "campo" }, "Criar uma arte a cada", escolha("intervalo", INTERVALOS.map((h) => [h, h === 1 ? "1 hora" : `${h} horas`]))),
-      el("label", { class: "campo" }, "Máximo por dia", numero("limite", 1, MAX_DIA)),
-      el("label", { class: "campo" }, "Modelos para empresas por dia", numero("empresas", 0, MAX_EMPRESAS))),
+      el("label", { class: "campo" }, "Máximo por dia", numero("limite", 1, MAX_DIA))),
     el("label", { class: "campo" }, "O que você quer ver em todas as artes", texto("pedido", 1000, "Ex.: frases engraçadas de trabalho, cores vivas, coisas do interior")),
     el("label", { class: "campo" }, "O que evitar em todas", texto("evitar", 500, "Ex.: fundo escuro, letra cursiva")),
     custo, el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar ajustes"))));
@@ -172,23 +169,7 @@ function temasDoRobo(ideias) {
   return cartao;
 }
 
-const NO_MODELO = { criando: "Criando", gerada: "Fazendo as fotos", falhou: "Não deu certo" };
-/** Os modelos da página de empresas, com marcas inventadas. */
-function modelosDeEmpresa(modelos, porDia) {
-  const dia = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }), hoje = modelos.filter((m) => !m.extra && m.situacao !== "falhou" && dia(m.criado_em) === dia(Date.now())).length;
-  const cartao = (m) => el("figure", { class: "arte-empresa modelo" },
-    el("div", { class: "lados" }, m.fotos.length ? m.fotos.map((f) => el("img", { src: urlArquivo(f), alt: "", loading: "lazy", width: 400, height: 400 })) : el("span", { class: "mini" }, NO_MODELO[m.situacao])),
-    el("figcaption", {}, el("strong", {}, m.titulo || "Novo modelo"), el("span", { class: "mini" }, [FORMATOS[m.formato]?.nome, AREAS.find((x) => x.id === m.area)?.nome, data(m.criado_em)].filter(Boolean).join(" · ")),
-      m.situacao === "falhou" && m.motivo && el("span", { class: "mini" }, m.motivo),
-      m.situacao === "pronta" && el("button", { type: "button", class: m.escondido_em ? "primario" : "", onclick: (e) => comBotao(e.currentTarget, async () => renderRobo(await pedir({ acao: "robo_empresa_mostrar", id: m.id, mostrar: Boolean(m.escondido_em) }))) }, m.escondido_em ? "Mostrar no site" : "Esconder do site")));
-  return parte("empresas", true, `Modelos para empresas (${porDia} por dia)`,
-    el("p", { class: "mini" }, `Cada modelo tem uma marca inventada, com logo e contato genérico, e aparece sozinho na página de empresas. O cliente escolhe um e troca pelos dados dele. Hoje: ${hoje} de ${porDia}. A quantidade fica em “Ajustes do robô”.`),
-    el("div", { class: "botoes" }, uso.pessoa.dono && el("button", { type: "button", onclick: (e) => comBotao(e.currentTarget, async () => { renderRobo(await pedir({ acao: "robo_empresa_agora" })); aviso("O robô começou um modelo. As fotos podem levar até uma hora."); }) }, "Criar um modelo agora"),
-      el("a", { class: "botao-arquivo", href: "../#empresas", target: "_blank", rel: "noopener" }, "Ver no site")),
-    modelos.length ? el("div", { class: "grade-modelos" }, aosPoucos(modelos, cartao, 24)) : el("p", { class: "mini" }, "Os modelos aparecem aqui."));
-}
-
-function renderRobo({ ajustes, itens, ideias, empresas = [] }) {
+function renderRobo({ ajustes, itens, ideias }) {
   const chave = (nome, rotulo, ajuda) => el("label", { class: "marcar" }, el("input", { type: "checkbox", role: "switch", checked: ajustes[nome], disabled: !uso.pessoa.dono, onchange: async (e) => {
     const { target } = e;
     const { checked } = target;
@@ -217,7 +198,6 @@ function renderRobo({ ajustes, itens, ideias, empresas = [] }) {
       acelerado(ajustes.acelerado_ate) && el("div", { class: "acelerado" }, el("p", {}, el("strong", {}, `Ritmo acelerado: uma arte a cada ${ACELERADO.minutos} minutos`), el("span", { class: "mini bloco" }, `Até ${data(ajustes.acelerado_ate)}. Depois volta sozinho ao intervalo dos ajustes.`)),
         uso.pessoa.dono && botaoComCerteza("Voltar ao normal agora", "Voltar mesmo?", async () => { renderRobo(await pedir({ acao: "robo_mudar", acelerado: false })); aviso("O robô voltou ao intervalo dos ajustes."); }))),
     temasDoRobo(ideias),
-    modelosDeEmpresa(empresas, ajustes.opcoes.empresas),
     ajustesDoRobo(ajustes),
     ...(itens.length ? itens.map(cartao) : [el("p", { class: "mini" }, "As artes do robô aparecem aqui.")]));
 }

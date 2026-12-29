@@ -1,9 +1,7 @@
 // Acaba as artes que o robô criou: fotos e vídeo da caneca, feitos num navegador sem tela, no GitHub.
-// Teste no computador: node robo/acabar.mjs arte.webp pasta-de-saida (no lugar da arte, modelos.json: uma lista de { id, dados } de modelos de empresa)
+// Teste no computador: node robo/acabar.mjs arte.webp pasta-de-saida
 import { createServer } from "node:http";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { arquivoDaArte } from "../loja/artes-prontas.js";
-import { logoDoModelo } from "../loja/modelos-empresas.js";
 import { chamar as chamarFuncao, urlArquivo } from "../site/lib/nuvem.js";
 
 const [entrada, saida] = process.argv.slice(2);
@@ -35,7 +33,6 @@ async function abrirPagina() {
   pagina.setDefaultTimeout(0);
   return {
     fazer: (arte, medidas) => pagina.evaluate(([a, m]) => window.fazer(a, m), [arte.toString("base64"), medidas]),
-    fazerEmpresa: (dados, logo, arte) => pagina.evaluate((v) => window.fazerEmpresa(...v), [dados, logo.toString("base64"), arte?.toString("base64")]),
     fechar: async () => { await navegador.close(); servidor.close(); },
   };
 }
@@ -69,24 +66,9 @@ async function baixar(caminho) {
   if (!r.ok) throw new Error(`${caminho}: ${r.status}`);
   return Buffer.from(await r.arrayBuffer());
 }
-/** Modelos da página de empresas: só duas fotos, uma de cada lado. Leva segundos. */
-async function acabarEmpresas(modelos) {
-  const pagina = await abrirPagina();
-  try {
-    for (const { id, dados } of modelos) {
-      try {
-        const fotos = await pagina.fazerEmpresa(dados, await baixar(logoDoModelo(id)), dados.lado2 === "arte" ? await baixar(arquivoDaArte(dados.arteId)) : undefined);
-        if (saida) { await mkdir(saida, { recursive: true }); for (const [i, f] of fotos.entries()) await writeFile(`${saida}/${id}-${i + 1}.webp`, Buffer.from(f, "base64")); }
-        else await chamar({ acao: "concluir_empresa", id, fotos });
-        console.log(id, "modelo de empresa pronto");
-      } catch (erro) { console.error(id, erro.message); process.exitCode = 1; }
-    }
-  } finally { await pagina.fechar(); }
-}
-
 /** De plantão, uma queda de rede não pode encerrar a execução. */
 async function pendentes(vezes = 5) {
-  try { return await chamar({ acao: "pendentes", empresas: true }); }
+  try { return await chamar({ acao: "pendentes" }); }
   catch (erro) {
     if (vezes <= 1) throw erro;
     console.log("pendentes:", erro.message);
@@ -96,9 +78,7 @@ async function pendentes(vezes = 5) {
 }
 
 for (;;) {
-  const deTeste = async () => (entrada.endsWith(".json") ? { itens: [], empresas: JSON.parse(await readFile(entrada, "utf8")) } : { itens: [{ id: "teste", medidas: { largura: 230, altura: 95 } }] });
-  const { itens, esperar, empresas = [] } = entrada ? await deTeste() : await pendentes();
-  if (empresas.length) await acabarEmpresas(empresas);
+  const { itens, esperar } = entrada ? { itens: [{ id: "teste", medidas: { largura: 230, altura: 95 } }] } : await pendentes();
   console.log(itens.length ? `${itens.length} arte(s) para acabar` : "Nada para fazer.");
   if (itens.length) await acabar(itens);
   if (entrada || (!itens.length && !esperar)) break;

@@ -1,15 +1,11 @@
-// A arte da caneca com a marca do cliente, montada aqui mesmo no aparelho. Tudo medido em milímetros.
-// Lado 1: a marca e o contato, sem inteligência artificial, para a logo sair igual.
-// Lado 2: uma arte da IA (artes-prontas.js), desenhos da área, QR Code, a marca de novo ou nada. Por cima, uma frase ou o nome de cada pessoa.
+// A arte da caneca com a marca do cliente, montada aqui mesmo no aparelho, sempre em fundo branco. Tudo medido em milímetros.
+// Lado esquerdo: a logo e o contato, iguais aos enviados, com o desenho da IA em volta. Lado direito: uma das opções de LADO_2.
 
-import { ENFEITES, MAX_IDEIA, TIPOS_DE_ARTE, TRACOS, idDeArte } from "./artes-prontas.js";
-import { lerLista, nomesNoResumo } from "./nomes.js";
+import { MAX_IDEIA, idDeArte } from "./artes-prontas.js";
 import { AREAS, DESENHOS } from "./temas-empresas.js";
-import { qrcode } from "./qrcode.js";
 
 export const MEDIDAS = { largura: 230, altura: 95 };
 const MM = 300 / 25.4; // pontos por milímetro a 300 dpi
-export const ESTILOS = { limpo: "Fundo branco", faixa: "Faixa de cor", cheio: "Fundo colorido", moldura: "Moldura" };
 export const LETRAS = {
   moderna: { nome: "Moderna", familia: "Figtree", peso: 700, arquivo: "figtree", altura: 1 },
   classica: { nome: "Clássica", familia: "Playfair Display", peso: 700, arquivo: "playfair", altura: 1 },
@@ -23,43 +19,53 @@ export const LETRAS_DO_NOME = {
   manuscrita: { nome: "Manuscrita", familia: "Dancing Script", peso: 700, arquivo: "dancing", altura: 1.16 },
   ...LETRAS,
 };
-export const CORES_DO_NOME = { arte: "Da arte", marca: "Da marca", escura: "Escura" };
-export const LADO_2 = { arte: "Arte que eu imaginar", tema: "Só uma frase", contato: "O contato", qr: "QR Code", marca: "A marca de novo", nada: "Em branco" };
+/** O que pode ir no lado direito: [nome, explicação]. */
+export const LADO_2 = {
+  repetir: ["Repetir a arte da logo", "Os dois lados ficam iguais"],
+  pessoa: ["Foto e nome de um cliente ou colaborador", "A foto vira um desenho, com o nome em cima"],
+  cidade: ["Homenagear a cidade", "A IA pesquisa os lugares e a cultura de lá"],
+  frase: ["Frase", "A sua, ou uma que a IA encontra pelo tema"],
+  imagem: ["Enviar uma imagem", "A IA cria a arte a partir dela"],
+};
 export const CORES = ["#1d3557", "#0f766e", "#166534", "#c2410c", "#a61b1b", "#7c2d6b", "#6b4423", "#222222"];
 
-export const VAZIA = {
-  area: "empresa", modo: "logo", nome: "", faz: "", registro: "", telefone: "", site: "", instagram: "", tamanho: 100, semFundo: true,
-  lado2: "arte", arte: "livre", enfeite: "cafe", cidade: "", nomeDaCidade: "", traco: "aquarela", ideia: "", arteId: "", frasesDoTema: [],
-  escrita: "frase", lista: "", fraseDoNome: "", letraDoNome: "elegante", corDoNome: "arte", frase: AREAS[0].frases[0], desenho: "", qr: "whatsapp", chamada: "Fale com a gente", estilo: "faixa", cor: CORES[0], letra: "moderna",
-};
-const LIMITES = { nome: 50, faz: 60, registro: 40, telefone: 20, site: 60, instagram: 40, frase: 70, fraseDoNome: 70, nomeDaCidade: 60, chamada: 40 };
+const LIMITES = { nome: 50, faz: 60, registro: 40, telefone: 20, site: 60, instagram: 40 };
 const texto = (v, n) => (typeof v === "string" ? v.replace(/\s+/g, " ").trimStart().slice(0, n) : "");
-/** O que veio de exemplo num modelo do robô (modelos-empresas.js): o cliente troca antes de comprar. */
-const DO_EXEMPLO = ["nome", "faz", "registro", "telefone", "site", "instagram"];
-function normalizarExemplo(e) {
-  if (!idDeArte(e?.modelo)) return null;
-  return { modelo: e.modelo, logo: e.logo === true, arteId: idDeArte(e.arteId), pessoa: texto(e.pessoa, 30), ...Object.fromEntries(DO_EXEMPLO.map((k) => [k, texto(e[k], LIMITES[k])])) };
-}
-/** Se o campo ainda está com o dado inventado do modelo. */
-export const ehExemplo = (d, campo) => Boolean(d.exemplo && d[campo].trim() && d[campo].trim() === d.exemplo[campo].trim());
 export const areaDe = (d) => AREAS.find((a) => a.id === d.area) ?? AREAS[0];
 
+/** Cada lado guarda a arte dele: `arteId` é a escolhida; `feitas`, as já criadas; `texto` e `autor`, o que a IA sugeriu escrever. */
+const MAX_FEITAS = 8;
+const lerFrases = (v) => (Array.isArray(v) ? v : []).map((f) => ({ texto: texto(f?.texto, 90), autor: texto(f?.autor, 40) })).filter((f) => f.texto).slice(0, 5);
+function lerArte(v) {
+  const feitas = (Array.isArray(v?.feitas) ? v.feitas : []).filter((f) => idDeArte(f?.id)).slice(0, MAX_FEITAS).map((f) => ({ id: f.id, texto: texto(f.texto, 90), autor: texto(f.autor, 40), frases: lerFrases(f.frases) }));
+  return { arteId: feitas.some((f) => f.id === v?.arteId) ? v.arteId : "", feitas, texto: texto(v?.texto, 90), autor: texto(v?.autor, 40), pedido: typeof v?.pedido === "string" ? v.pedido.slice(0, MAX_IDEIA) : "" };
+}
 /** O que veio guardado do aparelho pode ser antigo ou estar estragado: só passa o que tem o formato certo. */
 export function normalizarMarca(v) {
-  const d = v && typeof v === "object" ? v : {}, um = (valor, lista, padrao) => (Object.hasOwn(lista, valor ?? "") ? valor : padrao);
-  const area = AREAS.find((a) => a.id === d.area) ?? AREAS[0];
+  const d = v && typeof v === "object" ? v : {}, um = (valor, lista, padrao) => (Object.hasOwn(lista, typeof valor === "string" ? valor : "") ? valor : padrao);
+  const lado = (k) => (d[k] && typeof d[k] === "object" ? d[k] : {});
   return {
-    ...Object.fromEntries(Object.entries(LIMITES).map(([k, n]) => [k, texto(d[k] ?? VAZIA[k], n)])),
-    area: area.id, modo: d.modo === "nome" ? "nome" : "logo", semFundo: d.semFundo !== false, tamanho: Number.isFinite(d.tamanho) ? Math.min(130, Math.max(50, d.tamanho)) : 100,
-    lado2: um(d.lado2, LADO_2, "arte"),
-    arte: um(d.arte, TIPOS_DE_ARTE, "livre"), enfeite: um(d.enfeite, ENFEITES, "cafe"), traco: um(d.traco, TRACOS, "aquarela"), cidade: /^[a-z]{2}(-[a-z0-9]+)+$/.test(d.cidade ?? "") ? d.cidade : "",
-    ideia: typeof d.ideia === "string" ? d.ideia.slice(0, MAX_IDEIA) : "", arteId: idDeArte(d.arteId), frasesDoTema: (Array.isArray(d.frasesDoTema) ? d.frasesDoTema : []).map((f) => texto(f, LIMITES.frase)).filter(Boolean).slice(0, 4), lista: typeof d.lista === "string" ? d.lista.slice(0, 8000) : "",
-    // quem já tinha um rascunho de antes dos nomes continua com a frase que escreveu
-    escrita: d.escrita === "nomes" ? "nomes" : "frase", letraDoNome: um(d.letraDoNome, LETRAS_DO_NOME, "elegante"), corDoNome: um(d.corDoNome, CORES_DO_NOME, "arte"),
-    estilo: um(d.estilo, ESTILOS, "faixa"), letra: um(d.letra, LETRAS, "moderna"),
-    cor: /^#[0-9a-f]{6}$/i.test(d.cor ?? "") ? d.cor : VAZIA.cor, desenho: area.desenhos.includes(d.desenho) ? d.desenho : area.desenhos[0], qr: ["whatsapp", "site", "instagram"].includes(d.qr) ? d.qr : "whatsapp",
-    exemplo: normalizarExemplo(d.exemplo),
+    ...Object.fromEntries(Object.entries(LIMITES).map(([k, n]) => [k, d.exemplo?.[k] && d.exemplo[k] === d[k] ? "" : texto(d[k], n)])), // rascunho antigo, feito a partir de um modelo: o dado inventado sai
+    area: areaDe(d).id, modo: d.modo === "nome" ? "nome" : "logo", semFundo: d.semFundo !== false, tamanho: Number.isFinite(d.tamanho) ? Math.min(100, Math.max(50, d.tamanho)) : 100,
+    letra: um(d.letra, LETRAS, "moderna"), letraDoNome: um(d.letraDoNome, LETRAS_DO_NOME, "elegante"), cor: /^#[0-9a-f]{6}$/i.test(d.cor ?? "") ? d.cor : CORES[0],
+    lado2: um(d.lado2, LADO_2, ""),
+    marca: { ...lerArte(lado("marca")), semArte: lado("marca").semArte === true }, // `semArte`: a IA falhou, e a logo pode ir sozinha
+    pessoa: { ...lerArte(lado("pessoa")), nome: texto(lado("pessoa").nome, 30) },
+    cidade: { ...lerArte(lado("cidade")), uf: /^[A-Z]{2}$/.test(lado("cidade").uf ?? "") ? lado("cidade").uf : "", cidade: texto(lado("cidade").cidade, 50) },
+    frase: { ...lerArte(lado("frase")), frase: texto(lado("frase").frase, 90), tema: texto(lado("frase").tema, 160) },
+    imagem: lerArte(lado("imagem")),
   };
+}
+/** Guarda uma arte nova no lado dela e já a escolhe. */
+export const comArte = (lado, nova) => ({ ...lado, arteId: nova.id, texto: nova.texto, autor: nova.autor, feitas: [nova, ...lado.feitas].slice(0, MAX_FEITAS) });
+
+/** O que vai escrito no lado direito: { nome, cargo } (o grande e o miúdo) ou null. */
+export function textoDoLado2(d) {
+  const lado = d[d.lado2] ?? {}, [nome, cargo] = {
+    pessoa: () => [lado.nome, lado.texto], cidade: () => [lado.cidade, lado.texto], imagem: () => [lado.texto, ""],
+    frase: () => (lado.frase.trim() ? [lado.frase, ""] : [lado.texto, lado.autor]),
+  }[d.lado2]?.() ?? [];
+  return nome?.trim() ? { nome: nome.trim(), cargo: cargo.trim() } : null;
 }
 
 // ---------- contato ----------
@@ -67,53 +73,35 @@ export const digitos = (v) => String(v ?? "").replace(/\D/g, "").replace(/^55(?=
 export const telefoneBonito = (v) => { const n = digitos(v); return n.length === 10 || n.length === 11 ? `(${n.slice(0, 2)}) ${n.slice(2, -4)}-${n.slice(-4)}` : v.trim(); };
 export const siteLimpo = (v) => v.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
 export const instagramLimpo = (v) => v.trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, "").replace(/^@+/, "").replace(/[/?].*$/, "");
-/** O endereço que o QR Code abre. "" se falta o dado. */
-export function enderecoDoQr(d) {
-  if (d.qr === "whatsapp") return /^[1-9]\d{9,10}$/.test(digitos(d.telefone)) ? `https://wa.me/55${digitos(d.telefone)}` : "";
-  if (d.qr === "site") return /^[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(siteLimpo(d.site)) ? `https://${siteLimpo(d.site)}` : "";
-  return /^[\w.]{2,30}$/.test(instagramLimpo(d.instagram)) ? `https://www.instagram.com/${instagramLimpo(d.instagram)}` : "";
-}
 const contatos = (d) => [d.telefone.trim() && ["whatsapp-logo", telefoneBonito(d.telefone)], d.site.trim() && ["globe", siteLimpo(d.site)], d.instagram.trim() && ["instagram-logo", `@${instagramLimpo(d.instagram)}`]].filter(Boolean);
 
-/** O contato fica no lado 1, ou só no lado 2 quando a pessoa escolhe assim. */
-const contatosDaMarca = (d) => (d.lado2 === "contato" ? [] : contatos(d));
-
-/** Se cada caneca sai com o nome de uma pessoa. */
-export const comNomes = (d) => d.escrita === "nomes" && (d.lado2 === "arte" || d.lado2 === "tema");
-
 /** O que falta para a caneca poder ir para o carrinho: { campo, erro } ou null. */
-export function oQueFalta(d, temLogo, temArte = true) {
-  if (d.modo === "logo" && !temLogo) return { campo: "logo", erro: "Envie a sua logo ou escolha “Escrever o nome”." };
+export function oQueFalta(d, temLogo) {
+  if (d.modo === "logo" && !temLogo) return { campo: "logo", erro: "Envie a sua logo." };
   if (d.modo === "nome" && !d.nome.trim()) return { campo: "nome", erro: "Escreva o nome da empresa ou o seu." };
-  const deExemplo = Object.entries({ nome: "o nome", registro: "o registro", telefone: "o telefone", site: "o site", instagram: "o Instagram" }).find(([k]) => ehExemplo(d, k));
-  if (deExemplo) return { campo: deExemplo[0], erro: `Troque ${deExemplo[1]} do exemplo pelo seu, ou apague.` };
-  if (/^0{8,}$/.test(digitos(d.telefone))) return { campo: "telefone", erro: "Escreva o seu telefone, ou apague." };
-  if (d.lado2 === "contato" && !contatos(d).length) return { campo: "telefone", erro: "Escreva pelo menos um contato: WhatsApp, site ou Instagram." };
-  if (d.lado2 === "qr" && !enderecoDoQr(d)) {
-    const [campo, erro] = { whatsapp: ["telefone", "Escreva o WhatsApp com o DDD para o QR Code funcionar."], site: ["site", "Escreva o site para o QR Code funcionar, como suaempresa.com.br."], instagram: ["instagram", "Escreva o seu Instagram para o QR Code funcionar."] }[d.qr];
-    return { campo, erro };
-  }
-  if (d.lado2 === "arte" && !temArte) return { campo: "ideia", erro: "Escreva como você imagina a arte do lado 2 e toque em “Criar a arte”." };
-  if (comNomes(d) && !lerLista(d.lista).length) return { campo: "lista", erro: "Escreva os nomes, um em cada linha." };
-  if (d.lado2 === "arte" && d.arte === "enfeite" && !comNomes(d) && !d.frase.trim()) return { campo: "frase", erro: "Escreva a frase que vai no meio do enfeite." };
+  if (!d.marca.arteId && !d.marca.semArte) return { campo: "criar_marca", erro: "Toque em “Gerar a arte” para criar o lado esquerdo." };
+  if (!d.lado2) return { campo: "lado2", erro: "Escolha o que vai no lado direito." };
+  if (d.lado2 === "pessoa" && !d.pessoa.nome.trim()) return { campo: "pessoa_nome", erro: "Escreva o nome da pessoa." };
+  if (d.lado2 !== "repetir" && !d[d.lado2].arteId) return { campo: `criar_${d.lado2}`, erro: "Toque em “Gerar a arte” para criar o lado direito." };
+  if (d.lado2 === "frase" && !textoDoLado2(d)) return { campo: "frase", erro: "Escreva a frase." };
   return null;
 }
 
 /** As linhas que aparecem no carrinho, no pedido e na oficina. */
 export function resumoDaMarca(d) {
-  const lado1 = [d.modo === "logo" && "logo enviada", d.nome.trim(), d.faz.trim(), d.registro.trim(), ...contatosDaMarca(d).map(([, t]) => t)].filter(Boolean).join(", ");
-  const daArte = { cidade: `arte de ${d.nomeDaCidade}`, area: `arte de ${areaDe(d).nome.toLowerCase()}`, enfeite: `enfeite: ${ENFEITES[d.enfeite].toLowerCase()}`, livre: `arte da ideia “${d.ideia.trim().slice(0, 200)}”` }[d.arte];
-  if (comNomes(d)) return [`Lado 1: ${lado1}`, `Lado 2: ${d.lado2 === "arte" ? daArte : `desenho de ${areaDe(d).nome.toLowerCase()}`}, com um nome em cada caneca${d.fraseDoNome.trim() ? ` e “${d.fraseDoNome.trim()}”` : ""}`, ...nomesNoResumo(lerLista(d.lista))];
-  const lado2 = { arte: `${daArte}${d.frase.trim() ? `, “${d.frase.trim()}”` : ""}`, tema: d.frase.trim() ? `“${d.frase.trim()}”` : `desenho de ${areaDe(d).nome.toLowerCase()}`, qr: `QR Code para ${enderecoDoQr(d).replace(/^https:\/\/(www\.)?/, "")}`, contato: `o contato${d.chamada.trim() ? `, “${d.chamada.trim()}”` : ""}: ${contatos(d).map(([, t]) => t).join(", ")}`, marca: "a mesma marca", nada: "em branco" }[d.lado2];
-  return [`Lado 1: ${lado1}`, `Lado 2: ${lado2}`];
+  const entre = (t) => (t.trim() ? `“${t.replace(/\s+/g, " ").trim().slice(0, 200)}”` : ""), junto = (...partes) => partes.filter(Boolean).join(", "), escrito = textoDoLado2(d);
+  const lado2 = {
+    repetir: () => "igual ao esquerdo", pessoa: () => junto(`desenho da foto de ${d.pessoa.nome.trim()}`, entre(d.pessoa.texto), d.pessoa.pedido.trim() && `pedido: ${entre(d.pessoa.pedido)}`),
+    cidade: () => junto(`homenagem a ${d.cidade.cidade}, ${d.cidade.uf}`, entre(d.cidade.texto), d.cidade.pedido.trim() && `destaque: ${entre(d.cidade.pedido)}`),
+    frase: () => junto(entre(escrito?.nome ?? ""), escrito?.cargo), imagem: () => junto("arte da imagem enviada", entre(d.imagem.texto), d.imagem.pedido.trim() && `pedido: ${entre(d.imagem.pedido)}`),
+  }[d.lado2]?.() ?? "em branco";
+  return [`Lado esquerdo: ${junto(d.modo === "logo" && "logo enviada", d.nome.trim(), d.faz.trim(), d.registro.trim(), ...contatos(d).map(([, t]) => t))}`, `Lado direito: ${lado2}`];
 }
 
 // ---------- cores ----------
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const luz = (hex) => { const [r, g, b] = rgb(hex).map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 export const contraste = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-/** A letra por cima da cor. */
-export const letraSobre = (cor) => (contraste(cor, "#ffffff") >= 3 ? "#ffffff" : "#1b1b1b");
 /** A mesma cor, escurecida até dar para ler no branco. */
 const paraLer = (cor) => { let c = cor; while (contraste(c, "#ffffff") < 3.6) c = `#${rgb(c).map((v) => Math.floor(v * 0.92).toString(16).padStart(2, "0")).join("")}`; return c; };
 /** A cor como letra no branco: se for clara demais para ler, sai escura. */
@@ -270,8 +258,6 @@ function empilhar(blocos, cx, topo, altura) {
   for (const b of blocos) { b.desenhar(cx, y); y += b.altura + b.depois; }
 }
 
-const LARGURA_DO_LADO = 82, FAIXA = 22;
-
 // ---------- a arte da IA e o nome por cima ----------
 const CELULA = 8; // pixels
 /**
@@ -327,27 +313,6 @@ export function escreverNome(ctx, lugar, { nome, cargo = "" }, avisos = new Set(
   empilhar([grande, ...embaixo], x + w / 2, y, h);
 }
 
-/** Onde a arte da IA cabe em cada fundo. */
-function espacoDaArte(d, cx) {
-  const [w, y, h] = { limpo: [106, 5, 85], faixa: [106, 5, MEDIDAS.altura - FAIXA - 8], moldura: [88, 11, MEDIDAS.altura - 22], cheio: [98, 9, MEDIDAS.altura - 18] }[d.estilo];
-  return { x: cx - w / 2, y, w, h };
-}
-
-/** Desenha a arte e devolve o lugar do nome, que é o mesmo para todas as pessoas. */
-function ladoDaArte(ctx, d, arte, cx) {
-  const e = espacoDaArte(d, cx), temTexto = comNomes(d) || Boolean(d.frase.trim());
-  if (d.estilo === "cheio") { ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.roundRect(e.x - 4, e.y - 4, e.w + 8, e.h + 8, 5); ctx.fill(); }
-  const cor = { arte: paraLer(arte?.cor ?? "#222222"), marca: noBranco(d.cor), escura: "#222222" }[d.corDoNome];
-  const estilo = { letra: d.letraDoNome, letra2: d.letra, cor, cor2: "#333333", frase: comNomes(d) ? d.fraseDoNome.trim() : "" };
-  if (!arte) return { x: e.x + 8, y: e.y + e.h / 4, w: e.w - 16, h: e.h / 2, ...estilo };
-  const { imagem, meio } = arte, acima = temTexto && !meio ? Math.min(24, e.h * 0.29) : 0; // sem vazio no meio, o texto vai por cima do desenho
-  const k = Math.min(e.w / imagem.width, (e.h - acima) / imagem.height), w = imagem.width * k, h = imagem.height * k;
-  const x = cx - w / 2, y = e.y + (e.h - acima - h) / 2 + acima;
-  ctx.drawImage(imagem, x, y, w, h);
-  if (!meio) return { x: cx - Math.min(e.w, 90) / 2, y: y - acima, w: Math.min(e.w, 90), h: acima - 1.5, ...estilo };
-  return { x: x + meio.x * w + 2.5, y: y + meio.y * h + 1.5, w: meio.w * w - 5, h: meio.h * h - 3, ...estilo };
-}
-
 /** A arte de uma pessoa do lote, a partir da arte sem nome que veio no pedido. Devolve um JPEG. */
 export async function arteComNome(base, lugar, pessoa, medidas = MEDIDAS) {
   const [bitmap] = await Promise.all([createImageBitmap(base), carregarLetra(lugar.letra), carregarLetra(lugar.letra2)]);
@@ -360,111 +325,69 @@ export async function arteComNome(base, lugar, pessoa, medidas = MEDIDAS) {
   return new Promise((ok, falha) => c.toBlob((b) => (b ? ok(b) : falha(new Error("Não consegui escrever o nome na arte. Tente de novo."))), "image/jpeg", 0.95));
 }
 
-function ladoDaMarca(ctx, d, logo, cx, avisos) {
-  const letra = LETRAS[d.letra], cheio = d.estilo === "cheio", naFaixa = d.estilo === "faixa";
-  const cor = cheio ? letraSobre(d.cor) : noBranco(d.cor), suave = cheio ? cor : "#333333";
-  const altura = MEDIDAS.altura - (naFaixa ? FAIXA : 0), util = altura - (d.estilo === "moldura" ? 26 : naFaixa ? 14 : 20), largura = d.estilo === "moldura" ? LARGURA_DO_LADO - 6 : LARGURA_DO_LADO;
-  const lista = contatosDaMarca(d), textos = [], comLogo = d.modo === "logo" && logo;
-  if (d.nome.trim()) textos.push(blocoDeTexto(ctx, d.nome, letra, comLogo ? { tamanho: 9, menor: 5, largura, maximo: 1, depois: 1.2 } : { tamanho: 17, menor: 7, largura, maximo: 2, depois: 2 }, cor, avisos));
-  if (d.faz.trim()) textos.push(blocoDeTexto(ctx, d.faz, letra, { tamanho: 5.6, menor: 3.6, largura, maximo: 2, depois: 1 }, suave, avisos));
-  if (d.registro.trim()) textos.push(blocoDeTexto(ctx, d.registro, letra, { tamanho: 4.6, menor: 3.4, largura, depois: 1 }, suave, avisos));
-  if (!naFaixa && lista.length) {
-    if (textos.length) textos.at(-1).depois = 3.4;
-    textos.push(...lista.map((c) => blocoDeContato(ctx, c, letra, suave, largura, avisos)));
+const ESPACO = { w: 106, y: 5, h: 85 }; // onde a arte da IA cabe, em cada lado
+/** Desenha a arte e devolve o lugar vazio dela: no meio ou, com `acima`, por cima. Sem arte, o lado inteiro. */
+function porArte(ctx, arte, cx, acima = 0) {
+  const e = { ...ESPACO, x: cx - ESPACO.w / 2 };
+  if (!arte) return { x: e.x + 8, y: e.y + 2, w: e.w - 16, h: e.h - 4, meio: false };
+  const { imagem, meio } = arte, topo = meio ? 0 : acima;
+  const k = Math.min(e.w / imagem.width, (e.h - topo) / imagem.height), w = imagem.width * k, h = imagem.height * k, x = cx - w / 2, y = e.y + (e.h - topo - h) / 2 + topo;
+  ctx.drawImage(imagem, x, y, w, h);
+  if (meio) return { x: x + meio.x * w, y: y + meio.y * h, w: meio.w * w, h: meio.h * h, meio: true };
+  return topo ? { x: cx - 45, y: y - topo, w: 90, h: topo - 1.5, meio: false } : null;
+}
+
+/** A logo e os dados, no lugar que o desenho deixou. Se não couber folgado, tudo diminui junto. */
+function ladoDaMarca(ctx, d, logo, arte, cx, avisos) {
+  let lugar = porArte(ctx, arte, cx);
+  if (!lugar) { // o desenho invadiu o meio: abre um espaço branco para a logo não ficar por cima dele
+    lugar = { x: cx - 34, y: ESPACO.y + ESPACO.h / 2 - 27, w: 68, h: 54, meio: true };
+    ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.roundRect(lugar.x, lugar.y, lugar.w, lugar.h, 6); ctx.fill();
   }
+  if (lugar.meio) lugar = { x: lugar.x + 2, y: lugar.y + 2, w: lugar.w - 4, h: lugar.h - 4 };
+  const letra = LETRAS[d.letra], cor = noBranco(d.cor), lista = contatos(d), comLogo = d.modo === "logo" && logo;
+  const montar = (k) => {
+    const avisos = new Set(), largura = Math.min(84, lugar.w / k), altura = lugar.h / k, textos = [];
+    if (d.nome.trim()) textos.push(blocoDeTexto(ctx, d.nome, letra, comLogo ? { tamanho: 9, menor: 5, largura, maximo: 1, depois: 1.2 } : { tamanho: 17, menor: 7, largura, maximo: 2, depois: 2, equilibrar: true }, cor, avisos));
+    if (d.faz.trim()) textos.push(blocoDeTexto(ctx, d.faz, letra, { tamanho: 5.6, menor: 3.6, largura, maximo: 2, depois: 1, equilibrar: true }, "#333333", avisos));
+    if (d.registro.trim()) textos.push(blocoDeTexto(ctx, d.registro, letra, { tamanho: 4.6, menor: 3.4, largura, depois: 1 }, "#333333", avisos));
+    if (lista.length && textos.length) textos.at(-1).depois = 3.4;
+    textos.push(...lista.map((c) => blocoDeContato(ctx, c, letra, "#333333", largura, avisos)));
+    return { k, largura, altura, textos, avisos, ocupado: textos.reduce((s, b) => s + b.altura + b.depois, 0) };
+  };
+  let m = montar(1);
+  while (m.k > 0.55 && m.ocupado + (comLogo ? Math.max(30, m.altura * 0.42) : 0) > m.altura) m = montar(m.k - 0.05);
+  const { k, largura, altura, textos, ocupado } = m;
+  m.avisos.forEach((a) => avisos.add(a));
   if (comLogo) {
-    const ocupado = textos.reduce((s, b) => s + b.altura + b.depois, 0), folga = cheio ? 8 : 0;
-    const k = Math.min(largura / logo.width, Math.max(16, Math.min(textos.length ? 50 : 60, util - ocupado - 4)) / logo.height) * (d.tamanho / 100), teto = Math.min(k, (largura - folga) / logo.width, Math.max(16, util - ocupado - 4 - folga) / logo.height);
-    const w = logo.width * teto, h = logo.height * teto;
-    if (logo.width / (w / 25.4) < 110) avisos.add("Esta logo é pequena e pode sair borrada na caneca. Se tiver, mande uma maior.");
-    textos.unshift({ altura: h + folga, depois: 4, desenhar: (x, y) => {
-      if (cheio) { ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.roundRect(x - w / 2 - folga / 2, y, w + folga, h + folga, 3); ctx.fill(); } // a logo fica sempre no branco, para as cores dela não sumirem
-      ctx.drawImage(logo, x - w / 2, y + folga / 2, w, h);
-    } });
+    const sobra = Math.max(14, Math.min(textos.length ? 50 : 64, altura - ocupado - (textos.length ? 3 : 0))), t = Math.min(largura / logo.width, sobra / logo.height) * (d.tamanho / 100), w = logo.width * t, h = logo.height * t;
+    if (logo.width / ((w * k) / 25.4) < 110) avisos.add("Esta logo é pequena e pode sair borrada na caneca. Se tiver, mande uma maior.");
+    textos.unshift({ altura: h, depois: 3, desenhar: (x, y) => ctx.drawImage(logo, x - w / 2, y, w, h) });
   }
-  empilhar(textos, cx, 0, altura);
-  if (naFaixa && lista.length) {
-    const cor2 = letraSobre(d.cor), tamanho = lista.length > 2 ? 4 : 5.4;
-    empilhar(lista.map((c) => blocoDeContato(ctx, c, letra, cor2, largura, avisos, tamanho)), cx, MEDIDAS.altura - FAIXA, FAIXA - 2);
-  }
-}
-
-function ladoDoTema(ctx, d, cx, avisos) {
-  const letra = LETRAS[d.letra], area = areaDe(d), cheio = d.estilo === "cheio", naFaixa = d.estilo === "faixa", cor = cheio ? letraSobre(d.cor) : noBranco(d.cor);
-  const altura = MEDIDAS.altura - (naFaixa ? FAIXA : 0), largura = LARGURA_DO_LADO - (d.estilo === "moldura" ? 6 : 0);
-  // desenhos pequenos e claros em volta, sempre nos mesmos lugares
   ctx.save();
-  ctx.globalAlpha = 0.14;
-  const lugares = [[-44, 0.10], [-24, 0.05], [22, 0.05], [42, 0.12], [-46, 0.44], [45, 0.46], [-43, 0.80], [-22, 0.87], [23, 0.87], [43, 0.80]];
-  lugares.forEach(([dx, y], i) => icone(ctx, area.desenhos[(area.desenhos.indexOf(d.desenho) + 1 + i) % area.desenhos.length], cx + dx * (d.estilo === "moldura" ? 0.86 : 1) - 5.5, (d.estilo === "moldura" ? 5 : 1) + y * (altura - (d.estilo === "moldura" ? 14 : 6)), 11, cor, ((i * 37) % 50 - 25) * Math.PI / 180));
+  ctx.translate(lugar.x + lugar.w / 2, lugar.y);
+  ctx.scale(k, k);
+  empilhar(textos, 0, 0, altura);
   ctx.restore();
-  if (comNomes(d)) { // o desenho fica parado em cima, e o nome muda embaixo
-    icone(ctx, d.desenho, cx - 13, altura * 0.12, 26, cor);
-    const topo = altura * 0.12 + 29, corDele = d.corDoNome === "escura" && !cheio ? "#222222" : cor;
-    return { x: cx - largura / 2, y: topo, w: largura, h: altura * 0.94 - topo, letra: d.letraDoNome, letra2: d.letra, cor: corDele, cor2: cheio ? cor : "#333333", frase: d.fraseDoNome.trim() };
-  }
-  const lado = d.frase.trim() ? 27 : 44, blocos = [{ altura: lado, depois: 3, desenhar: (x, y) => icone(ctx, d.desenho, x - lado / 2, y, lado, cor) }];
-  if (d.frase.trim()) blocos.push(blocoDeTexto(ctx, d.frase, letra, { tamanho: 10, menor: 5, largura: largura - 12, maximo: 3 }, cheio ? cor : "#222222", avisos));
-  empilhar(blocos, cx, 0, altura);
 }
 
-/** O contato grande, para achar sem procurar. */
-function ladoDoContato(ctx, d, cx, avisos) {
-  const letra = LETRAS[d.letra], cheio = d.estilo === "cheio", cor = cheio ? letraSobre(d.cor) : noBranco(d.cor), suave = cheio ? cor : "#222222";
-  const altura = MEDIDAS.altura - (d.estilo === "faixa" ? FAIXA : 0), largura = LARGURA_DO_LADO - (d.estilo === "moldura" ? 6 : 0), lista = contatos(d);
-  const montar = (comDesenho, tamanho) => [
-    comDesenho && { altura: 15, depois: 2, desenhar: (x, y) => icone(ctx, d.desenho, x - 7.5, y, 15, cor) },
-    d.chamada.trim() && blocoDeTexto(ctx, d.chamada, letra, { tamanho: tamanho + 3, menor: 5, largura, maximo: 2, depois: 2.4, equilibrar: true }, cor, avisos),
-    { altura: 0.8, depois: 3.6, desenhar: (x, y) => { ctx.fillStyle = cor; ctx.beginPath(); ctx.roundRect(x - 9, y, 18, 0.8, 0.4); ctx.fill(); } },
-    ...lista.map((c) => ({ ...blocoDeContato(ctx, c, letra, suave, largura, avisos, tamanho), depois: 1 })),
-  ].filter(Boolean);
-  // se não couber folgado, sai o desenho e depois a letra diminui
-  const cabe = (blocos) => blocos.reduce((s, b) => s + b.altura + b.depois, 0) <= altura - (d.estilo === "moldura" ? 26 : 12);
-  const blocos = [[true, 7], [true, 6.2], [false, 7], [false, 6.2]].map((v) => montar(...v)).find(cabe) ?? montar(false, 5.4);
-  empilhar(blocos, cx, 0, altura);
+/** O desenho da opção escolhida, com o nome ou a frase por cima. */
+function ladoDaOpcao(ctx, d, arte, cx, avisos) {
+  const escrito = textoDoLado2(d), l = porArte(ctx, arte, cx, escrito ? Math.min(24, ESPACO.h * 0.29) : 0);
+  if (!escrito || !l) return;
+  const lugar = l.meio ? { x: l.x + 2.5, y: l.y + 1.5, w: l.w - 5, h: l.h - 3 } : l;
+  escreverNome(ctx, { ...lugar, letra: d.letraDoNome, letra2: d.letra, cor: paraLer(arte?.cor ?? "#222222"), cor2: "#333333" }, escrito, avisos);
 }
 
-function ladoDoQr(ctx, d, cx, avisos) {
-  const letra = LETRAS[d.letra], cheio = d.estilo === "cheio", altura = MEDIDAS.altura - (d.estilo === "faixa" ? FAIXA : 0), campo = d.qr === "whatsapp" ? "telefone" : d.qr;
-  const endereco = ehExemplo(d, campo) ? "https://www.canecafacil.com.br" : enderecoDoQr(d); // o endereço do exemplo é inventado: enquanto isso, abre a loja
-  const lado = 40, chamada = { whatsapp: "Chame no WhatsApp", site: "Visite o nosso site", instagram: "Siga no Instagram" }[d.qr];
-  empilhar([blocoDeTexto(ctx, chamada, letra, { tamanho: 7, menor: 5, largura: LARGURA_DO_LADO - 8, depois: 3 }, cheio ? letraSobre(d.cor) : noBranco(d.cor), avisos),
-    { altura: lado, depois: 0, desenhar: (x, y) => {
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath(); ctx.roundRect(x - lado / 2, y, lado, lado, 2); ctx.fill();
-      if (!endereco) { ctx.strokeStyle = "#999999"; ctx.lineWidth = 0.4; ctx.setLineDash([2, 1.5]); ctx.stroke(); ctx.setLineDash([]); icone(ctx, "scan", x - 10, y + 10, 20, "#999999"); return; }
-      const qr = qrcode(0, "M"); // corrige até 15% de falha na impressão
-      qr.addData(endereco);
-      qr.make();
-      const n = qr.getModuleCount(), m = lado / (n + 8); // 4 quadrinhos de borda, como manda o padrão
-      ctx.fillStyle = "#000000"; // preto no branco, para todo celular ler
-      for (let l = 0; l < n; l++) for (let c = 0; c < n; c++) if (qr.isDark(l, c)) ctx.fillRect(x - lado / 2 + (c + 4) * m, y + (l + 4) * m, m * 1.03, m * 1.03);
-    } }], cx, 0, altura);
-}
-
-/**
- * Desenha a arte inteira. `escala` 1 é a de impressão (300 dpi). `arte`: a da IA, já preparada. `pessoa`: { nome, cargo }; sem ela, o lote sai sem nome.
- * Devolve { canvas, avisos, lugar }; `lugar` é onde entra o nome, ou null se a caneca não leva nome.
- */
-export function desenharMarca(d, logo, escala = 1, { arte = null, pessoa = null } = {}) {
+/** Desenha a arte inteira. `escala` 1 é a de impressão (300 dpi). `artes`: { marca, lado2 }, as da IA já preparadas. Devolve { canvas, avisos }. */
+export function desenharMarca(d, logo, escala = 1, artes = {}) {
   const { largura, altura } = MEDIDAS, c = tela(Math.round(largura * MM * escala), Math.round(altura * MM * escala)), ctx = c.getContext("2d"), avisos = new Set();
   ctx.scale(c.width / largura, c.height / altura);
   ctx.imageSmoothingQuality = "high";
-  ctx.fillStyle = d.estilo === "cheio" ? d.cor : "#ffffff";
+  ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, largura, altura);
-  if (d.estilo === "faixa") { ctx.fillStyle = d.cor; ctx.fillRect(0, altura - FAIXA, largura, FAIXA); }
-  const meios = [largura / 4, (largura * 3) / 4];
-  ladoDaMarca(ctx, d, logo, meios[0], avisos);
-  if (d.lado2 === "marca") ladoDaMarca(ctx, d, logo, meios[1], avisos);
-  let lugar = null;
-  if (d.lado2 === "arte") lugar = ladoDaArte(ctx, d, arte, meios[1]);
-  if (d.lado2 === "tema") lugar = ladoDoTema(ctx, d, meios[1], avisos) ?? null;
-  if (comNomes(d)) { if (pessoa) escreverNome(ctx, lugar, pessoa); } else if (lugar && d.frase.trim()) escreverNome(ctx, lugar, { nome: d.frase }, avisos);
-  if (d.lado2 === "contato") ladoDoContato(ctx, d, meios[1], avisos);
-  if (d.lado2 === "qr") ladoDoQr(ctx, d, meios[1], avisos);
-  if (d.estilo === "moldura") for (const [i, x] of meios.entries()) if (!i || d.lado2 !== "nada") {
-    ctx.strokeStyle = d.cor;
-    for (const [fora, grossura] of [[0, 1.1], [2.2, 0.4]]) { ctx.lineWidth = grossura; ctx.beginPath(); ctx.roundRect(x - 49 + fora, 6 + fora, 98 - 2 * fora, altura - 12 - 2 * fora, 4); ctx.stroke(); }
-  }
-  return { canvas: c, avisos: [...avisos], lugar: comNomes(d) ? lugar : null };
+  ladoDaMarca(ctx, d, logo, artes.marca, largura / 4, avisos);
+  if (d.lado2 === "repetir") ladoDaMarca(ctx, d, logo, artes.marca, (largura * 3) / 4, avisos);
+  else if (d.lado2) ladoDaOpcao(ctx, d, artes.lado2, (largura * 3) / 4, avisos);
+  return { canvas: c, avisos: [...avisos] };
 }

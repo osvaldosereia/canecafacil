@@ -3,8 +3,7 @@
 export const INTERVALOS = [1, 2, 3, 4, 6, 12, 24]; // horas
 export const MAX_DIA = 300; // o ritmo cria até 72 por dia; a folga é para o botão de criar agora
 
-export const MAX_EMPRESAS = 12; // modelos para empresas por dia, além das outras artes
-export const OPCOES_PADRAO = Object.freeze({ intervalo: 1, limite: MAX_DIA, empresas: 3, pedido: "", evitar: "" });
+export const OPCOES_PADRAO = Object.freeze({ intervalo: 1, limite: MAX_DIA, pedido: "", evitar: "" });
 
 const inteiro = (v, min, max, padrao) => (Number.isFinite(Number(v)) && v !== "" && v !== null ? Math.round(Math.min(max, Math.max(min, Number(v)))) : padrao);
 const texto = (v, maximo) => (typeof v === "string" ? v.trim().slice(0, maximo) : "");
@@ -14,7 +13,7 @@ export function normalizarOpcoes(o) {
   const p = OPCOES_PADRAO;
   return {
     intervalo: INTERVALOS.includes(Number(o?.intervalo)) ? Number(o.intervalo) : p.intervalo,
-    limite: inteiro(o?.limite, 1, MAX_DIA, p.limite), empresas: inteiro(o?.empresas, 0, MAX_EMPRESAS, p.empresas),
+    limite: inteiro(o?.limite, 1, MAX_DIA, p.limite),
     pedido: texto(o?.pedido, 1000), evitar: texto(o?.evitar, 500),
   };
 }
@@ -24,12 +23,6 @@ export const ACELERADO = Object.freeze({ minutos: 20, porDia: MAX_DIA });
 export const acelerado = (ate, agora = Date.now()) => Boolean(ate) && new Date(ate).getTime() > agora;
 /** De quantos em quantos minutos sai uma arte e quantas cabem no dia, agora. */
 export const ritmo = (opcoes, ate, agora) => (acelerado(ate, agora) ? ACELERADO : { minutos: opcoes.intervalo * 60, porDia: opcoes.limite });
-
-/** Quantos modelos de empresa já deveriam ter saído hoje: com 3 por dia, um depois da meia-noite, um depois das 8 e um depois das 16, no horário de Brasília. */
-export function empresasDevidas(porDia, agora = Date.now()) {
-  const minutos = ((Math.floor(agora / 60e3) - 180) % 1440 + 1440) % 1440;
-  return porDia > 0 ? Math.floor((minutos * porDia) / 1440) + 1 : 0;
-}
 
 /** Custo de cada arte criada, medido em dezembro de 2026: imagem low com inspiração anexada e a leitura dela. */
 export const DOLARES_POR_ARTE = 0.033;

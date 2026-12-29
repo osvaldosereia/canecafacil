@@ -18,12 +18,12 @@ import { avisarCliente, avisarLoja } from "../_comum/email.ts";
 import { cotar } from "../_comum/frete.ts";
 import { linksDaNota } from "../_comum/nota.ts";
 import { type Cartao, chaveDoCartao, conferirPagamento, criarCobranca, gerarPix, pagarComCartao, pixValendo, pagamentoLigado } from "../_comum/pagamento.ts";
-import { entenderTema } from "../_comum/tema.ts";
+import { entenderPedido } from "../_comum/tema.ts";
 import { lerAjustes, lerVendidas } from "../_comum/vitrine.ts";
 import { precoDe } from "../../../site/lib/vitrine.js";
 
 const MODELO_IA = "gpt-image-2.6-flare";
-const LIMITES_EMPRESAS = { conexao: 12, loja: 60 }; // artes novas para empresas por dia, além do limite de cada aparelho
+const LIMITES_EMPRESAS = { conexao: 24, loja: 120 }; // artes novas para empresas por dia, além do limite de cada aparelho
 const LIMITES = { aparelho: 3, conexao: 9, loja: 60 }; // personalizações por dia
 const LIMITES_PEDIDO = { aparelho: 5, conexao: 15, loja: 100 }; // pedidos por dia
 const MAX_BYTES_IMAGEM = 8 * 1024 * 1024;
@@ -156,31 +156,28 @@ async function personalizar(pedido: Record<string, unknown>, req: Request) {
 }
 
 // ---------- artes para empresas ----------
-/** Os modelos que o robô fez para a página de empresas (loja/modelos-empresas.js), do mais novo para o mais antigo. */
-async function modelosDeEmpresas() {
-  const linhas = await banco("caneca_facil_empresas_modelos?select=id,titulo,area:pauta->>area,formato:pauta->>formato,fotos,dados&situacao=eq.pronta&escondido_em=is.null&order=criado_em.desc&limit=120");
-  return { modelos: linhas };
-}
-
-/** O cliente escreve como imagina a arte; a IA de texto pesquisa e a de imagem desenha. */
+/** Cada lado da caneca de empresa: a IA de texto entende o pedido e a de imagem desenha. A imagem do cliente não é guardada. */
 async function criarArteDeEmpresa(pedido: Record<string, unknown>, req: Request) {
   const p = lerPedidoDeArte(pedido);
-  if (!p) throw new Erro(400, "Escreva como você imagina a arte.");
+  if (!p) throw new Erro(400, "Faltou alguma informação para criar a arte. Atualize a página e tente de novo.");
+  const imagens = lerImagens(pedido.imagens ?? [], p.imagens);
   const aparelho = "emp" + lerAparelho(pedido.aparelho);
   const limites = { [aparelho]: ARTES_POR_DIA, ["empip:" + await conexao(req)]: LIMITES_EMPRESAS.conexao, empresas: LIMITES_EMPRESAS.loja };
   const cheia = await contar(limites);
-  if (cheia) throw new Erro(429, cheia === "empresas" ? "A loja chegou ao limite de artes novas de hoje. Use a arte de um dos modelos ou volte amanhã." : "Você já criou as artes de hoje. Use uma das que já fez ou volte amanhã.");
+  if (cheia) throw new Erro(429, cheia === "empresas" ? "A loja chegou ao limite de artes novas de hoje. Volte amanhã." : "Você já criou as artes de hoje. Use uma das que já fez ou volte amanhã.");
   try {
-    const tema = await entenderTema(p).catch((erro) => {
-      console.error("[caneca-loja] tema", (erro as Error).message);
+    // a foto de uma pessoa vai só para quem desenha; a logo, só para quem descreve, para não sair redesenhada
+    const olhar = p.tipo !== "pessoa" && imagens.length ? (pedido.imagens as string[])[0] : null;
+    const resposta = await entenderPedido(p, olhar).catch((erro) => {
+      console.error("[caneca-loja] pedido de arte", (erro as Error).message);
       throw new Erro(502, "Não consegui entender o pedido agora, e a tentativa não foi gasta. Tente de novo.");
     });
-    if (tema.recusar) throw new Erro(400, "Não podemos desenhar isso. Escreva outra ideia.");
-    const imagem = await desenhar(promptDaArte({ tipo: "tema", chave: "", traco: p.traco }, tema), PIXELS.tamanho, [], 85_000); // com a pesquisa, fica abaixo dos 150 s que a função pode levar
+    if (resposta.recusar) throw new Erro(400, "Não podemos desenhar isso. Mude o pedido.");
+    const imagem = await desenhar(promptDaArte(p, resposta), PIXELS.tamanho, p.tipo === "marca" ? [] : imagens, 85_000); // com a pesquisa, fica abaixo dos 150 s que a função pode levar
     const id = crypto.randomUUID();
     await guardarPublico(arquivoDaArte(id), Uint8Array.from(atob(imagem), (c) => c.charCodeAt(0)));
-    await banco("caneca_facil_empresas_artes", { id, tipo: "livre", chave: null, traco: p.traco });
-    return { arte: { id, traco: p.traco, frases: tema.frases, aviso: tema.aviso } };
+    await banco("caneca_facil_empresas_artes", { id, tipo: p.tipo, chave: null, traco: resposta.traco });
+    return { arte: { id, texto: resposta.escrito, frases: p.frase ? [] : resposta.frases, aviso: resposta.aviso } };
   } catch (erro) {
     await contar(limites, -1).catch(() => {});
     throw erro;
@@ -453,7 +450,6 @@ atender({
   modelos: mostrarLoja,
   restantes: async (pedido) => ({ restantes: await restantes(lerAparelho(pedido.aparelho)) }),
   personalizar,
-  modelos_de_empresas: modelosDeEmpresas,
   arte_de_empresa: criarArteDeEmpresa,
   frete: verFrete,
   pedir: fazerPedido,

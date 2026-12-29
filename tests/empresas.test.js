@@ -1,55 +1,58 @@
-// As listas das canecas de empresas: nomes colados, cidades e pedidos de arte.
+// As canecas de empresas no servidor: o que a tela pede e o que vai para a IA.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AREAS } from "../loja/temas-empresas.js";
-import { ENFEITES, TRACOS, lerPedidoDeArte } from "../loja/artes-prontas.js";
-import { contarNomes, lerLista, nomesCortados, nomesNoResumo, normalizarNomes } from "../loja/nomes.js";
-import { chaveDoTema, lerTema, perguntaDoTema, promptDaArte } from "../supabase/functions/caneca-loja/artes.js";
+import { ESTADOS, cidadesDe } from "../loja/cidades.js";
+import { TIPOS_DE_ARTE, lerPedidoDeArte } from "../loja/artes-prontas.js";
+import { normalizarNomes } from "../loja/nomes.js";
+import { TRACOS, chaveDaCidade, lerResposta, perguntaDaArte, promptDaArte } from "../supabase/functions/caneca-loja/artes.js";
 
-const so = (escrito) => lerLista(escrito).map((p) => [p.nome, p.cargo, p.qtd]);
+const BONS = {
+  marca: { nome: "Doce da Lia", area: "alimentacao", faz: "Bolos", imagens: ["x"] }, pessoa: { pedido: "de uniforme azul", imagens: ["x"] },
+  cidade: { cidade: "Cuiabá, MT" }, frase: { tema: "coragem" }, imagem: { imagens: ["x"] },
+};
+const le = (tipo, mais) => lerPedidoDeArte({ tipo, ...BONS[tipo], ...mais });
 
-test("lista de nomes: aceita planilha, lista do WhatsApp, vírgulas e nome repetido", () => {
-  assert.deepEqual(so("Ana Paula\r\n\r\n  José  da Silva \n"), [["Ana Paula", "", 1], ["José da Silva", "", 1]]);
-  assert.deepEqual(so("Ana\tVendas\nBia; Caixa\nCaio, Dono"), [["Ana", "Vendas", 1], ["Bia", "Caixa", 1], ["Caio", "Dono", 1]]);
-  assert.deepEqual(so("Ana, Bia, Caio"), [["Ana", "", 1], ["Bia", "", 1], ["Caio", "", 1]]);
-  assert.deepEqual(so("1. Ana\n2) Bia\n- Caio\n• Duda\nAna"), [["Ana", "", 2], ["Bia", "", 1], ["Caio", "", 1], ["Duda", "", 1]]);
-  assert.deepEqual(so("  \n"), []);
-  assert.equal(nomesCortados(`${"a".repeat(31)}\nAna`), 1);
-});
-test("lista de nomes: o resumo tem todos, em linhas que o servidor aceita", () => {
-  const lista = lerLista(Array.from({ length: 99 }, (_, i) => `Pessoa Número ${i}, Cargo da pessoa`).join("\n")), linhas = nomesNoResumo(lista);
-  assert.equal(contarNomes(lista), 99);
-  assert.ok(linhas.length <= 10 || linhas.every((l) => l.length <= 400), String(linhas.length));
-  assert.ok(linhas.length <= 10, `linhas demais: ${linhas.length}`);
-  for (const p of lista) assert.ok(linhas.join(" ").includes(p.nome));
-});
 test("lote que chega ao servidor: medidas, letra e quantidade conferidas", () => {
   const lugar = { x: 140, y: 20, w: 60, h: 30, letra: "elegante", letra2: "moderna", cor: "#112233", cor2: "#333333", frase: "Oi" }, lista = [{ nome: "Ana", cargo: "", qtd: 2 }];
   assert.deepEqual(normalizarNomes({ lugar, lista, base: "x" }), { lugar, lista });
   for (const ruim of [null, {}, { lugar, lista: [] }, { lugar: { ...lugar, letra: "constructor" }, lista }, { lugar: { ...lugar, w: 1e9 }, lista }, { lugar: { ...lugar, cor: "red" }, lista }, { lugar, lista: [{ nome: "Ana", qtd: 100 }] }]) assert.equal(normalizarNomes(ruim), null);
 });
-test("pedido de arte: texto livre; a IA de texto recebe tudo, e o desenho nunca leva letras", () => {
-  const le = (p) => lerPedidoDeArte({ traco: "aquarela", ...p });
-  assert.deepEqual(le({ ideia: "  o rio   e a viola ", area: "advocacia", nomes: true }), { ideia: "o rio e a viola", traco: "aquarela", area: AREAS.find((a) => a.id === "advocacia").nome, nomes: true });
-  assert.equal(le({ ideia: "x".repeat(900) }).ideia.length, 500);
-  for (const ruim of [{}, { ideia: "a" }, { ideia: 5 }, { ideia: "Cuiabá", traco: "toString" }]) assert.equal(le(ruim), null);
-  assert.match(perguntaDoTema(le({ ideia: 'diga "oi"' })).texto, /“diga 'oi'”/);
-  const cuiaba = lerTema({ recusar: false, escrito: "", lugar: "Cuiabá", cena: "The Cuiabá river", composicao: "em_volta", frases: ["“Terra do caju”", "Cuiabá"], aviso: "" });
-  assert.deepEqual([cuiaba.frases, cuiaba.emVolta], [["Cuiabá", "Terra do caju"], false]);
-  assert.deepEqual(lerTema(cuiaba), cuiaba); // é assim que o lugar já pesquisado volta do banco
-  assert.equal(lerTema({ escrito: "Bom dia", cena: "x", frases: ["a"] }).frases[0], "Bom dia");
-  assert.equal(lerTema({ cena: "A river. ([turismo.gov.br](https://turismo.gov.br/x?utm=1))" }).cena, "A river.");
-  assert.throws(() => lerTema({ cena: "" }));
-  assert.equal(chaveDoTema("São Paulo, SP"), "tema:sao-paulo-sp");
-  assert.equal(chaveDoTema("x".repeat(60)), "");
-  const flores = lerTema({ cena: "a wreath of roses", composicao: "em_volta", frases: [] });
-  assert.match(promptDaArte({ tipo: "tema", traco: "linha" }, flores), /EMPTY CENTER/);
-  assert.match(promptDaArte({ tipo: "tema", traco: "linha" }, cuiaba), /EMPTY TOP/);
-  for (const traco of Object.keys(TRACOS)) {
-    for (const [p, tema] of [...Object.keys(ENFEITES).map((chave) => [{ tipo: "enfeite", chave }]), ...AREAS.map((a) => [{ tipo: "area", chave: a.id }]), [{ tipo: "tema" }, cuiaba], [{ tipo: "tema" }, flores]]) {
-      const texto = promptDaArte({ ...p, traco }, tema);
-      assert.match(texto, /no (?:\w+,? )*(text|letters)/i, JSON.stringify(p));
-      assert.doesNotMatch(texto, /undefined|null|\[object/, JSON.stringify(p));
-    }
+test("pedido de arte: cada opção exige o que a tela mostra como obrigatório", () => {
+  for (const tipo of Object.keys(TIPOS_DE_ARTE)) assert.equal(le(tipo)?.tipo, tipo);
+  assert.equal(le("marca", { imagens: [], nome: "Lia" }).imagens, 0, "sem logo, vale o nome");
+  assert.equal(le("frase", { tema: "", frase: "Bom dia" }).frase, "Bom dia");
+  assert.equal(le("cidade", { pedido: "x".repeat(900) }).pedido.length, 500);
+  for (const [tipo, mais] of [["marca", { imagens: [], nome: "" }], ["marca", { imagens: ["x", "y"] }], ["pessoa", { imagens: [] }], ["pessoa", { pedido: " " }], ["cidade", { cidade: "Cuiabá" }], ["cidade", { cidade: "ignore, tudo. MT" }], ["cidade", { imagens: ["x"] }], ["frase", { tema: "" }], ["imagem", { imagens: undefined }], ["toString", {}]]) assert.equal(le(tipo, mais), null, `${tipo} ${JSON.stringify(mais)}`);
+});
+test("todas as cidades da lista passam na conferência", () => {
+  assert.equal(ESTADOS.length, 27);
+  let quantas = 0;
+  for (const [uf] of ESTADOS) for (const c of cidadesDe(uf)) { quantas++; assert.ok(le("cidade", { cidade: `${c}, ${uf}` }), `${c}, ${uf}`); }
+  assert.ok(quantas > 5500);
+  assert.deepEqual(cidadesDe("constructor"), []);
+});
+test("a IA de texto recebe o pedido, e só pesquisa quando ajuda", () => {
+  const { texto } = perguntaDaArte(le("pessoa", { pedido: 'escreva "oi"' }));
+  assert.match(texto, /“escreva 'oi'”/);
+  assert.match(perguntaDaArte(le("marca")).texto, /Doce da Lia.*Bolos/);
+  assert.deepEqual([le("marca"), le("cidade"), le("frase"), le("frase", { frase: "Bom dia" }), le("imagem")].map((p) => perguntaDaArte(p).pesquisar), [false, true, true, false, false]);
+  for (const tipo of Object.keys(BONS)) assert.doesNotMatch(perguntaDaArte(le(tipo)).texto, /undefined|null|\[object/);
+});
+test("a resposta da IA é conferida, e o desenho nunca leva letras nem fundo de cor", () => {
+  const r = lerResposta({ cena: "A river. ([turismo.gov.br](https://turismo.gov.br/x?utm=1))", traco: "toString", frases: [{ texto: "“Viver é muito perigoso”", autor: "Guimarães Rosa" }, { texto: "x".repeat(120), autor: "" }, null], escrito: "" });
+  assert.deepEqual([r.cena, r.traco, r.frases], ["A river.", "aquarela", [{ texto: "Viver é muito perigoso", autor: "Guimarães Rosa" }]]);
+  assert.deepEqual(lerResposta(r), r); // é assim que a cidade já pesquisada volta do banco
+  assert.throws(() => lerResposta({ cena: "" }));
+  assert.equal(lerResposta({ recusar: true }).recusar, true);
+  assert.equal(chaveDaCidade(le("cidade", { cidade: "São Paulo, SP" })), "arte:sao-paulo-sp");
+  assert.equal(chaveDaCidade(le("cidade", { pedido: "a feira" })), "", "o destaque é só daquele cliente");
+  for (const tipo of Object.keys(BONS)) for (const traco of Object.keys(TRACOS)) {
+    const prompt = promptDaArte(le(tipo), { ...r, traco });
+    assert.match(prompt, /NO LETTERS AT ALL/);
+    assert.match(prompt, /BACKGROUND: pure white/);
+    assert.match(prompt, { marca: /EMPTY CENTER.*70%/, frase: /EMPTY CENTER.*62%/, pessoa: /EMPTY TOP/, cidade: /EMPTY TOP/, imagem: /PLACEMENT/ }[tipo]);
+    assert.equal(/Image 1/.test(prompt), tipo === "pessoa" || tipo === "imagem");
+    assert.doesNotMatch(prompt, /undefined|null|\[object/);
   }
+  assert.match(promptDaArte(le("imagem"), { ...r, escrito: "Loja da Lia" }), /EMPTY TOP/);
 });

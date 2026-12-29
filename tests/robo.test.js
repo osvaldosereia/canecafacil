@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { camposComLugar, encomendar, lerEstrategias, lerIdeia, pedidoDaIdeia, pedidoDasEstrategias, pedidoDasPropostas, ideiaDaImagem, lerPlanoDaImagem, pedidoDaImagem, semLetraGrande, visualDaIdeia } from "../supabase/functions/caneca-robo/ideias.js";
-import { andamento, empresasDevidas, normalizarOpcoes, proximaEstrategia, proximaIdeia } from "../site/lib/robo.js";
+import { andamento, normalizarOpcoes, proximaEstrategia, proximaIdeia } from "../site/lib/robo.js";
 import { montarPersonalizacao } from "../site/lib/modelo.js";
 
 const ID = "11111111-2222-3333-4444-555555555555";
@@ -28,23 +28,14 @@ async function cracha(mais = {}) {
 const WEBP = Buffer.from("RIFF0000WEBPVP8 ").toString("base64");
 const MP4 = Buffer.from("\0\0\0\x18ftypisom").toString("base64");
 
-let ate = null, vezDaEmpresa = null, modelo = null;
+let ate = null;
 globalThis.fetch = async (url, { method = "GET", body, headers } = {}) => {
   feitos.push({ url, method, body, headers });
   if (url.includes("jwks")) return Response.json({ keys: [jwk] });
-  if (url.endsWith("/responses") && JSON.parse(body).text?.format?.name === "tema") return Response.json({ output: [{ content: [{ type: "output_text", text: '{"lugar":"Cuiabá","cena":"a river","frases":[]}' }] }] });
   if (url.endsWith("/responses")) return Response.json({ output: [{ content: [{ type: "output_text", text: JSON.stringify(respostas.shift()) }] }], usage: { input_tokens: 9 } });
   if (/\/images\/(generations|edits)$/.test(url)) return Response.json({ data: [{ b64_json: WEBP }], usage: {} });
   if (url.includes("/object/sign/caneca-pedidos") && method === "POST") return Response.json(JSON.parse(body).paths.map((path) => ({ path, signedURL: "/object/sign/x/" + path })));
   if (url.includes("/storage/")) return Response.json({});
-  if (url.includes("empresas_vez")) return Response.json(vezDaEmpresa);
-  if (url.includes("caneca_facil_empresas_modelos")) {
-    if (url.includes("situacao=eq.criando")) return Response.json([]);
-    if (method === "PATCH") { Object.assign(modelo, JSON.parse(body)); return Response.json([modelo]); }
-    return Response.json(url.includes("situacao=eq.gerada") && modelo?.situacao === "gerada" ? [modelo] : []);
-  }
-  if (url.includes("caneca_facil_cidades")) return Response.json([]);
-  if (url.includes("caneca_facil_empresas_artes")) return Response.json([]);
   if (url.includes("robo_vez")) return Response.json(vez);
   if (url.includes("robo_ideias")) { if (method === "PATCH") Object.assign(ideias[0], JSON.parse(body)); return Response.json(ideias); }
   if (url.includes("robo_ajustes")) return Response.json([{ chave: "certa", ligado: true, acelerado_ate: ate }]);
@@ -73,7 +64,7 @@ const propostas = { propostas: [{ para_quem: "tutor de gato", ideia: "Gato no tr
 
 test("ajustes do admin valem nas perguntas, e o que vier errado vira o padrão", () => {
   const opcoes = normalizarOpcoes({ limite: 999, intervalo: 5, pedido: " cores vivas ", evitar: "preto", temas: ["Pets"], pesquisar: true });
-  assert.deepEqual(opcoes, { intervalo: 1, limite: 300, empresas: 3, pedido: "cores vivas", evitar: "preto" });
+  assert.deepEqual(opcoes, { intervalo: 1, limite: 300, pedido: "cores vivas", evitar: "preto" });
   const sorteio = encomendar({ pedida: ideias[0], estrategia: ideias[0].estrategias[0] });
   for (const { texto } of [pedidoDasEstrategias({ tema: "Gato mandão", orientacoes: "Sempre em aquarela.", quantas: 4, opcoes }), pedidoDasPropostas({ sorteio, titulos: [], opcoes }), pedidoDaIdeia({ sorteio, categorias: ["Pet"], propostas: [], opcoes })]) {
     assert.ok(texto.includes("cores vivas") && texto.includes("NÃO QUER: preto") && texto.includes("Sempre em aquarela.") && texto.includes("Gato mandão"));
@@ -366,35 +357,4 @@ test("letras: o pedido perde os efeitos que parecem falha de impressão e ganha 
   assert.match(comandosDaImagem({ assunto: "Frase", leitura: "", estilo: "lettering", cores: "c", textos: ["Oi"], letras: "Letras cursivas, em creme claro" }).join(), /cursivas, em cor escura da paleta/);
   assert.match(comandosDaImagem({ assunto: "Abacate", leitura: "", estilo: "kawaii", cores: "c", textos: ["Oi"], letras: "Letras brancas, no caroço marrom" }).join(), /Letras brancas, no caroço/);
   assert.match(LETRA_SEM_FALHA, /printing defect/);
-});
-
-test("modelos para empresas: 3 por dia, espalhados, sem tomar a vez das outras artes; as fotos publicam", async () => {
-  const as = (h) => Date.parse(`2026-12-29T${h}:00-03:00`);
-  assert.deepEqual(["00:05", "07:50", "08:11", "15:59", "16:11", "23:59"].map((h) => empresasDevidas(3, as(h))), [1, 1, 2, 2, 3, 3]);
-  assert.equal(empresasDevidas(0, as("23:00")), 0);
-  const marca = { nome: "Doce Lia", faz: "Bolos", simbolo: "a cupcake", tipografia: "rounded", apoio: "#ffcc00", pessoa: "Bia" };
-  recente = [{ id: "outra" }];
-  vezDaEmpresa = ID;
-  for (const [escrito, comNome] of [["DOCE LIA", true], ["Doce Lla", false]]) {
-    modelo = { id: ID, situacao: "criando", tentativas: 0 };
-    feitos = [];
-    respostas = [marca, { escrito }];
-    assert.equal((await pedir({ acao: "criar" }, { "x-robo": "certa" })).dados.id, null, "as outras artes seguem esperando o intervalo");
-    assert.equal(modelo.situacao, "gerada", modelo.motivo);
-    assert.equal(modelo.dados.nome, comNome ? "" : "Doce Lia", "se a logo saiu com o nome errado, o nome vai em letra de verdade");
-    assert.equal(modelo.dados.exemplo.logo, true);
-    assert.equal(modelo.dados.cor, modelo.pauta.cor);
-    assert.equal(feitos.filter((f) => f.url.endsWith("/images/generations")).length, (comNome ? 1 : 2) + (modelo.pauta.arte ? 1 : 0));
-    assert.ok(feitos.some((f) => f.url.endsWith(`empresas/modelos/${ID}-logo.webp`)));
-  }
-  vezDaEmpresa = null;
-  recente = [];
-  assert.equal((await pedir({ acao: "criar_empresa" }, { "x-robo": "errada" })).status, 403);
-  assert.equal((await pedir({ acao: "criar_empresa" }, { "x-robo": "certa" })).status, 429);
-  assert.deepEqual((await pedir({ acao: "pendentes", cracha: await cracha() })).dados.empresas, [], "a execução antiga do GitHub não sabe fazer");
-  assert.equal((await pedir({ acao: "pendentes", empresas: true, cracha: await cracha() })).dados.empresas[0].dados.exemplo.modelo, ID);
-  assert.equal((await pedir({ acao: "concluir_empresa", id: ID, fotos: [WEBP, WEBP] })).status, 403);
-  assert.equal((await pedir({ acao: "concluir_empresa", id: ID, fotos: [WEBP], cracha: await cracha() })).status, 400);
-  assert.equal((await pedir({ acao: "concluir_empresa", id: ID, fotos: [WEBP, WEBP], cracha: await cracha() })).status, 200);
-  assert.deepEqual([modelo.situacao, modelo.fotos.length], ["pronta", 2]);
 });
