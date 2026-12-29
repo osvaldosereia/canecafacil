@@ -151,6 +151,41 @@ function etapas(p) {
     SITUACOES[s].cliente, el("small", {}, i <= atual && datas[s] ? quando(datas[s]) : s === "enviado" && i > atual ? "com código de rastreio" : ""))));
 }
 
+/** Pix aqui mesmo, pelo banco do cliente; cartão na página do Mercado Pago. */
+function pagamentoDoPedido(tela, id, p) {
+  const caixa = el("div", { class: "pagar" });
+  const erro = el("p", { class: "erro", role: "alert", hidden: true });
+  const botao = p.pix && el("button", { type: "button", class: "forte largo", onclick: async () => {
+    botao.disabled = true;
+    erro.hidden = true;
+    try {
+      const pix = await pedir({ acao: "pix", id });
+      botao.replaceWith(el("div", { class: "pix" },
+        el("img", { src: `data:image/png;base64,${pix.imagem}`, alt: "QR code do Pix", width: 220, height: 220 }),
+        el("p", {}, "Abra o app do seu banco, escolha Pix e leia o QR code, ou use o copia e cola."),
+        el("button", { type: "button", class: "forte largo", onclick: async () => {
+          try { await navigator.clipboard.writeText(pix.copia); recado("Código Pix copiado."); } catch { recado("Selecione o código abaixo e copie."); }
+        } }, "Copiar código Pix"),
+        el("textarea", { readonly: true, rows: 3, "aria-label": "Código Pix copia e cola" }, pix.copia),
+        el("p", { class: "tent", role: "status" }, "Depois de pagar, esta página se atualiza sozinha.")));
+      esperarPagamento(tela, id, 120);
+    } catch (e) { erro.hidden = false; erro.textContent = e.message; botao.disabled = false; }
+  } }, "Pagar com Pix");
+  caixa.append(...[botao, erro, p.pagar && el("a", { class: p.pix ? "bt largo" : "bt forte", href: p.pagar }, p.pix ? "Pagar com cartão" : "Pagar com Pix ou cartão"),
+    el("p", { class: "tent" }, "Já pagou? A confirmação pode levar um minuto: atualize a página.")].filter(Boolean));
+  return caixa;
+}
+
+/** Confere de 5 em 5 segundos, por até 10 minutos, enquanto a pessoa estiver na página. */
+function esperarPagamento(tela, id, vezes) {
+  setTimeout(async () => {
+    if (location.hash !== `#pedido/${id}`) return;
+    const p = await pedir({ acao: "acompanhar", id }).catch(() => null);
+    if (p && p.situacao !== "novo") { telaPedido(tela, id); recado("Pagamento aprovado!"); }
+    else if (vezes > 1) esperarPagamento(tela, id, vezes - 1);
+  }, 5000);
+}
+
 export async function telaPedido(tela, id) {
   tela.replaceChildren(el("p", { class: "sec" }, "Abrindo o pedido…"));
   let p;
@@ -166,7 +201,7 @@ export async function telaPedido(tela, id) {
     el("button", { type: "button", onclick: async () => {
       try { await navigator.clipboard.writeText(location.href); recado("Link copiado."); } catch { recado("Copie o endereço lá em cima, na barra do navegador."); }
     } }, "Copiar link do pedido"),
-    p.pagar && el("div", { class: "pagar" }, el("a", { class: "bt forte", href: p.pagar }, "Pagar com Pix ou cartão"), el("p", { class: "tent" }, "Já pagou? A confirmação pode levar um minuto: atualize a página.")),
+    (p.pix || p.pagar) && pagamentoDoPedido(tela, id, p),
     etapas(p),
     p.rastreio && el("p", { class: "alerta" }, "Código de rastreio: ", el("strong", {}, p.rastreio), " ", el("a", { href: `https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(p.rastreio)}`, target: "_blank", rel: "noopener" }, "Rastrear o envio")),
     el("div", { class: "duas" },

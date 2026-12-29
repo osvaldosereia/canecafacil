@@ -51,3 +51,23 @@ test("pedido grande: caixas de 24, dentro dos limites dos Correios", async () =>
   assert.deepEqual(caixas(50)[2], { canecas: 2, width: 26, height: 16, length: 16, weight: 1.08 });
   for (let n = 24; n <= 100; n++) for (const c of caixas(n)) assert.ok(c.weight <= 30 && c.width + c.height + c.length <= 200, String(n));
 });
+
+test("pix: gera com o código do pedido, guarda e reaproveita", async () => {
+  const env = { MERCADOPAGO_TOKEN: "x", SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "s" };
+  globalThis.Deno = { env: { get: (k) => env[k] }, serve: () => {} };
+  const enviados = [], gravados = [];
+  globalThis.fetch = async (url, opcoes = {}) => {
+    if (new URL(url).host !== "api.mercadopago.com") { gravados.push(JSON.parse(opcoes.body)); return Response.json([{}]); }
+    enviados.push([JSON.parse(opcoes.body), opcoes.headers["X-Idempotency-Key"]]);
+    return Response.json({ point_of_interaction: { transaction_data: { qr_code: "000201abc", qr_code_base64: "aGVsbG8=" } } });
+  };
+  const { gerarPix } = await import("../supabase/functions/_comum/pagamento.ts");
+  const p = { id: "a".repeat(48), numero: 1, situacao: "novo", total: 1990, frete: 700, cliente: { nome: "Ana Teste", email: "a@exemplo.com", cpf: "52998224725" }, extras: { pagamento: { codigo: "cf" + "2".repeat(30), valor: 2690 } } };
+  const pix = await gerarPix(p);
+  assert.deepEqual([pix.copia, enviados[0][0].transaction_amount, enviados[0][0].external_reference], ["000201abc", 26.9, p.extras.pagamento.codigo]);
+  assert.ok(enviados[0][1]);
+  assert.equal(gravados[0].extras.pagamento.pix.valor, 2690);
+  await gerarPix({ ...p, extras: gravados[0].extras });
+  assert.equal(enviados.length, 1);
+  assert.equal(await gerarPix({ ...p, situacao: "pago" }), null);
+});

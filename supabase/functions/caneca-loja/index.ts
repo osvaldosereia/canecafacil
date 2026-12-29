@@ -12,7 +12,7 @@ import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, gua
 import { acoesDaConta } from "../_comum/conta.ts";
 import { avisarCliente } from "../_comum/email.ts";
 import { cotar } from "../_comum/frete.ts";
-import { conferirPagamento, criarCobranca, pagamentoLigado } from "../_comum/pagamento.ts";
+import { conferirPagamento, criarCobranca, gerarPix, pagamentoLigado } from "../_comum/pagamento.ts";
 import { lerAjustes, lerVendidas } from "../_comum/vitrine.ts";
 import { precoDe } from "../../../site/lib/vitrine.js";
 
@@ -342,15 +342,24 @@ async function acompanhar(pedido: Record<string, unknown>) {
   const p = await conferirPagamento(await lerPedido(pedido.id));
   const { pagamento, ...extras } = p.extras ?? {};
   // o link só vale enquanto o pedido espera o pagamento e o valor é o mesmo
+  const pix = p.situacao === "novo" && p.frete !== null && pagamentoLigado();
   const pagar = p.situacao === "novo" && pagamento?.valor === p.total + (p.frete ?? 0) ? pagamento.url : null;
   const [avaliadas, datas] = await Promise.all([banco(`caneca_facil_avaliacoes?select=modelo,nota&pedido=eq.${p.id}`), datasDoPedido(p.id)]);
   const links = await linksDasArtes(p.itens.map((i: { foto: string; arte: string }) => i.foto || i.arte));
   return {
-    avaliadas, datas, extras, pagar, numero: p.numero, situacao: p.situacao, total: p.total, frete: p.frete, rastreio: p.rastreio,
+    avaliadas, datas, extras, pagar, pix, numero: p.numero, situacao: p.situacao, total: p.total, frete: p.frete, rastreio: p.rastreio,
     historico: p.historico.map(({ situacao, em }: { situacao: string; em: string }) => ({ situacao, em })),
     nome: p.cliente.nome.split(" ")[0], destino: `${p.endereco.cidade}, ${p.endereco.uf}`,
     itens: p.itens.map((i: { modelo: string; titulo: string; resumo: string[]; qtd: number; foto: string; arte: string }) => ({ modelo: i.modelo, titulo: i.titulo, resumo: i.resumo, qtd: i.qtd, imagem: links[i.foto || i.arte] ?? null })),
   };
+}
+
+async function verPix(pedido: Record<string, unknown>, req: Request) {
+  const p = await lerPedido(pedido.id);
+  if (await contar({ ["pix:" + await conexao(req)]: 30 })) throw new Erro(429, "Muitas tentativas hoje. Use o botão de cartão ou tente amanhã.");
+  const pix = await gerarPix(p);
+  if (!pix) throw new Erro(502, "Não consegui gerar o Pix agora. Use o outro botão de pagamento ou fale com a gente.");
+  return { copia: pix.copia, imagem: pix.imagem };
 }
 
 atender({
@@ -360,6 +369,7 @@ atender({
   frete: verFrete,
   pedir: fazerPedido,
   acompanhar,
+  pix: verPix,
   cupom: verCupom,
   orcamento: pedirOrcamento,
   carrinho: guardarCarrinho,

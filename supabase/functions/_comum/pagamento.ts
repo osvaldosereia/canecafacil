@@ -4,14 +4,15 @@ import { avisarCliente, type PedidoGravado } from "./email.ts";
 
 export const pagamentoLigado = () => Boolean(env("MERCADOPAGO_TOKEN"));
 
-async function mercadopago(caminho: string, corpo?: unknown) {
+async function mercadopago(caminho: string, corpo?: unknown, chave?: string) {
   const r = await fetch("https://api.mercadopago.com" + caminho, {
     method: corpo ? "POST" : "GET",
     signal: AbortSignal.timeout(10000),
-    headers: { Authorization: "Bearer " + env("MERCADOPAGO_TOKEN"), Accept: "application/json", "Content-Type": "application/json" },
+    headers: { Authorization: "Bearer " + env("MERCADOPAGO_TOKEN"), Accept: "application/json", "Content-Type": "application/json", ...(chave && { "X-Idempotency-Key": chave }) },
     body: corpo ? JSON.stringify(corpo) : undefined,
   });
-  if (!r.ok) throw new Error(`resposta ${r.status}`);
+  // só o motivo, que não traz dados do cliente
+  if (!r.ok) throw new Error(`resposta ${r.status}: ${String((await r.json().catch(() => null))?.message ?? "").slice(0, 120)}`);
   return await r.json();
 }
 
@@ -65,5 +66,36 @@ export async function conferirPagamento<T extends PedidoGravado & { historico: u
   } catch (erro) {
     console.error("[pagamento] conferir", (erro as Error).message);
     return p;
+  }
+}
+
+type Pix = { copia: string; imagem: string; valor: number; vence: string };
+type ComPix = PedidoGravado & { extras?: { pagamento?: { codigo: string; url?: string; valor: number; pix?: Pix } } };
+
+/** O Pix do pedido, para pagar pelo banco sem entrar no Mercado Pago. Vale 24 horas e é reaproveitado enquanto valer. */
+export async function gerarPix(p: ComPix & { cliente: { cpf: string } }): Promise<Pix | null> {
+  const valor = p.total + (p.frete ?? 0);
+  if (!pagamentoLigado() || p.situacao !== "novo" || p.frete === null || valor < 100) return null;
+  const antes = p.extras?.pagamento;
+  if (antes?.pix?.valor === valor && new Date(antes.pix.vence).getTime() > Date.now() + 10 * 60_000) return antes.pix;
+  // o mesmo código da página de pagamento: a conferência acha os dois
+  const codigo = antes?.codigo ?? "cf" + sortear().slice(0, 30);
+  const vence = new Date(Date.now() + 864e5).toISOString();
+  const [nome, ...resto] = p.cliente.nome.split(" ");
+  try {
+    const r = await mercadopago("/v1/payments", {
+      transaction_amount: valor / 100, payment_method_id: "pix", description: `Caneca Fácil: pedido ${p.numero}`,
+      external_reference: codigo, notification_url: `${env("SUPABASE_URL")}/functions/v1/caneca-pagamento`,
+      date_of_expiration: vence.replace("Z", "+00:00"),
+      payer: { email: p.cliente.email, first_name: nome, last_name: resto.join(" "), identification: { type: "CPF", number: p.cliente.cpf } },
+    }, `${codigo}-${valor}-${vence.slice(0, 13)}`);
+    const dados = r.point_of_interaction?.transaction_data;
+    if (!dados?.qr_code || !/^[A-Za-z0-9+/=]+$/.test(dados.qr_code_base64 ?? "")) throw new Error("resposta sem o código do Pix");
+    const pix = { copia: String(dados.qr_code), imagem: String(dados.qr_code_base64), valor, vence };
+    await banco(`caneca_facil_pedidos?id=eq.${p.id}`, { extras: { ...p.extras, pagamento: { ...antes, codigo, valor, pix } } }, "PATCH");
+    return pix;
+  } catch (erro) {
+    console.error("[pagamento] pix", (erro as Error).message);
+    return null;
   }
 }
