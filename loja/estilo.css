@@ -240,7 +240,7 @@ html{scroll-padding-top:16px}
 /* compra: finalizar, pedido e conta */
 .formas{display:grid;gap:10px}.forma{border:1.5px solid var(--linha);border-radius:14px;background:#fff}.forma:has(:checked){border-color:var(--cor);box-shadow:inset 0 0 0 1px var(--cor)}
 .forma>label{display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer}.forma input[type=radio]{width:20px;height:20px;min-height:0;margin:0;flex:none;accent-color:var(--cor)}
-.forma svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--cor);stroke-width:1.8}.forma span{display:grid;gap:2px}.forma strong{font-size:17px}
+.forma>label>svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--cor);stroke-width:1.8}.forma>label>span{display:grid;gap:2px}.forma>label strong{font-size:17px}
 .dentro-forma{padding:2px 14px 16px;display:grid;gap:12px}.dentro-forma>*{margin:0}.dentro-forma ol{padding-left:20px}.dentro-forma img{justify-self:center;background:#fff}.dentro-forma textarea{font-size:13px;overflow-wrap:anywhere}
 .bloco{border:1px solid var(--linha);border-radius:18px;padding:20px;margin-top:18px;display:grid;gap:14px}.bloco>*{margin:0}.bloco .etapas{margin:0}.pedido .bloco h2{font-size:20px}
 .botoes{display:flex;flex-wrap:wrap;gap:10px}
@@ -257,3 +257,5 @@ body:not([data-tela=inicio]) #categorias button[aria-current]{background:none;co
 /* na finalização some tudo o que distrai */
 @media(min-width:1000px){body.com-lateral[data-tela=finalizar]{padding-left:0}body[data-tela=finalizar] .lateral,body[data-tela=finalizar] header nav,body[data-tela=finalizar] .sacola,body[data-tela=finalizar] .aviso{display:none}body.com-lateral[data-tela=finalizar]>header{display:block}body[data-tela=finalizar] .dentro,body[data-tela=finalizar] #compra{max-width:1120px;margin-inline:auto}}
 .bloco .tent,.conta .tent,.pedido .resumo .tent{text-align:left}.cartao-pedido details{border:0;padding:0}.cartao-pedido summary{font-size:15px;padding:4px 0}
+/* os campos do cartão são do Mercado Pago: o estilo da loja não entra neles */
+[id^=cartao-mp] input,[id^=cartao-mp] select{min-height:0}
