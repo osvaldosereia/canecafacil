@@ -4,10 +4,11 @@ import { el, recado } from "./base.js";
 import { LADO_2 } from "./arte-empresa.js";
 import { MAX_IDEIA } from "./artes-prontas.js";
 import { criadorDeArte } from "./escolher-arte.js";
+import { barraDeLetra } from "./letra.js";
 import { prepararInspiracao } from "./lib/imagem.js";
 
-/** `daTela`: { d, mudar, virar, vale }. Devolve { caixa, campos, arte(), mostrar() }. */
-export function ladoDireito({ d, ...daTela }) {
+/** `daTela`: { d, mudar, virar, vale, mudarLetra(campo, estilo), corDaLogo() }. Devolve { caixa, campos, arte(), mostrar(), atualizar(lugares) }. */
+export function ladoDireito({ d, mudarLetra, corDaLogo, ...daTela }) {
   const { mudar } = daTela, virar = () => daTela.virar(2), campos = {}, criadores = {}, paineis = {}, aoTrocar = {};
   const mudarLado = (qual, mudancas) => mudar({ [qual]: { ...d[qual], ...mudancas } });
 
@@ -18,11 +19,15 @@ export function ladoDireito({ d, ...daTela }) {
     campos[`${qual}_${chave}`] = entrada;
     return el("label", {}, rotulo, dica && el("small", {}, dica), entrada);
   }
-  /** O que a IA entendeu que era para escrever junto: dá para corrigir ou apagar sem gastar outra arte. */
-  function textoDaArte(qual, rotulo) {
-    const caixa = escrito(qual, "texto", rotulo, { maxlength: 90 }, "Pode mudar ou apagar.");
-    aoTrocar[qual] = () => { campos[`${qual}_texto`].value = d[qual].texto; caixa.hidden = !d[qual].texto; };
-    return caixa;
+  /** A letra do texto grande ou do miúdo. A mesma escolha vale para todas as opções. */
+  const barras = [];
+  const letra = (campo, nome) => { const barra = barraDeLetra({ d, campo, nome, corDaLogo, mudar: (estilo) => mudarLetra(campo, estilo) }); barras.push([campo, barra]); return barra.caixa; };
+  const comLetra = (caixa, campo, nome) => el("div", { class: "linha-texto" }, caixa, letra(campo, nome));
+  /** O texto que acompanha a arte. Se o cliente pediu algo escrito, a IA preenche; dá para mudar sem gerar outra arte. */
+  function textoDaArte(qual, rotulo, campo, exemplo) {
+    const caixa = escrito(qual, "texto", rotulo, { maxlength: 90, placeholder: exemplo });
+    aoTrocar[qual] = () => { campos[`${qual}_texto`].value = d[qual].texto; };
+    return comLetra(caixa, campo, rotulo);
   }
   /** A foto ou a imagem do cliente: fica só no aparelho até ele pedir a arte. */
   function envio(qual, rotulo) {
@@ -52,11 +57,11 @@ export function ladoDireito({ d, ...daTela }) {
   const montar = {
     pessoa: () => {
       const foto = envio("pessoa", "Escolher a foto");
-      return [foto.caixa, escrito("pessoa", "nome", "Nome da pessoa", { maxlength: 30, placeholder: "Ex.: Ana Paula" }),
+      return [foto.caixa, comLetra(escrito("pessoa", "nome", "Nome da pessoa", { maxlength: 30, placeholder: "Ex.: Ana Paula" }), "grande", "Nome da pessoa"),
         escrito("pessoa", "pedido", "Como você quer a arte?", { rows: 3, maxlength: MAX_IDEIA, placeholder: "Ex.: de uniforme azul, sorrindo no balcão, em estilo de quadrinhos" }), foto.linha,
         criador("pessoa", () => semImagem(foto, "Escolha a foto da pessoa.") ?? (!d.pessoa.nome.trim() ? { campo: campos.pessoa_nome, erro: "Escreva o nome da pessoa." }
           : d.pessoa.pedido.trim().length < 3 ? { campo: campos.pessoa_pedido, erro: "Conte como você quer a arte." } : { corpo: { pedido: d.pessoa.pedido }, imagem: () => foto.imagem })),
-        textoDaArte("pessoa", "Frase embaixo do nome")];
+        textoDaArte("pessoa", "Frase embaixo do nome (opcional)", "miudo", "Ex.: 10 anos com a gente")];
     },
     cidade: () => {
       const uf = (campos.cidade_uf = el("select", { name: "uf", onchange: () => { criadores.cidade.esquecer({ uf: uf.value, cidade: "" }); listar(); } }, el("option", { value: "" }, "Escolha")));
@@ -67,10 +72,10 @@ export function ladoDireito({ d, ...daTela }) {
       const buscar = () => import("./cidades.js").then((m) => { lista = m; uf.append(...m.ESTADOS.map(opcao(d.cidade.uf))); listar(); }).catch(() => recado("Não consegui abrir a lista de cidades. Confira a internet e marque a opção de novo."));
       aoAbrir.cidade = () => { if (!lista) buscar(); };
       listar();
-      return [el("div", { class: "g2" }, el("label", {}, "Estado", uf), el("label", {}, "Cidade", cidade)),
+      return [el("div", { class: "g2" }, el("label", {}, "Estado", uf), el("label", {}, "Cidade", cidade)), el("div", { class: "campo" }, el("span", {}, "Letra do nome da cidade"), letra("grande", "Nome da cidade")),
         escrito("cidade", "pedido", "O que você gostaria de destacar? (opcional)", { rows: 3, maxlength: MAX_IDEIA, placeholder: "Ex.: o rio, a festa de São Benedito e a viola de cocho" }),
         criador("cidade", () => (!d.cidade.uf ? { campo: uf, erro: "Escolha o estado." } : !d.cidade.cidade ? { campo: cidade, erro: "Escolha a cidade." } : { corpo: { cidade: `${d.cidade.cidade}, ${d.cidade.uf}`, pedido: d.cidade.pedido } })),
-        textoDaArte("cidade", "Frase embaixo do nome")];
+        textoDaArte("cidade", "Frase embaixo do nome (opcional)", "miudo", "Ex.: Terra de gente boa")];
     },
     frase: () => {
       const frases = el("div", { class: "frases" }), sugestoes = el("div", { class: "campo", hidden: true }, el("p", { class: "tit-artes" }, "Escolha a frase"), frases);
@@ -84,14 +89,14 @@ export function ladoDireito({ d, ...daTela }) {
       const sua = escrito("frase", "frase", "A sua frase, se já tiver uma", { maxlength: 90, placeholder: "Ex.: Juntos a gente vai mais longe" });
       campos.frase = campos.frase_frase;
       campos.frase_frase.addEventListener("input", marcar);
-      return [sua, escrito("frase", "tema", "Ou só o tema, e a IA procura uma frase", { maxlength: 160, placeholder: "Ex.: coragem para recomeçar" }, "Pode ser uma frase famosa ou uma nova. Você escolhe entre algumas."),
+      return [comLetra(sua, "grande", "Frase"), letra("miudo", "Autor da frase"), escrito("frase", "tema", "Ou só o tema, e a IA procura uma frase", { maxlength: 160, placeholder: "Ex.: coragem para recomeçar" }, "Pode ser uma frase famosa ou uma nova. Você escolhe entre algumas."),
         criador("frase", () => (d.frase.frase.trim().length < 3 && d.frase.tema.trim().length < 3 ? { campo: campos.frase_frase, erro: "Escreva a frase ou o tema." } : { corpo: { frase: d.frase.frase, tema: d.frase.tema } })), sugestoes];
     },
     imagem: () => {
       const foto = envio("imagem", "Escolher a imagem");
       return [foto.caixa, escrito("imagem", "pedido", "Fale sobre a imagem ou como você quer a arte", { rows: 3, maxlength: MAX_IDEIA, placeholder: "Ex.: é a fachada da nossa loja. Quero em aquarela, com flores em volta" }), foto.linha,
         criador("imagem", () => semImagem(foto, "Escolha a imagem.") ?? { corpo: { pedido: d.imagem.pedido }, imagem: () => foto.imagem }),
-        textoDaArte("imagem", "O que vai escrito")];
+        textoDaArte("imagem", "Texto em cima da arte (opcional)", "grande", "Ex.: Juntos desde 2010")];
     },
   };
   const aoAbrir = {};
@@ -107,5 +112,6 @@ export function ladoDireito({ d, ...daTela }) {
     aoTrocar[d.lado2]?.();
     criadores[d.lado2]?.mostrar();
   }
-  return { caixa, campos, arte: () => criadores[d.lado2]?.arte() ?? null, mostrar };
+  const atualizar = (lugares) => { for (const [campo, barra] of barras) barra.atualizar(lugares.find((l) => l.lado === 2 && l.campo === campo)); };
+  return { caixa, campos, arte: () => criadores[d.lado2]?.arte() ?? null, mostrar, atualizar };
 }

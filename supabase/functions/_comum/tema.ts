@@ -1,4 +1,4 @@
-// Entende a arte que o cliente de empresa quer, olhando a logo ou a imagem dele e pesquisando na internet quando precisa.
+// Entende a arte que o cliente de empresa quer, olhando a imagem dele e pesquisando na internet quando precisa.
 
 import { chaveDaCidade, lerResposta, perguntaDaArte } from "../caneca-loja/artes.js";
 import type { lerPedidoDeArte } from "../../../loja/artes-prontas.js";
@@ -26,7 +26,7 @@ async function perguntar(texto: string, esquema: unknown, imagem: string | null,
   return lerResposta(JSON.parse(saida));
 }
 
-/** O que desenhar e o que escrever. `imagem`: a logo ou a imagem do cliente, em JPEG base64. A cidade pesquisada fica guardada: a próxima pessoa de lá não espera a pesquisa. */
+/** O que desenhar e o que escrever. `imagem`: a do cliente, em JPEG base64. A cidade pesquisada fica guardada: a próxima pessoa de lá não espera a pesquisa. */
 export async function entenderPedido(p: Pedido, imagem: string | null): Promise<Resposta> {
   const chave = chaveDaCidade(p);
   const [guardado] = chave ? await banco(`caneca_facil_cidades?select=dados&chave=eq.${encodeURIComponent(chave)}`) : [];

@@ -1,4 +1,4 @@
-// O botão que cria a arte da IA de um lado da caneca de empresas, com o andamento e as artes já feitas. Faz parte da tela de marca.js.
+// O botão que cria a arte da IA do lado direito da caneca de empresas, com o andamento e as artes já feitas. Faz parte da tela de marca.js.
 
 import { aparelho, el, pedir, recado } from "./base.js";
 import { comArte, prepararArte } from "./arte-empresa.js";
@@ -10,6 +10,26 @@ import { SUPABASE, urlArquivo } from "./lib/nuvem.js";
 const miniatura = (id) => `${SUPABASE}/storage/v1/render/image/public/caneca-facil/${arquivoDaArte(id)}?width=280&quality=70`;
 const abertas = new Map(); // id → arte preparada
 const PASSOS = [[0, "Entendendo o seu pedido…"], [4, "Escolhendo o que vai no desenho…"], [9, "Desenhando…"], [22, "Caprichando nos detalhes…"]]; // em segundos
+
+/** A barra que anda no ritmo de costume enquanto a IA trabalha; só enche quando a arte chega. `passos`: [[segundos, texto]]. */
+export function andamento(passos) {
+  const barra = el("i"), passo = el("span"), caixa = el("div", { class: "criando", hidden: true, role: "status" }, passo, el("div", { class: "barra" }, barra), el("small", {}, "Leva menos de um minuto."));
+  let relogio;
+  return {
+    caixa,
+    comecar() {
+      const inicio = Date.now(), andar = () => {
+        const s = (Date.now() - inicio) / 1000, agora = passos.findLast(([quando]) => s >= quando)[1];
+        barra.style.width = `${95 * (1 - Math.exp(-s / 10))}%`;
+        if (passo.textContent !== agora) passo.textContent = agora;
+      };
+      caixa.hidden = false;
+      andar();
+      relogio = setInterval(andar, 300);
+    },
+    parar() { clearInterval(relogio); caixa.hidden = true; barra.style.width = "0"; },
+  };
+}
 
 async function abrirArte(id) {
   if (abertas.has(id)) return abertas.get(id);
@@ -27,13 +47,13 @@ async function abrirArte(id) {
 
 /**
  * `qual`: o lado do rascunho `d` que guarda a arte. `preparar()`: devolve { corpo, imagem } ou { campo, erro }, com o que falta preencher.
- * `mudar(mudancas)`: guarda e desenha. `trocou()`: há outra arte ou outro texto. `aoFalhar()`: a IA não conseguiu. `vale()`: a tela ainda está aberta.
+ * `mudar(mudancas)`: guarda e desenha. `trocou()`: há outra arte ou outro texto. `vale()`: a tela ainda está aberta.
  * Devolve { caixa, criar, arte(), mostrar(), esquecer() }.
  */
-export function criadorDeArte({ d, qual, preparar, mudar, virar, vale, trocou = () => {}, aoComecar = () => {}, aoFalhar = () => {} }) {
+export function criadorDeArte({ d, qual, preparar, mudar, virar, vale, trocou = () => {} }) {
   let arte = null, criando = false, assunto = 0;
   const galeria = el("div", { class: "artes-prontas", role: "radiogroup", "aria-label": "Artes já criadas" }), titulo = el("p", { class: "tit-artes" }, "As que você já criou");
-  const andamento = el("i"), passo = el("span", {}, ""), progresso = el("div", { class: "criando", hidden: true, role: "status" }, passo, el("div", { class: "barra" }, andamento), el("small", {}, "Leva menos de um minuto. Você pode continuar preenchendo."));
+  const progresso = andamento(PASSOS);
   const erro = el("p", { class: "erro", role: "alert", hidden: true }), criar = el("button", { type: "button", class: "forte", onclick: gerar });
   const reclamar = (texto) => { erro.textContent = texto; erro.hidden = !texto; };
 
@@ -61,15 +81,9 @@ export function criadorDeArte({ d, qual, preparar, mudar, virar, vale, trocou = 
     reclamar(falta ?? "");
     if (falta) { campo?.focus(); return; }
     criando = criar.disabled = true;
-    progresso.hidden = false;
-    aoComecar();
+    progresso.comecar();
     virar();
-    const meu = assunto, inicio = Date.now(), andar = () => { // a barra anda no ritmo de costume; só enche quando a arte chega
-      const s = (Date.now() - inicio) / 1000, agora = PASSOS.findLast(([quando]) => s >= quando)[1];
-      andamento.style.width = `${95 * (1 - Math.exp(-s / 10))}%`;
-      if (passo.textContent !== agora) passo.textContent = agora;
-    }, relogio = setInterval(andar, 300);
-    andar();
+    const meu = assunto;
     try {
       const imagens = imagem ? [await blobParaBase64(await imagem())] : [];
       const { arte: nova } = await pedir({ acao: "arte_de_empresa", tipo: qual, area: d.area, ...corpo, imagens, aparelho });
@@ -80,11 +94,9 @@ export function criadorDeArte({ d, qual, preparar, mudar, virar, vale, trocou = 
       mostrar();
       trocou();
       recado(nova.aviso || "A arte ficou pronta e já está na caneca.");
-    } catch (falha) { if (vale()) { reclamar(falha.message); aoFalhar(); } } finally {
-      clearInterval(relogio);
+    } catch (falha) { if (vale()) { reclamar(falha.message); } } finally {
+      progresso.parar();
       criando = criar.disabled = false;
-      progresso.hidden = true;
-      andamento.style.width = "0";
     }
   }
   /** O assunto mudou (outra foto, outra cidade): as artes feitas não servem mais. */
@@ -95,6 +107,6 @@ export function criadorDeArte({ d, qual, preparar, mudar, virar, vale, trocou = 
     mostrar();
     trocou();
   }
-  const caixa = el("div", { class: "campo escolher-arte" }, el("div", { class: "criar-arte" }, criar, el("small", {}, `Até ${ARTES_POR_DIA} artes por dia, sem custo.`)), progresso, erro, titulo, galeria);
+  const caixa = el("div", { class: "campo escolher-arte" }, el("div", { class: "criar-arte" }, criar, el("small", {}, `Até ${ARTES_POR_DIA} artes por dia, sem custo.`)), progresso.caixa, erro, titulo, galeria);
   return { caixa, criar, arte: () => (d[qual].arteId ? arte : null), mostrar, esquecer };
 }

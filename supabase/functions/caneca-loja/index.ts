@@ -9,7 +9,7 @@ import { dataValida } from "../../../loja/datas.js";
 import { MAX_MENSAGEM, calcular, codigoDeCupom } from "../../../loja/ofertas.js";
 import { ARTES_POR_DIA, arquivoDaArte, lerPedidoDeArte } from "../../../loja/artes-prontas.js";
 import { contarNomes, normalizarNomes } from "../../../loja/nomes.js";
-import { PIXELS, promptDaArte } from "./artes.js";
+import { pedidoDaLogo, PIXELS, promptDaArte } from "./artes.js";
 import { MAX_ARTES, conferirDados, digitos, lojaNoRodape, paraCliente } from "../../../loja/pedido.js";
 import { autorizada } from "../../../loja/nota.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, guardarArte, guardarPublico, linksDasArtes, sortear, texto } from "../_comum/base.ts";
@@ -104,8 +104,8 @@ function lerTamanho(tamanho: unknown): string {
   return m[0];
 }
 
-async function desenhar(prompt: string, tamanho: string, imagens: File[], espera = 110_000): Promise<string> {
-  const opcoes = { model: MODELO_IA, prompt, size: tamanho, quality: "low", output_format: "webp", output_compression: "95", background: "opaque", n: "1" };
+async function desenhar(prompt: string, tamanho: string, imagens: File[], espera = 110_000, qualidade = "low"): Promise<string> {
+  const opcoes = { model: MODELO_IA, prompt, size: tamanho, quality: qualidade, output_format: "webp", output_compression: "95", background: "opaque", n: "1" };
   const cabecalhos: Record<string, string> = { Authorization: "Bearer " + await chaveOpenAI() };
   let body: BodyInit;
   if (imagens.length) {
@@ -166,14 +166,18 @@ async function criarArteDeEmpresa(pedido: Record<string, unknown>, req: Request)
   const cheia = await contar(limites);
   if (cheia) throw new Erro(429, cheia === "empresas" ? "A loja chegou ao limite de artes novas de hoje. Volte amanhã." : "Você já criou as artes de hoje. Use uma das que já fez ou volte amanhã.");
   try {
-    // a foto de uma pessoa vai só para quem desenha; a logo, só para quem descreve, para não sair redesenhada
+    if (p.tipo === "logo") { // volta direto para o aparelho: a logo do cliente não fica guardada
+      const { prompt, tamanho } = pedidoDaLogo(p);
+      return { arte: { imagem: await desenhar(prompt, tamanho, imagens, 110_000, "medium") } }; // com letras miúdas, a qualidade low erra
+    }
+    // a foto de uma pessoa vai só para quem desenha
     const olhar = p.tipo !== "pessoa" && imagens.length ? (pedido.imagens as string[])[0] : null;
     const resposta = await entenderPedido(p, olhar).catch((erro) => {
       console.error("[caneca-loja] pedido de arte", (erro as Error).message);
       throw new Erro(502, "Não consegui entender o pedido agora, e a tentativa não foi gasta. Tente de novo.");
     });
     if (resposta.recusar) throw new Erro(400, "Não podemos desenhar isso. Mude o pedido.");
-    const imagem = await desenhar(promptDaArte(p, resposta), PIXELS.tamanho, p.tipo === "marca" ? [] : imagens, 85_000); // com a pesquisa, fica abaixo dos 150 s que a função pode levar
+    const imagem = await desenhar(promptDaArte(p, resposta), PIXELS.tamanho, imagens, 85_000); // com a pesquisa, fica abaixo dos 150 s que a função pode levar
     const id = crypto.randomUUID();
     await guardarPublico(arquivoDaArte(id), Uint8Array.from(atob(imagem), (c) => c.charCodeAt(0)));
     await banco("caneca_facil_empresas_artes", { id, tipo: p.tipo, chave: null, traco: resposta.traco });

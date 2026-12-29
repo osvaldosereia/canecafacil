@@ -330,11 +330,18 @@ test("arte para empresa: entende, pesquisa quando precisa, desenha, e a falha de
   await pedir(nova);
   assert.equal(perguntas().length, 0, "a cidade já pesquisada não pesquisa de novo");
 
-  // a logo vai só para quem descreve; a foto da pessoa, só para quem desenha; a imagem, para os dois
-  for (const [mais, viu, editou] of [[{ tipo: "marca", nome: "Lia" }, true, false], [{ tipo: "pessoa", pedido: "de azul" }, false, true], [{ tipo: "imagem" }, true, true]]) {
+  // a foto da pessoa vai só para quem desenha; a imagem, para os dois
+  for (const [mais, viu, editou] of [[{ tipo: "pessoa", pedido: "de azul" }, false, true], [{ tipo: "imagem" }, true, true]]) {
     assert.equal((await pedir({ ...nova, ...mais, imagens: [JPEG] })).status, 200);
     assert.deepEqual([olhou(), desenho().url.endsWith("edits")], [viu, editou], mais.tipo);
   }
+  // a logo refeita volta direto, sem passar pela IA de texto nem ficar guardada
+  const antes = outras.empresas.length, logo = await pedir({ ...nova, tipo: "logo", proporcao: 3, imagens: [JPEG] });
+  assert.equal(logo.dados.arte.imagem, "UklGRg==");
+  assert.equal(perguntas().length, 0);
+  assert.ok(desenho().url.endsWith("edits"));
+  assert.equal(outras.empresas.length, antes);
+  assert.ok(!chamadas.some((c) => c.url.includes("/storage/")));
   resposta = { ...resposta, frases: [{ texto: "Viver é muito perigoso", autor: "Guimarães Rosa" }] };
   assert.deepEqual((await pedir({ ...nova, tipo: "frase", tema: "coragem" })).dados.arte.frases, resposta.frases);
   assert.deepEqual((await pedir({ ...nova, tipo: "frase", frase: "A minha" })).dados.arte.frases, []);

@@ -1,5 +1,5 @@
 // A arte da caneca com a marca do cliente, montada aqui mesmo no aparelho, sempre em fundo branco. Tudo medido em milímetros.
-// Lado esquerdo: a logo e o contato, iguais aos enviados, com o desenho da IA em volta. Lado direito: uma das opções de LADO_2.
+// Lado esquerdo: a logo e, embaixo, as linhas de texto, cada uma com a sua letra, tamanho e cor. A IA não desenha nada nele. Lado direito: uma das opções de LADO_2.
 
 import { MAX_IDEIA, idDeArte } from "./artes-prontas.js";
 import { AREAS, DESENHOS } from "./temas-empresas.js";
@@ -11,17 +11,17 @@ export const LETRAS = {
   classica: { nome: "Clássica", familia: "Playfair Display", peso: 700, arquivo: "playfair", altura: 1 },
   forte: { nome: "Forte", familia: "Oswald", peso: 600, arquivo: "oswald", altura: 1.08 },
   amigavel: { nome: "Amigável", familia: "Fredoka", peso: 600, arquivo: "fredoka", altura: 1.04 },
-};
-/** Só para o nome das pessoas e a frase da arte: miúdas, ficam difíceis de ler. */
-export const LETRAS_DO_NOME = {
+  reta: { nome: "Reta", familia: "Montserrat", peso: 700, arquivo: "montserrat", altura: 0.96 },
+  cartaz: { nome: "Cartaz", familia: "Bebas Neue", peso: 400, arquivo: "bebas", altura: 1.2 },
+  nobre: { nome: "Nobre", familia: "Cinzel", peso: 700, arquivo: "cinzel", altura: 0.96 },
+  caderno: { nome: "Caderno", familia: "Caveat", peso: 700, arquivo: "caveat", altura: 1.28 },
   elegante: { nome: "Elegante", familia: "Great Vibes", peso: 400, arquivo: "greatvibes", altura: 1.3 },
   alegre: { nome: "Alegre", familia: "Pacifico", peso: 400, arquivo: "pacifico", altura: 0.92 },
   manuscrita: { nome: "Manuscrita", familia: "Dancing Script", peso: 700, arquivo: "dancing", altura: 1.16 },
-  ...LETRAS,
 };
 /** O que pode ir no lado direito: [nome, explicação]. */
 export const LADO_2 = {
-  repetir: ["Repetir a arte da logo", "Os dois lados ficam iguais"],
+  repetir: ["Repetir a logo e os textos", "Os dois lados ficam iguais"],
   pessoa: ["Foto e nome de um cliente ou colaborador", "A foto vira um desenho, com o nome em cima"],
   cidade: ["Homenagear a cidade", "A IA pesquisa os lugares e a cultura de lá"],
   frase: ["Frase", "A sua, ou uma que a IA encontra pelo tema"],
@@ -29,6 +29,12 @@ export const LADO_2 = {
 };
 export const CORES = ["#1d3557", "#0f766e", "#166534", "#c2410c", "#a61b1b", "#7c2d6b", "#6b4423", "#222222"];
 
+/** As linhas de texto da caneca. Lado esquerdo, na ordem em que aparecem embaixo da logo; `grande` e `miudo` são o nome ou a frase do lado direito e o que vai embaixo. */
+export const LINHAS = ["nome", "faz", "registro", "telefone", "site", "instagram"];
+const COM_ESTILO = [...LINHAS, "grande", "miudo"];
+/** Tamanho em pontos, como nos programas de texto. 0 é o tamanho automático. */
+export const PONTOS = { menor: 8, maior: 150 };
+const PONTO = 25.4 / 72; // em mm
 const LIMITES = { nome: 50, faz: 60, registro: 40, telefone: 20, site: 60, instagram: 40 };
 const texto = (v, n) => (typeof v === "string" ? v.replace(/\s+/g, " ").trimStart().slice(0, n) : "");
 export const areaDe = (d) => AREAS.find((a) => a.id === d.area) ?? AREAS[0];
@@ -46,10 +52,13 @@ export function normalizarMarca(v) {
   const lado = (k) => (d[k] && typeof d[k] === "object" ? d[k] : {});
   return {
     ...Object.fromEntries(Object.entries(LIMITES).map(([k, n]) => [k, d.exemplo?.[k] && d.exemplo[k] === d[k] ? "" : texto(d[k], n)])), // rascunho antigo, feito a partir de um modelo: o dado inventado sai
-    area: areaDe(d).id, modo: d.modo === "nome" ? "nome" : "logo", semFundo: d.semFundo !== false, tamanho: Number.isFinite(d.tamanho) ? Math.min(100, Math.max(50, d.tamanho)) : 100,
-    letra: um(d.letra, LETRAS, "moderna"), letraDoNome: um(d.letraDoNome, LETRAS_DO_NOME, "elegante"), cor: /^#[0-9a-f]{6}$/i.test(d.cor ?? "") ? d.cor : CORES[0],
+    area: areaDe(d).id, modo: d.modo === "nome" ? "nome" : "logo", tamanho: Number.isFinite(d.tamanho) ? Math.min(100, Math.max(25, d.tamanho)) : 80,
+    estilos: Object.fromEntries(COM_ESTILO.map((k) => {
+      // rascunho antigo: a letra e a cor eram uma só para tudo
+      const e = d.estilos?.[k] ?? { letra: k === "grande" ? d.letraDoNome : d.letra, cor: k === "nome" ? d.cor : "" };
+      return [k, { letra: um(e.letra, LETRAS, k === "grande" ? "elegante" : "moderna"), tam: e.tam >= PONTOS.menor && e.tam <= PONTOS.maior ? Math.round(e.tam) : 0, cor: /^#[0-9a-f]{6}$/i.test(e.cor ?? "") ? e.cor : "" }];
+    })),
     lado2: um(d.lado2, LADO_2, ""),
-    marca: { ...lerArte(lado("marca")), semArte: lado("marca").semArte === true }, // `semArte`: a IA falhou, e a logo pode ir sozinha
     pessoa: { ...lerArte(lado("pessoa")), nome: texto(lado("pessoa").nome, 30) },
     cidade: { ...lerArte(lado("cidade")), uf: /^[A-Z]{2}$/.test(lado("cidade").uf ?? "") ? lado("cidade").uf : "", cidade: texto(lado("cidade").cidade, 50) },
     frase: { ...lerArte(lado("frase")), frase: texto(lado("frase").frase, 90), tema: texto(lado("frase").tema, 160) },
@@ -57,7 +66,7 @@ export function normalizarMarca(v) {
   };
 }
 /** Guarda uma arte nova no lado dela e já a escolhe. */
-export const comArte = (lado, nova) => ({ ...lado, arteId: nova.id, texto: nova.texto, autor: nova.autor, feitas: [nova, ...lado.feitas].slice(0, MAX_FEITAS) });
+export const comArte = (lado, nova) => ({ ...lado, arteId: nova.id, texto: nova.texto || lado.texto, autor: nova.autor, feitas: [nova, ...lado.feitas].slice(0, MAX_FEITAS) });
 
 /** O que vai escrito no lado direito: { nome, cargo } (o grande e o miúdo) ou null. */
 export function textoDoLado2(d) {
@@ -73,15 +82,17 @@ export const digitos = (v) => String(v ?? "").replace(/\D/g, "").replace(/^55(?=
 export const telefoneBonito = (v) => { const n = digitos(v); return n.length === 10 || n.length === 11 ? `(${n.slice(0, 2)}) ${n.slice(2, -4)}-${n.slice(-4)}` : v.trim(); };
 export const siteLimpo = (v) => v.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
 export const instagramLimpo = (v) => v.trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, "").replace(/^@+/, "").replace(/[/?].*$/, "");
-const contatos = (d) => [d.telefone.trim() && ["whatsapp-logo", telefoneBonito(d.telefone)], d.site.trim() && ["globe", siteLimpo(d.site)], d.instagram.trim() && ["instagram-logo", `@${instagramLimpo(d.instagram)}`]].filter(Boolean);
+/** Os contatos: o símbolo que vai na frente e como o texto sai escrito. */
+const CONTATOS = { telefone: ["whatsapp-logo", telefoneBonito], site: ["globe", siteLimpo], instagram: ["instagram-logo", (v) => `@${instagramLimpo(v)}`] };
+const comoSai = (d, campo) => CONTATOS[campo]?.[1](d[campo]) ?? d[campo].trim();
 
 /** O que falta para a caneca poder ir para o carrinho: { campo, erro } ou null. */
 export function oQueFalta(d, temLogo) {
   if (d.modo === "logo" && !temLogo) return { campo: "logo", erro: "Envie a sua logo." };
   if (d.modo === "nome" && !d.nome.trim()) return { campo: "nome", erro: "Escreva o nome da empresa ou o seu." };
-  if (!d.marca.arteId && !d.marca.semArte) return { campo: "criar_marca", erro: "Toque em “Gerar a arte” para criar o lado esquerdo." };
   if (!d.lado2) return { campo: "lado2", erro: "Escolha o que vai no lado direito." };
   if (d.lado2 === "pessoa" && !d.pessoa.nome.trim()) return { campo: "pessoa_nome", erro: "Escreva o nome da pessoa." };
+  if (d.lado2 === "frase" && d.frase.frase.trim()) return null; // a frase pode ir sozinha, sem desenho
   if (d.lado2 !== "repetir" && !d[d.lado2].arteId) return { campo: `criar_${d.lado2}`, erro: "Toque em “Gerar a arte” para criar o lado direito." };
   if (d.lado2 === "frase" && !textoDoLado2(d)) return { campo: "frase", erro: "Escreva a frase." };
   return null;
@@ -95,7 +106,7 @@ export function resumoDaMarca(d) {
     cidade: () => junto(`homenagem a ${d.cidade.cidade}, ${d.cidade.uf}`, entre(d.cidade.texto), d.cidade.pedido.trim() && `destaque: ${entre(d.cidade.pedido)}`),
     frase: () => junto(entre(escrito?.nome ?? ""), escrito?.cargo), imagem: () => junto("arte da imagem enviada", entre(d.imagem.texto), d.imagem.pedido.trim() && `pedido: ${entre(d.imagem.pedido)}`),
   }[d.lado2]?.() ?? "em branco";
-  return [`Lado esquerdo: ${junto(d.modo === "logo" && "logo enviada", d.nome.trim(), d.faz.trim(), d.registro.trim(), ...contatos(d).map(([, t]) => t))}`, `Lado direito: ${lado2}`];
+  return [`Lado esquerdo: ${junto(d.modo === "logo" && "logo enviada", ...LINHAS.filter((k) => d[k].trim()).map((k) => comoSai(d, k)))}`, `Lado direito: ${lado2}`];
 }
 
 // ---------- cores ----------
@@ -108,8 +119,9 @@ const paraLer = (cor) => { let c = cor; while (contraste(c, "#ffffff") < 3.6) c 
 const noBranco = (cor) => (contraste(cor, "#ffffff") >= 3 ? cor : "#1b1b1b");
 
 // ---------- logo ----------
+const FOLGA = 38; // quanto a cor pode mudar e ainda ser o fundo
 /** Apaga o fundo liso de uma imagem, a partir das bordas: o branco de dentro da logo fica. Devolve se achou um fundo. */
-export function apagarFundo({ data, width: w, height: h }, folga = 38) {
+export function apagarFundo({ data, width: w, height: h }, folga = FOLGA) {
   const cantos = [0, w - 1, (h - 1) * w, h * w - 1].map((p) => [...data.slice(p * 4, p * 4 + 4)]);
   if (cantos.some((c) => c[3] < 250)) return false; // já veio sem fundo
   const [r, g, b] = cantos[0], longe = (p) => Math.max(Math.abs(data[p * 4] - r), Math.abs(data[p * 4 + 1] - g), Math.abs(data[p * 4 + 2] - b));
@@ -171,21 +183,68 @@ export async function lerLogo(arquivo) {
   return c;
 }
 
-/** A logo pronta para a arte: sem o fundo (se pedido) e sem as sobras em volta. */
-export function prepararLogo(original, semFundo) {
-  const dados = original.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, original.width, original.height);
-  const tinhaFundo = semFundo && apagarFundo(dados), m = miolo(dados);
-  if (!m) throw new Error("Esta imagem está vazia. Tente outra.");
-  const inteira = tela(original.width, original.height), c = tela(m.w, m.h);
-  inteira.getContext("2d").putImageData(dados, 0, 0);
-  c.getContext("2d").drawImage(inteira, -m.x, -m.y);
-  return { imagem: c, tinhaFundo, cor: corDaLogo(dados) };
+/** Os ajustes que a pessoa faz na logo (logo-da-empresa.js). `riscos`: o que ela apagou com o dedo, [{ r, p: [x, y, …] }], em fração da largura. */
+export function normalizarAjuste(v) {
+  const riscos = (Array.isArray(v?.riscos) ? v.riscos : []).filter((x) => x?.r > 0 && x.r < 1 && Array.isArray(x.p) && x.p.length > 1 && x.p.length % 2 === 0 && x.p.every(Number.isFinite)).map(({ r, p }) => ({ r, p }));
+  return { semFundo: v?.semFundo !== false, folga: v?.folga >= 5 && v.folga <= 160 ? v.folga : FOLGA, dentro: v?.dentro === true, cor: /^#[0-9a-f]{6}$/i.test(v?.cor ?? "") ? v.cor : "", riscos };
+}
+/** Tira também o que tem a cor do fundo por dentro da logo, como o miolo das letras. */
+function apagarPorDentro({ data }, [r, g, b], folga) {
+  for (let i = 0; i < data.length; i += 4) {
+    const longe = Math.max(Math.abs(data[i] - r), Math.abs(data[i + 1] - g), Math.abs(data[i + 2] - b));
+    if (longe <= folga) data[i + 3] = 0; else if (longe < folga + 40) data[i + 3] = Math.min(data[i + 3], ((longe - folga) / 40) * 255);
+  }
+}
+/** A logo quase some na caneca branca? */
+function muitoClara(data) {
+  let tinta = 0, claros = 0;
+  for (let i = 0; i < data.length; i += 16) if (data[i + 3] > 128) { tinta++; if (Math.min(data[i], data[i + 1], data[i + 2]) > 215) claros++; }
+  return claros > tinta * 0.75;
+}
+/** Pinta a logo de uma cor só. O branco de dentro continua branco, a não ser que ela seja quase toda clara. */
+export function pintarLogo(data, cor, tudo) {
+  const nova = rgb(cor);
+  for (let i = 0; i < data.length; i += 4) {
+    const branco = tudo ? 0 : Math.min(1, Math.max(0, (Math.min(data[i], data[i + 1], data[i + 2]) - 190) / 50));
+    for (let c = 0; c < 3; c++) data[i + c] = nova[c] + (255 - nova[c]) * branco;
+  }
+}
+/** A logo ajustada, ainda do tamanho da imagem enviada: { tela, fundo, clara }. `fundo`: "tirado", "sem" ou "difícil", quando ele não é liso. */
+export function tratarLogo(original, ajuste) {
+  const { width: w, height: h } = original, dados = original.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h);
+  const canto = [...dados.data.slice(0, 4)], semFundo = [0, w - 1, (h - 1) * w, h * w - 1].some((p) => dados.data[p * 4 + 3] < 250);
+  const tirou = ajuste.semFundo && apagarFundo(dados, ajuste.folga);
+  if (ajuste.dentro) apagarPorDentro(dados, semFundo ? [255, 255, 255] : canto, ajuste.folga);
+  const c = tela(w, h), ctx = c.getContext("2d");
+  ctx.putImageData(dados, 0, 0);
+  ctx.globalCompositeOperation = "destination-out";
+  for (const risco of ajuste.riscos) riscar(ctx, risco, w);
+  ctx.globalCompositeOperation = "source-over";
+  const pronta = ctx.getImageData(0, 0, w, h), clara = muitoClara(pronta.data);
+  if (ajuste.cor) { pintarLogo(pronta.data, ajuste.cor, clara); ctx.putImageData(pronta, 0, 0); }
+  return { tela: c, clara: clara && !ajuste.cor, fundo: tirou ? "tirado" : semFundo ? "sem" : "difícil" };
+}
+export function riscar(ctx, { r, p }, w) {
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.lineWidth = r * 2 * w;
+  ctx.beginPath();
+  ctx.moveTo(p[0] * w, p[1] * w);
+  for (let i = 0; i < p.length; i += 2) ctx.lineTo(p[i] * w + 0.01, p[i + 1] * w);
+  ctx.stroke();
+}
+/** A logo pronta para a arte, sem as sobras em volta: { imagem, cor, clara }, ou null se não sobrou nada. */
+export function prepararLogo({ tela: tratada, clara }) {
+  const dados = tratada.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, tratada.width, tratada.height), m = miolo(dados);
+  if (!m) return null;
+  const c = tela(m.w, m.h);
+  c.getContext("2d").drawImage(tratada, -m.x, -m.y);
+  return { imagem: c, cor: corDaLogo(dados), clara };
 }
 
 // ---------- letras ----------
 const carregadas = new Map();
 export function carregarLetra(id) {
-  const { familia, peso, arquivo } = LETRAS_DO_NOME[id];
+  const { familia, peso, arquivo } = LETRAS[id];
   if (!carregadas.has(id)) {
     const f = new FontFace(familia, `url(/fontes/${arquivo}.woff2)`, { weight: String(peso) });
     carregadas.set(id, f.load().then(() => document.fonts.add(f)).catch(() => carregadas.delete(id)));
@@ -226,43 +285,62 @@ function icone(ctx, nome, x, y, lado, cor, giro = 0) {
   ctx.restore();
 }
 
+/** Um bloco é uma parte da coluna de textos, que `empilhar` põe no lugar. `desenhar(cx, y)` devolve a largura que ocupou. */
 function blocoDeTexto(ctx, escrito, letra, opcoes, cor, avisos) {
   const e = encaixar(ctx, escrito, letra, opcoes);
   if (!e.cabe) avisos.add("Um dos textos ficou longo demais e foi cortado. Escreva mais curto.");
-  return { altura: e.altura, depois: opcoes.depois ?? 0, desenhar: (cx, y) => {
+  return { altura: e.altura, depois: opcoes.depois ?? 0, t: e.t, cor, desenhar: (cx, y) => {
     ctx.font = `${letra.peso} ${e.t * letra.altura}px "${letra.familia}", sans-serif`;
     ctx.fillStyle = cor;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     e.linhas.forEach((l, i) => ctx.fillText(l, cx, y + (i + 0.5) * e.t * 1.18));
+    return Math.max(...e.linhas.map((l) => ctx.measureText(l).width));
   } };
 }
 
-function blocoDeContato(ctx, [desenho, escrito], letra, cor, largura, avisos, tamanho = 5) {
-  const e = encaixar(ctx, escrito, letra, { tamanho, menor: 3, largura: largura - tamanho * 1.5 });
+function blocoDeContato(ctx, desenho, escrito, letra, { tamanho, largura, depois }, cor, avisos) {
+  const e = encaixar(ctx, escrito, letra, { tamanho, menor: 2.8, largura: largura - tamanho * 1.5 });
   if (!e.cabe) avisos.add("Um dos textos ficou longo demais e foi cortado. Escreva mais curto.");
-  return { altura: e.t * 1.36, depois: 0, desenhar: (cx, y) => {
+  return { altura: e.t * 1.36, depois, t: e.t, cor, desenhar: (cx, y) => {
     ctx.font = `${letra.peso} ${e.t * letra.altura}px "${letra.familia}", sans-serif`;
-    const w = ctx.measureText(e.linhas[0]).width, lado = e.t * 1.15, x = cx - (w + lado + 1.2) / 2;
+    const w = ctx.measureText(e.linhas[0]).width, lado = e.t * 1.15, vao = e.t * 0.24, x = cx - (w + lado + vao) / 2;
     icone(ctx, desenho, x, y + (e.t * 1.36 - lado) / 2, lado, cor);
     ctx.fillStyle = cor;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(e.linhas[0], x + lado + 1.2, y + e.t * 0.7);
+    ctx.fillText(e.linhas[0], x + lado + vao, y + e.t * 0.7);
+    return w + lado + vao;
   } };
 }
 
+const alturaDe = (blocos) => blocos.reduce((s, b, i) => s + b.altura + (i < blocos.length - 1 ? b.depois : 0), 0);
+/** Desenha os blocos em coluna, no meio de `altura`. Devolve onde cada um ficou: [{ campo, x, y, w, h, pontos, cor }]. */
 function empilhar(blocos, cx, topo, altura) {
-  const soma = blocos.reduce((s, b, i) => s + b.altura + (i < blocos.length - 1 ? b.depois : 0), 0);
-  let y = topo + (altura - soma) / 2;
-  for (const b of blocos) { b.desenhar(cx, y); y += b.altura + b.depois; }
+  let y = topo + (altura - alturaDe(blocos)) / 2;
+  return blocos.map((b) => {
+    const w = b.desenhar(cx, y), lugar = { campo: b.campo, x: cx - w / 2, y, w, h: b.altura, pontos: b.t / PONTO, cor: b.cor };
+    y += b.altura + b.depois;
+    return lugar;
+  });
+}
+/** O mesmo, mas se a coluna passar da altura do lugar tudo diminui junto. */
+function empilharNoLugar(ctx, blocos, { x, y, w, h }, avisos) {
+  const k = Math.min(1, h / alturaDe(blocos)), cx = x + w / 2;
+  if (k < 0.97) avisos.add("Os textos não cabiam neste tamanho, e diminuímos tudo junto. Diminua ou apague uma linha.");
+  ctx.save();
+  ctx.translate(cx, y);
+  ctx.scale(k, k);
+  const lugares = empilhar(blocos, 0, 0, h / k);
+  ctx.restore();
+  return lugares.map((l) => ({ ...l, x: cx + l.x * k, y: y + l.y * k, w: l.w * k, h: l.h * k, pontos: l.pontos * k }));
 }
 
 // ---------- a arte da IA e o nome por cima ----------
 const CELULA = 8; // pixels
 /**
  * Onde há desenho numa arte de fundo branco: `caixa` em pixels e `meio`, o maior vazio no centro da caixa (em fração dela),
- * ou null se o desenho não deixa lugar para o nome no meio. `alto`: o mesmo, de forma mais quadrada, para a logo com os dados embaixo.
+ * ou null se o desenho não deixa lugar para o nome no meio.
  */
 export function lerVazio({ data, width: w, height: h }) {
   const cw = Math.ceil(w / CELULA), ch = Math.ceil(h / CELULA), tinta = new Uint8Array(cw * ch);
@@ -273,47 +351,43 @@ export function lerVazio({ data, width: w, height: h }) {
   const tem = (x, y) => tinta[y * cw + x] > 2; // um pontinho solto não conta
   let x0 = cw, y0 = ch, x1 = -1, y1 = -1;
   for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) if (tem(x, y)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = y; }
-  if (x1 < 0) return { caixa: null, meio: null, alto: null };
+  if (x1 < 0) return { caixa: null, meio: null };
   const L = x1 - x0 + 1, A = y1 - y0 + 1, centro = x0 + (L >> 1);
   const metade = Array.from({ length: A }, (_, i) => { let n = 0; while (centro - n >= x0 && centro + n <= x1 && !tem(centro - n, y0 + i) && !tem(centro + n, y0 + i)) n++; return n; });
-  const maior = (forma) => {
-    let meio = null, nota = 0;
-    for (let a = 0; a < A; a++) for (let b = a; b < A && metade[b]; b++) {
-      // o texto fica no centro: em cima e embaixo o desenho pode entrar um pouco nos cantos
-      const lh = b - a + 1, beira = Math.floor(lh / 4);
-      let lado = Infinity;
-      for (let i = a; i <= b; i++) lado = Math.min(lado, i < a + beira || i > b - beira ? metade[i] / 0.72 : metade[i]);
-      lado = Math.floor(lado);
-      if (!lado) continue;
-      const lw = 2 * lado - 1, vale = Math.min(lw, lh * forma) + (lw + lh) / 10;
-      if (vale > nota) { nota = vale; meio = { x: (centro - lado + 1 - x0) / L, y: a / A, w: lw / L, h: lh / A }; }
-    }
-    const miolo = meio && meio.y + meio.h / 2;
-    return meio && meio.w >= 0.42 && meio.h >= 0.26 && miolo > 0.3 && miolo < 0.7 ? meio : null;
-  };
+  let meio = null, nota = 0;
+  for (let a = 0; a < A; a++) for (let b = a; b < A && metade[b]; b++) {
+    // o texto fica no centro: em cima e embaixo o desenho pode entrar um pouco nos cantos
+    const lh = b - a + 1, beira = Math.floor(lh / 4);
+    let lado = Infinity;
+    for (let i = a; i <= b; i++) lado = Math.min(lado, i < a + beira || i > b - beira ? metade[i] / 0.72 : metade[i]);
+    lado = Math.floor(lado);
+    if (!lado) continue;
+    const lw = 2 * lado - 1, vale = Math.min(lw, lh * 2.4) + (lw + lh) / 10; // nome e frase juntos: mais largos que altos
+    if (vale > nota) { nota = vale; meio = { x: (centro - lado + 1 - x0) / L, y: a / A, w: lw / L, h: lh / A }; }
+  }
+  const miolo = meio && meio.y + meio.h / 2;
   return {
     caixa: { x: x0 * CELULA, y: y0 * CELULA, w: Math.min(w - x0 * CELULA, L * CELULA), h: Math.min(h - y0 * CELULA, A * CELULA) },
-    meio: maior(2.4), // nome e frase são mais largos que altos
-    alto: maior(1),
+    meio: meio && meio.w >= 0.42 && meio.h >= 0.26 && miolo > 0.3 && miolo < 0.7 ? meio : null,
   };
 }
 
 /** Prepara a arte que chegou, já com o fundo clareado: sem as sobras brancas em volta, com o lugar do nome e a cor mais forte. */
 export function prepararArte(canvas) {
-  const dados = canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height), { caixa, meio, alto } = lerVazio(dados);
+  const dados = canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height), { caixa, meio } = lerVazio(dados);
   if (!caixa) throw new Error("Esta arte veio vazia. Escolha outra.");
   const imagem = tela(caixa.w, caixa.h);
   imagem.getContext("2d").drawImage(canvas, -caixa.x, -caixa.y);
-  return { imagem, meio, alto, cor: corDaLogo(dados, 130) ?? corDaLogo(dados) }; // a cor mais viva fica melhor na letra
+  return { imagem, meio, cor: corDaLogo(dados, 130) ?? corDaLogo(dados) }; // a cor mais viva fica melhor na letra
 }
 
-/** Escreve o nome (ou a frase) no lugar dele: { x, y, w, h, letra, letra2, cor, cor2, frase }. É a mesma conta na loja e na impressão. */
+/** Só para os pedidos com uma lista de nomes. Escreve o nome no lugar dele: { x, y, w, h, letra, letra2, cor, cor2, frase }. É a conta que a loja usou quando o pedido foi feito: não mude. */
 export function escreverNome(ctx, lugar, { nome, cargo = "" }, avisos = new Set()) {
-  const { x, y, w, h, frase = "" } = lugar, letra2 = LETRAS_DO_NOME[lugar.letra2], miudos = [cargo, frase].filter(Boolean);
+  const { x, y, w, h, frase = "" } = lugar, letra2 = LETRAS[lugar.letra2], miudos = [cargo, frase].filter(Boolean);
   const embaixo = miudos.map((t, i) => blocoDeTexto(ctx, t, letra2, { tamanho: Math.min(5, h * 0.18), menor: 2.6, largura: w * 0.86, maximo: 2, teto: h * (miudos.length > 1 ? 0.27 : 0.4), depois: i ? 0 : 0.6, equilibrar: true }, lugar.cor2, avisos));
   const resto = h - embaixo.reduce((s, b) => s + b.altura + b.depois, 0) - (embaixo.length ? 1 : 0);
   // o nome nunca é cortado: diminui até caber inteiro, em uma ou mais linhas
-  const grande = blocoDeTexto(ctx, nome, LETRAS_DO_NOME[lugar.letra], { tamanho: Math.min(24, resto / 1.4), menor: 1.6, largura: w, maximo: 3, teto: resto, depois: 1, equilibrar: true }, lugar.cor, avisos);
+  const grande = blocoDeTexto(ctx, nome, LETRAS[lugar.letra], { tamanho: Math.min(24, resto / 1.4), menor: 1.6, largura: w, maximo: 3, teto: resto, depois: 1, equilibrar: true }, lugar.cor, avisos);
   empilhar([grande, ...embaixo], x + w / 2, y, h);
 }
 
@@ -329,69 +403,73 @@ export async function arteComNome(base, lugar, pessoa, medidas = MEDIDAS) {
   return new Promise((ok, falha) => c.toBlob((b) => (b ? ok(b) : falha(new Error("Não consegui escrever o nome na arte. Tente de novo."))), "image/jpeg", 0.95));
 }
 
-const ESPACO = { w: 106, y: 5, h: 85 }; // onde a arte da IA cabe, em cada lado
-/** Desenha a arte e devolve o lugar vazio dela: no meio ou, com `acima`, por cima. Sem arte, o lado inteiro. */
-function porArte(ctx, arte, cx, acima = 0) {
-  const e = { ...ESPACO, x: cx - ESPACO.w / 2 };
-  if (!arte) return { x: e.x + 8, y: e.y + 2, w: e.w - 16, h: e.h - 4, meio: false };
-  const { imagem, meio } = arte, topo = meio ? 0 : acima;
-  const k = Math.min(e.w / imagem.width, (e.h - topo) / imagem.height), w = imagem.width * k, h = imagem.height * k, x = cx - w / 2, y = e.y + (e.h - topo - h) / 2 + topo;
+const ESPACO = { w: 106, y: 5, h: 85 }; // o que dá para usar de cada lado
+/** Desenha a arte da IA deixando `acima` livre em cima. Devolve o vazio no meio dela, se tiver. */
+function porArte(ctx, { imagem, meio }, cx, acima = 0) {
+  const k = Math.min(ESPACO.w / imagem.width, (ESPACO.h - acima) / imagem.height), w = imagem.width * k, h = imagem.height * k, x = cx - w / 2, y = ESPACO.y + acima + (ESPACO.h - acima - h) / 2;
   ctx.drawImage(imagem, x, y, w, h);
-  if (meio) return { x: x + meio.x * w, y: y + meio.y * h, w: meio.w * w, h: meio.h * h, meio: true };
-  return topo ? { x: cx - 45, y: y - topo, w: 90, h: topo - 1.5, meio: false } : null;
+  return meio && { x: x + meio.x * w + 2.5, y: y + meio.y * h + 1.5, w: meio.w * w - 5, h: meio.h * h - 3 };
 }
 
-/** A logo e os dados, no lugar que o desenho deixou. Se não couber folgado, tudo diminui junto. */
-function ladoDaMarca(ctx, d, logo, arte, cx, avisos) {
-  let lugar = porArte(ctx, arte && { ...arte, meio: arte.alto }, cx);
-  if (!lugar) { // o desenho invadiu o meio: abre um espaço branco para a logo não ficar por cima dele
-    lugar = { x: cx - 34, y: ESPACO.y + ESPACO.h / 2 - 27, w: 68, h: 54, meio: true };
-    ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.roundRect(lugar.x, lugar.y, lugar.w, lugar.h, 6); ctx.fill();
+const ESCURO = "#333333";
+/** A logo e as linhas de texto, cada uma com o estilo dela. */
+function ladoDaMarca(ctx, d, logo, cx, avisos) {
+  const lugar = { x: cx - 50, y: ESPACO.y, w: 100, h: ESPACO.h }, comLogo = d.modo === "logo" && logo, blocos = [];
+  for (const campo of LINHAS) {
+    if (!d[campo].trim()) continue;
+    const { letra, tam, cor } = d.estilos[campo], l = LETRAS[letra], contato = CONTATOS[campo];
+    const automatico = { nome: comLogo ? 9 : 17, faz: 6, registro: 5 }[campo] ?? 6, tamanho = tam ? tam * PONTO : automatico, largura = lugar.w;
+    blocos.push({ campo, ...(contato ? blocoDeContato(ctx, contato[0], comoSai(d, campo), l, { tamanho, largura, depois: 0.6 }, cor || ESCURO, avisos)
+      : blocoDeTexto(ctx, d[campo], l, { tamanho, menor: 2.8, largura, maximo: 2, depois: 1.2, equilibrar: true }, cor || (campo === "nome" ? noBranco(logo?.cor ?? CORES[0]) : ESCURO), avisos)) });
   }
-  if (lugar.meio) lugar = { x: lugar.x + 2, y: lugar.y + 2, w: lugar.w - 4, h: lugar.h - 4 };
-  const letra = LETRAS[d.letra], cor = noBranco(d.cor), lista = contatos(d), comLogo = d.modo === "logo" && logo;
-  const montar = (k) => {
-    const avisos = new Set(), largura = Math.min(84, lugar.w / k), altura = lugar.h / k, textos = [];
-    if (d.nome.trim()) textos.push(blocoDeTexto(ctx, d.nome, letra, comLogo ? { tamanho: 9, menor: 5, largura, maximo: 1, depois: 1.2 } : { tamanho: 17, menor: 7, largura, maximo: 2, depois: 2, equilibrar: true }, cor, avisos));
-    if (d.faz.trim()) textos.push(blocoDeTexto(ctx, d.faz, letra, { tamanho: 5.6, menor: 3.6, largura, maximo: 2, depois: 1, equilibrar: true }, "#333333", avisos));
-    if (d.registro.trim()) textos.push(blocoDeTexto(ctx, d.registro, letra, { tamanho: 4.6, menor: 3.4, largura, depois: 1 }, "#333333", avisos));
-    if (lista.length && textos.length) textos.at(-1).depois = 3.4;
-    textos.push(...lista.map((c) => blocoDeContato(ctx, c, letra, "#333333", largura, avisos)));
-    return { k, largura, altura, textos, avisos, ocupado: textos.reduce((s, b) => s + b.altura + b.depois, 0) };
-  };
-  let m = montar(1);
-  while (m.k > 0.55 && m.ocupado + (comLogo ? Math.max(30, m.altura * 0.42) : 0) > m.altura) m = montar(m.k - 0.05);
-  const { k, largura, altura, textos, ocupado } = m;
-  m.avisos.forEach((a) => avisos.add(a));
+  const contato = blocos.findIndex((b) => CONTATOS[b.campo]);
+  if (contato > 0) blocos[contato - 1].depois = 3; // um respiro antes do contato
   if (comLogo) {
-    const sobra = Math.max(14, Math.min(textos.length ? 50 : 64, altura - ocupado - (textos.length ? 3 : 0))), t = Math.min(largura / logo.width, sobra / logo.height) * (d.tamanho / 100), w = logo.width * t, h = logo.height * t;
-    if (logo.width / ((w * k) / 25.4) < 110) avisos.add("Esta logo é pequena e pode sair borrada na caneca. Se tiver, mande uma maior.");
-    textos.unshift({ altura: h, depois: 3, desenhar: (x, y) => ctx.drawImage(logo, x - w / 2, y, w, h) });
+    const { imagem } = logo, sobra = Math.max(14, lugar.h - alturaDe(blocos) - 4), k = Math.min(lugar.w / imagem.width, sobra / imagem.height) * (d.tamanho / 100), w = imagem.width * k, h = imagem.height * k;
+    if (imagem.width / (w / 25.4) < 110) avisos.add("Esta logo é pequena e pode sair borrada na caneca. Mande uma maior ou toque em “Ajustar a logo” e em “Refazer com a IA”.");
+    if (logo.clara) avisos.add("Esta logo é muito clara e quase some na caneca branca. Toque em “Ajustar a logo” e troque a cor.");
+    blocos.unshift({ campo: "logo", altura: h, depois: 4, t: 0, desenhar: (x, y) => { ctx.drawImage(imagem, x - w / 2, y, w, h); return w; } });
   }
-  ctx.save();
-  ctx.translate(lugar.x + lugar.w / 2, lugar.y);
-  ctx.scale(k, k);
-  empilhar(textos, 0, 0, altura);
-  ctx.restore();
+  return blocos.length ? empilharNoLugar(ctx, blocos, lugar, avisos) : [];
 }
 
+/** O nome ou a frase, e o que vai embaixo. Sem um tamanho escolhido, o texto se ajusta a `largura` × `altura`. */
+function blocosDoLado2(ctx, d, { nome, cargo }, { largura, altura }, corDaArte, avisos) {
+  const { grande: g, miudo: m } = d.estilos, blocos = [], toda = ESPACO.w - 8;
+  if (cargo) blocos.push({ campo: "miudo", ...blocoDeTexto(ctx, cargo, LETRAS[m.letra], m.tam ? { tamanho: m.tam * PONTO, menor: 2.6, largura: toda, maximo: 4, equilibrar: true }
+    : { tamanho: Math.min(5, altura * 0.18), menor: 2.6, largura: largura * 0.86, maximo: 2, teto: altura * 0.4, equilibrar: true }, m.cor || ESCURO, avisos) });
+  const resto = altura - (cargo ? blocos[0].altura + 1 : 0);
+  blocos.unshift({ campo: "grande", ...blocoDeTexto(ctx, nome, LETRAS[g.letra], g.tam ? { tamanho: g.tam * PONTO, menor: 1.6, largura: toda, maximo: 6, depois: 1, equilibrar: true }
+    : { tamanho: Math.min(24, resto / 1.4), menor: 1.6, largura, maximo: 3, teto: resto, depois: 1, equilibrar: true }, g.cor || paraLer(corDaArte ?? "#222222"), avisos) });
+  return blocos;
+}
 /** O desenho da opção escolhida, com o nome ou a frase por cima. */
 function ladoDaOpcao(ctx, d, arte, cx, avisos) {
-  const escrito = textoDoLado2(d), l = porArte(ctx, arte, cx, escrito ? Math.min(24, ESPACO.h * 0.29) : 0);
-  if (!escrito || !l) return;
-  const lugar = l.meio ? { x: l.x + 2.5, y: l.y + 1.5, w: l.w - 5, h: l.h - 3 } : l;
-  escreverNome(ctx, { ...lugar, letra: d.letraDoNome, letra2: d.letra, cor: paraLer(arte?.cor ?? "#222222"), cor2: "#333333" }, escrito, avisos);
+  const escrito = textoDoLado2(d), inteiro = { x: cx - ESPACO.w / 2, y: ESPACO.y, w: ESPACO.w, h: ESPACO.h };
+  if (!escrito) { if (arte) porArte(ctx, arte, cx); return []; }
+  if (!arte) return empilharNoLugar(ctx, blocosDoLado2(ctx, d, escrito, { largura: 90, altura: 60 }, null, avisos), inteiro, avisos);
+  if (arte.meio) {
+    const l = porArte(ctx, arte, cx), blocos = blocosDoLado2(ctx, d, escrito, { largura: l.w, altura: l.h }, arte.cor, avisos), folga = Math.min(l.y - ESPACO.y, ESPACO.y + ESPACO.h - l.y - l.h);
+    return empilharNoLugar(ctx, blocos, { x: cx - 1, w: 2, y: l.y - folga, h: l.h + folga * 2 }, avisos); // texto grande por escolha pode passar por cima do desenho
+  }
+  const blocos = blocosDoLado2(ctx, d, escrito, { largura: 90, altura: 23 }, arte.cor, avisos), topo = Math.min(48, Math.max(12, alturaDe(blocos)));
+  porArte(ctx, arte, cx, topo + 1.5); // o desenho abre espaço para o texto
+  return empilharNoLugar(ctx, blocos, { ...inteiro, h: topo }, avisos);
 }
 
-/** Desenha a arte inteira. `escala` 1 é a de impressão (300 dpi). `artes`: { marca, lado2 }, as da IA já preparadas. Devolve { canvas, avisos }. */
-export function desenharMarca(d, logo, escala = 1, artes = {}) {
+/**
+ * Desenha a arte inteira. `logo`: o que `prepararLogo` devolve. `arte`: a da IA no lado direito, já preparada. `escala` 1 é a de impressão (300 dpi).
+ * Devolve { canvas, avisos, lugares }; `lugares` diz onde ficou cada parte, em mm, com o tamanho e a cor que saíram: [{ lado, campo, x, y, w, h, pontos, cor }].
+ */
+export function desenharMarca(d, logo, arte, escala = 1) {
   const { largura, altura } = MEDIDAS, c = tela(Math.round(largura * MM * escala), Math.round(altura * MM * escala)), ctx = c.getContext("2d"), avisos = new Set();
   ctx.scale(c.width / largura, c.height / altura);
   ctx.imageSmoothingQuality = "high";
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, largura, altura);
-  ladoDaMarca(ctx, d, logo, artes.marca, largura / 4, avisos);
-  if (d.lado2 === "repetir") ladoDaMarca(ctx, d, logo, artes.marca, (largura * 3) / 4, avisos);
-  else if (d.lado2) ladoDaOpcao(ctx, d, artes.lado2, (largura * 3) / 4, avisos);
-  return { canvas: c, avisos: [...avisos] };
+  const no = (lado, lugares) => lugares.map((l) => ({ lado, ...l })), cx = [largura / 4, (largura * 3) / 4];
+  const lugares = [...no(1, ladoDaMarca(ctx, d, logo, cx[0], avisos)), ...no(2, d.lado2 === "repetir" ? ladoDaMarca(ctx, d, logo, cx[1], avisos) : d.lado2 ? ladoDaOpcao(ctx, d, arte, cx[1], avisos) : [])];
+  return { canvas: c, avisos: [...avisos], lugares };
 }
+/** As letras que a arte usa agora. */
+export const letrasDaMarca = (d) => [...new Set(Object.values(d.estilos).map((e) => e.letra))];
