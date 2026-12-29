@@ -285,7 +285,8 @@ async function guardarCarrinho(pedido: Record<string, unknown>, req: Request) {
   const total = Number.isInteger(pedido.total) && (pedido.total as number) >= 0 ? Math.min(pedido.total as number, 10_000_000) : 0;
   const linha = { ...contato, total, mudou_em: new Date().toISOString(), itens: itens.map((i) => ({ ...i, titulo: artes.find((a) => a.id === i.modelo)?.titulo ?? "Caneca" })) };
   const mudou = await banco(`caneca_facil_carrinhos?id=eq.${id}`, linha, "PATCH");
-  if (!mudou.length) await banco("caneca_facil_carrinhos", { id, ...linha });
+  // dois salvamentos ao mesmo tempo: o que chegar depois encontra a linha já criada e só atualiza
+  if (!mudou.length) await banco("caneca_facil_carrinhos", { id, ...linha }).catch(() => banco(`caneca_facil_carrinhos?id=eq.${id}`, linha, "PATCH"));
   await banco(`caneca_facil_carrinhos?mudou_em=lt.${new Date(Date.now() - 30 * 864e5).toISOString()}`, undefined, "DELETE");
   return {};
 }
