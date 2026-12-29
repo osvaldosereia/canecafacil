@@ -35,7 +35,7 @@ export function renderRodape() {
   const c = loja.contato;
   $("#empresa").replaceChildren(...(c ? [el("p", {}, [c.nome, documento(c.documento)].filter(Boolean).join(", ")), el("p", {}, c.endereco)] : []));
   $("#contato").replaceChildren(...contato());
-  for (const a of document.querySelectorAll('a[href="#empresas"]')) a.hidden = loja.vendas.empresas === null;
+  for (const a of document.querySelectorAll('a[href="#orcamento"]')) a.hidden = loja.vendas.empresas === null;
 }
 
 // ---------- tela "Mais", no celular ----------
@@ -49,7 +49,7 @@ export function telaMais(tela) {
   const instalada = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   const iphone = /iphone|ipad|ipod/i.test(navigator.userAgent);
   tela.replaceChildren(el("div", { class: "sec mais-tela" }, el("h1", { tabindex: "-1" }, "Mais"),
-    el("nav", { class: "lista-mais", "aria-label": "Ajuda" }, item("#como", "Como funciona"), item("#duvidas", "Dúvidas comuns"), loja.vendas.empresas !== null && item("#empresas", "Empresas e festas"),
+    el("nav", { class: "lista-mais", "aria-label": "Ajuda" }, item("#como", "Como funciona"), item("#duvidas", "Dúvidas comuns"), item("#empresas", "Para a sua empresa"), loja.vendas.empresas !== null && item("#orcamento", "Orçamento para muitas canecas"),
       Object.entries(PAGINAS).map(([n, t]) => item(`#${n}`, t))),
     contato().length > 0 && el("p", { class: "contatos" }, contato()),
     !instalada && el("div", { class: "instalar" },
@@ -89,7 +89,7 @@ export function telaEmpresas(tela) {
   el("div", { class: "g2" }, campo("quantidade", "Quantas canecas", { required: true, type: "number", min: minimo, max: 100000, value: minimo }), campo("para_quando", "Para quando (opcional)", { type: "date", min: amanha })),
   el("label", {}, "O que você imagina", el("textarea", { name: "mensagem", rows: 4, maxlength: 1500, placeholder: "Ex.: logo da empresa de um lado e o nome de cada pessoa do outro" })),
   erro, botao, el("p", { class: "tent" }, "Usamos os seus dados só para responder ao orçamento."));
-  tela.replaceChildren(el("div", { class: "duas" }, el("div", {}, el("h1", { tabindex: "-1" }, "Canecas para empresas e festas"),
+  tela.replaceChildren(el("div", { class: "duas" }, el("div", {}, el("h1", { tabindex: "-1" }, "Orçamento para muitas canecas"),
     el("p", { class: "chamada" }, `Para pedidos a partir de ${minimo} canecas, com a sua marca, os nomes da equipe ou o tema da festa.`),
     el("ol", { class: "passos" }, ["Conte o que você precisa.", "Respondemos com o preço e o prazo.", "Você aprova a arte antes da produção."].map((t) => el("li", {}, t)))), form));
 }

@@ -126,7 +126,7 @@ function cartaoExtras() {
     await salvar({ presente: comPresente.checked ? valor : null, empresas: comEmpresas.checked ? Number(form.empresas.value) || 10 : null }, "Salvo. Já vale na loja.");
   }); } }, el("h2", {}, "Presente e empresas"),
   el("label", { class: "marcar" }, comPresente, "Oferecer embalagem de presente com cartão"), campo("Preço da embalagem, por pedido (R$)", { name: "presente", inputmode: "decimal", value: reais(presente), required: false, placeholder: "9,90" }),
-  el("label", { class: "marcar" }, comEmpresas, "Receber pedidos de orçamento de empresas e festas"), campo("A partir de quantas canecas", { name: "empresas", type: "number", min: 2, max: 1000, value: empresas ?? 10, required: false }),
+  el("label", { class: "marcar" }, comEmpresas, "Receber pedidos de orçamento para muitas canecas"), campo("A partir de quantas canecas", { name: "empresas", type: "number", min: 2, max: 1000, value: empresas ?? 10, required: false }),
   el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar presente e empresas")));
   return form;
 }

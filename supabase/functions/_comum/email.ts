@@ -1,7 +1,7 @@
 // E-mails do pedido para o cliente, enviados pelo Resend. Sem RESEND_API_KEY, nada sai e a loja segue normal.
 // Só entram textos nossos, o primeiro nome e o título do modelo: assim ninguém usa a loja para mandar recado a terceiros.
 
-import { emReais } from "../../../loja/carrinho.js";
+import { SUA_MARCA, emReais } from "../../../loja/carrinho.js";
 import { lojaNoRodape } from "../../../loja/pedido.js";
 import { montarPropaganda, normalizarPropaganda } from "../../../loja/propaganda.js";
 import { banco, env } from "./base.ts";
@@ -131,6 +131,7 @@ async function juntar(p: PedidoGravado): Promise<Extra> {
     const linhas = ids.length ? await banco(`caneca_facil_artes?select=id,fotos_loja&id=in.(${ids.join(",")})`) : [];
     const fotos = Object.fromEntries((linhas ?? []).filter((l: { fotos_loja?: string[] }) => l.fotos_loja?.[0])
       .map((l: { id: string; fotos_loja: string[] }) => [l.id, `${env("SUPABASE_URL")}/storage/v1/render/image/public/caneca-facil/${l.fotos_loja[0]}?width=168&height=168`])); // sai em PNG: há Outlook que não abre WebP
+    fotos[SUA_MARCA.modelo] = "https://www.canecafacil.com.br/img/sua-marca-email.png"; // de exemplo: a arte do cliente não sai do pedido
     return { fotos, prazo: vendas.prazo, loja: lojaNoRodape(loja), propaganda };
   } catch { return {}; }
 }

@@ -1,5 +1,7 @@
 
-Figtree e Fredoka
+Figtree, Fredoka, Oswald e Playfair Display
 SIL Open Font License 1.1: https://openfontlicense.org
 Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
 Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
+Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)
+Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display)

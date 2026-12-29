@@ -8,7 +8,7 @@ import { baixarJpg } from "../lib/imagem.js";
 import { urlArquivo } from "../lib/nuvem.js";
 import { semAcento } from "../lib/texto.js";
 import { lerPreco } from "../lib/vitrine.js";
-import { emReais } from "../carrinho.js";
+import { SUA_MARCA, emReais } from "../carrinho.js";
 import { buscarCep } from "../cep.js";
 import { NA_OFICINA, SITUACOES, UFS, aRefazer, diasQueFaltam, digitos, emPlanilha, pagoEm, prazoEscrito, proxima } from "../pedido.js";
 import { imprimirEtiquetas } from "./etiquetas.js";
@@ -32,7 +32,7 @@ export async function lerPedidos() {
 
 const canecas = (p) => p.itens.reduce((n, i) => n + i.qtd, 0);
 export const selo = (p) => el("span", { class: `st ${p.situacao}` }, SITUACOES[p.situacao].equipe);
-const foto = (i) => el("img", { src: urlArquivo(`${i.modelo}/miniatura.webp`), alt: "", loading: "lazy", onerror: (e) => { e.target.style.visibility = "hidden"; } });
+const foto = (i) => el("img", { src: i.modelo === SUA_MARCA.modelo ? "../img/sua-marca.webp" : urlArquivo(`${i.modelo}/miniatura.webp`), alt: "", loading: "lazy", onerror: (e) => { e.target.style.visibility = "hidden"; } });
 
 const propria = (p) => p.extras?.frete?.id === 9001; // Cuiabá e Várzea Grande
 const faltam = (p) => diasQueFaltam(p, prazo);

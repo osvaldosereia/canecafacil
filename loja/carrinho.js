@@ -3,6 +3,8 @@
 // { id, modelo, titulo, resumo, medidas, criada, qtd, preco, arte: Blob, foto: Blob | null }
 
 const PRECO = 2990; // em centavos, para a conta não ter erro de arredondamento; vale até a loja dizer o preço de cada caneca
+/** A caneca que empresas e profissionais montam em #empresas: não é um modelo da vitrine. */
+export const SUA_MARCA = { modelo: "sua-marca", titulo: "Caneca com a sua marca" };
 const MAX_QTD = 99;
 const DIAS_RASCUNHO = 7; // arte criada e não comprada some depois disso
 

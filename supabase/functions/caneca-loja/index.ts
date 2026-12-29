@@ -4,7 +4,7 @@
 
 import { MAX_TOTAL } from "../../../site/lib/medidas.js"; // o mesmo teto que o site usa ao calcular o tamanho
 import { erroNasRespostas, montarPersonalizacao, normalizarCampos } from "../../../site/lib/modelo.js";
-import { ajustarQtd } from "../../../loja/carrinho.js";
+import { SUA_MARCA, ajustarQtd } from "../../../loja/carrinho.js";
 import { dataValida } from "../../../loja/datas.js";
 import { MAX_MENSAGEM, calcular, codigoDeCupom } from "../../../loja/ofertas.js";
 import { MAX_ARTES, conferirDados, digitos, lojaNoRodape, paraCliente } from "../../../loja/pedido.js";
@@ -187,7 +187,7 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
   const { modelos, vitrine, vendas } = await lerLoja();
   const prontos = itens.map((i) => {
     const m = modelos.find((x) => x.id === i.modelo);
-    return { ...i, titulo: m?.titulo ?? i.titulo, preco: m?.preco ?? vitrine.precos.dois };
+    return { ...i, titulo: m?.titulo ?? (i.modelo === SUA_MARCA.modelo ? SUA_MARCA.titulo : i.titulo), preco: m?.preco ?? vitrine.precos.dois };
   });
   const cupom = pedido.cupom ? await lerCupom(pedido.cupom, cliente) : null;
   const querPresente = pedido.presente && typeof pedido.presente === "object" && vendas.presente !== null;
@@ -288,7 +288,7 @@ async function guardarCarrinho(pedido: Record<string, unknown>, req: Request) {
   if (await contar({ ["car:" + id]: 20, ["carip:" + await conexao(req)]: 60 })) return {};
   const artes: Array<{ id: string; titulo: string }> = await banco(`caneca_facil_artes?select=id,titulo&id=in.(${itens.map((i) => i.modelo).join(",")})`);
   const total = Number.isInteger(pedido.total) && (pedido.total as number) >= 0 ? Math.min(pedido.total as number, 10_000_000) : 0;
-  const linha = { ...contato, total, mudou_em: new Date().toISOString(), itens: itens.map((i) => ({ ...i, titulo: artes.find((a) => a.id === i.modelo)?.titulo ?? "Caneca" })) };
+  const linha = { ...contato, total, mudou_em: new Date().toISOString(), itens: itens.map((i) => ({ ...i, titulo: artes.find((a) => a.id === i.modelo)?.titulo ?? (i.modelo === SUA_MARCA.modelo ? SUA_MARCA.titulo : "Caneca") })) };
   const mudou = await banco(`caneca_facil_carrinhos?id=eq.${id}`, linha, "PATCH");
   // dois salvamentos ao mesmo tempo: o que chegar depois encontra a linha já criada e só atualiza
   if (!mudou.length) await banco("caneca_facil_carrinhos", { id, ...linha }).catch(() => banco(`caneca_facil_carrinhos?id=eq.${id}`, linha, "PATCH"));

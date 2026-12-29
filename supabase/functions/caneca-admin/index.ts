@@ -1,5 +1,6 @@
 // Admin do Caneca Fácil: login da equipe e pedidos. A equipe é só deste sistema (não usa o auth do Supabase).
 
+import { SUA_MARCA } from "../../../loja/carrinho.js";
 import { normalizarCupom, normalizarVendas } from "../../../loja/ofertas.js";
 import { SEM_FOTO, erroDaPropaganda, normalizarPropaganda } from "../../../loja/propaganda.js";
 import { SITUACOES, aRefazer, conferirDados, diasDoPrazo, normalizarLoja } from "../../../loja/pedido.js";
@@ -565,7 +566,7 @@ async function visitas() {
   const vistas = [...porModelo].sort((a, b) => b[1] - a[1]).slice(0, 5);
   const titulos: Array<{ id: string; titulo: string }> = vistas.length ? await banco(`caneca_facil_artes?select=id,titulo&id=in.(${vistas.map(([id]) => id).join(",")})`) : [];
   const [orcamentosNovos, avaliacoesNovas] = await Promise.all([banco("caneca_facil_orcamentos?select=id&situacao=eq.novo"), banco("caneca_facil_avaliacoes?select=id&publica=eq.false&teste=eq.false")]);
-  return { esperando: { orcamentos: orcamentosNovos.length, avaliacoes: avaliacoesNovas.length }, dias: linhas.filter((v) => !v.modelo).map(({ dia, total }) => ({ dia, total })), vistas: vistas.map(([id, total]) => ({ id, total, titulo: titulos.find((t) => t.id === id)?.titulo ?? "Caneca excluída" })) };
+  return { esperando: { orcamentos: orcamentosNovos.length, avaliacoes: avaliacoesNovas.length }, dias: linhas.filter((v) => !v.modelo).map(({ dia, total }) => ({ dia, total })), vistas: vistas.map(([id, total]) => ({ id, total, titulo: titulos.find((t) => t.id === id)?.titulo ?? (id === SUA_MARCA.modelo ? SUA_MARCA.titulo : "Caneca excluída") })) };
 }
 
 /** Mostra ou esconde do site uma caneca feita pelo robô. */

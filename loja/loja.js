@@ -14,7 +14,7 @@ import { telaFinalizar, telaPedido } from "./compra.js";
 import { ampliar } from "./ampliar.js";
 import { filtrarVitrine, filtrosComCaneca, marcar } from "./lib/vitrine.js";
 import { relacionadas } from "./lib/relacionadas.js";
-import { abrirCarrinho, ajustarQtd, artesDoModelo, darPrecos, emReais, guardaNoAparelho, guardar, itensDoCarrinho, resumir } from "./carrinho.js";
+import { SUA_MARCA, abrirCarrinho, ajustarQtd, artesDoModelo, darPrecos, emReais, guardaNoAparelho, guardar, itensDoCarrinho, resumir } from "./carrinho.js";
 import { avaliacoesDa, estrelas, notaDa, renderAvaliacoesDoInicio, renderRodape, telaEmpresas, telaMais, telaPagina } from "./ajuda.js";
 import { paginaDaCaneca } from "./endereco.js";
 import { contarVisita, medir, prepararMedicao } from "./medir.js";
@@ -604,6 +604,7 @@ async function lerTentativas(a) {
 }
 
 async function abrirModelo(id) {
+  if (id === SUA_MARCA.modelo) { location.replace("#empresas"); return; }
   if (aberto?.modelo.id === id) return;
   fecharModelo();
   $("#personalizar").replaceChildren(el("p", { class: "sec" }, "Abrindo o modelo…"));
@@ -629,6 +630,24 @@ async function abrirModelo(id) {
     else await vestirCaneca(a, await baixarArte(modelo.arte), urlArquivo(modelo.arte));
   }
   catch (erro) { if (a === aberto) mostrarErro(a, erro.message); }
+}
+
+/** Empresas e profissionais montam a caneca com a marca deles. O programa só é baixado aqui. */
+async function abrirMarca() {
+  if (aberto?.modelo.id === SUA_MARCA.modelo) return;
+  fecharModelo();
+  document.title = "Canecas para empresas e profissionais | Caneca Fácil";
+  $("#personalizar").replaceChildren(el("p", { class: "sec" }, "Abrindo…"));
+  let telaMarca;
+  try { [{ telaMarca }] = await Promise.all([import("./marca.js"), carregarModelos()]); }
+  catch { if (location.hash === "#empresas") { recado("Não consegui abrir. Confira a internet e tente de novo."); location.hash = "modelos"; } return; }
+  if (location.hash !== "#empresas") return;
+  const modelo = { id: SUA_MARCA.modelo, titulo: SUA_MARCA.titulo, preco: padrao, medidas: { largura: 230, altura: 95 } };
+  const a = (aberto = { modelo, versoes: [], fotos: [], escolhida: null, cena: null, angulo: 0, giro: { inicio: 0, curso: Math.PI }, qtd: 1, ocupado: false, sozinha: false });
+  telaMarca(a, { vale: (x) => x === aberto, vestirCaneca, girar, girarSozinha, barraDeGiro, botaoGirarSozinha, verDePerto, ligarGiro, colocarNoCarrinho });
+  contarVisita(modelo.id);
+  medir("ver", [{ modelo: modelo.id, titulo: modelo.titulo, qtd: 1, preco: modelo.preco }]);
+  $("h1", $("#personalizar")).focus({ preventScroll: true });
 }
 
 /** Caneca vendida como está: a arte do modelo já vai para o carrinho. */
@@ -763,21 +782,21 @@ async function esperarLoja(destino) {
 }
 
 /** No celular: aba marcada, seta de voltar e nome da tela. */
-const NOMES_NO_TOPO = { personalizar: "Sua caneca", carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Minha conta", empresas: "Empresas e festas", mais: "Mais" };
+const NOMES_NO_TOPO = { personalizar: "Sua caneca", carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Minha conta", orcamento: "Orçamento", mais: "Mais" };
 let posicao = -1; // quantas telas da loja ficaram para trás
 function marcarTela(tela, destino) {
   if (history.state?.posicao === undefined) history.replaceState({ posicao: posicao + 1 }, "");
   posicao = history.state.posicao;
-  const nome = tela === "pagina" ? PAGINAS[destino] : NOMES_NO_TOPO[tela];
+  const nome = tela === "pagina" ? PAGINAS[destino] : destino === "empresas" ? "A sua marca" : NOMES_NO_TOPO[tela];
   document.body.dataset.tela = tela;
   $("#voltar").hidden = $("#titulo-tela").hidden = !nome;
   $("#titulo-tela").textContent = nome ?? "";
-  const aba = tela === "inicio" ? (destino === "modelos" ? "modelos" : "inicio") : { carrinho: "carrinho", pedidos: "pedidos", pedido: "pedidos", mais: "mais", pagina: "mais", empresas: "mais" }[tela];
+  const aba = tela === "inicio" ? (destino === "modelos" ? "modelos" : "inicio") : { carrinho: "carrinho", pedidos: "pedidos", pedido: "pedidos", mais: "mais", pagina: "mais", orcamento: "mais" }[tela];
   for (const a of document.querySelectorAll("#abas a")) if (a.dataset.aba === aba) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
 }
 $("#voltar").addEventListener("click", () => {
   if (posicao > 0) history.back();
-  else location.hash = { pagina: "mais", empresas: "mais", pedido: "pedidos", finalizar: "carrinho" }[document.body.dataset.tela] ?? "modelos";
+  else location.hash = { pagina: "mais", orcamento: "empresas", pedido: "pedidos", finalizar: "carrinho" }[document.body.dataset.tela] ?? "modelos";
 });
 
 let alturaDaVitrine = 0;
@@ -785,27 +804,28 @@ function navegar() {
   $("#recado").hidden = true;
   const destino = location.hash.slice(1);
   const id = destino.startsWith("modelo/") && destino.slice(7);
-  const tela = destino.startsWith("pedido/") ? "pedido" : id ? "personalizar" : { mais: "mais", carrinho: "carrinho", finalizar: "finalizar", pedidos: "pedidos", empresas: "empresas" }[destino] || (Object.hasOwn(PAGINAS, destino) ? "pagina" : "inicio");
+  const tela = destino.startsWith("pedido/") ? "pedido" : id || destino === "empresas" ? "personalizar" : { mais: "mais", carrinho: "carrinho", finalizar: "finalizar", pedidos: "pedidos", orcamento: "orcamento" }[destino] || (Object.hasOwn(PAGINAS, destino) ? "pagina" : "inicio");
   const mudou = $("#inicio").hidden;
   const voltou = history.state?.posicao !== undefined; // pelo botão de voltar, e não por um link
   if (!mudou && tela !== "inicio") alturaDaVitrine = scrollY;
   $("#inicio").hidden = tela !== "inicio";
   $("#personalizar").hidden = tela !== "personalizar";
   $("#carrinho").hidden = tela !== "carrinho";
-  $("#compra").hidden = !["pedido", "finalizar", "pedidos", "empresas", "pagina", "mais"].includes(tela);
+  $("#compra").hidden = !["pedido", "finalizar", "pedidos", "orcamento", "pagina", "mais"].includes(tela);
   marcarTela(tela, destino);
   $("#compra").replaceChildren(); // não deixa dados pessoais na página
   if (id) { scrollTo(0, 0); abrirModelo(id); return; }
+  if (destino === "empresas") { scrollTo(0, 0); abrirMarca(); return; }
   fecharModelo();
   renderSacola();
-  document.title = { carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Minha conta", empresas: "Canecas para empresas e festas", mais: "Mais", pagina: PAGINAS[destino] }[tela]?.concat(" | Caneca Fácil") || titulo;
+  document.title = { carrinho: "Carrinho", finalizar: "Finalizar compra", pedido: "Pedido", pedidos: "Minha conta", orcamento: "Orçamento para muitas canecas", mais: "Mais", pagina: PAGINAS[destino] }[tela]?.concat(" | Caneca Fácil") || titulo;
   if (tela !== "inicio") {
     if (["carrinho", "finalizar"].includes(tela) && !precosDeHoje) { esperarPrecos(tela); return; }
     if (tela === "carrinho") renderCarrinho();
     if (tela === "finalizar") telaFinalizar($("#compra"));
-    if (["empresas", "pagina", "mais"].includes(tela)) {
+    if (["orcamento", "pagina", "mais"].includes(tela)) {
       if (!precosDeHoje) { esperarLoja(destino); return; }
-      if (tela === "empresas") telaEmpresas($("#compra")); else if (tela === "mais") telaMais($("#compra")); else telaPagina($("#compra"), destino);
+      if (tela === "orcamento") telaEmpresas($("#compra")); else if (tela === "mais") telaMais($("#compra")); else telaPagina($("#compra"), destino);
     }
     if (tela === "pedidos") telaConta($("#compra"));
     if (tela === "pedido") telaPedido($("#compra"), destino.slice(7));

@@ -1,7 +1,7 @@
 // Relatórios: as vendas pagas no tempo e o que mais sai. Tudo vem dos pedidos; os de teste não entram.
 
 import { el } from "./ui.js";
-import { emReais } from "../carrinho.js";
+import { SUA_MARCA, emReais } from "../carrinho.js";
 import { emPlanilha, pedacosDoPeriodo, relatorioDeVendas } from "../pedido.js";
 import { lerPedidos } from "./pedidos.js";
 import { baixarTexto, botao, cabeca, comResultado, dia, mostrar, pedir, plural } from "./base.js";
@@ -33,7 +33,7 @@ function barras(titulo, lista, { quantas = 10, link } = {}) {
 
 export async function telaRelatorios() {
   const [pedidos, { produtos }] = await Promise.all([lerPedidos(), pedir({ acao: "produtos" })]);
-  const categorias = new Map(produtos.map((p) => [p.id, p.categoria]));
+  const categorias = new Map([...produtos.map((p) => [p.id, p.categoria]), [SUA_MARCA.modelo, "Empresas e profissionais"]]);
   const inicioDe = (atras) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - atras); return d; };
   const calcular = (vezes = 0) => (periodo ? relatorioDeVendas(pedidos, inicioDe(periodo * (vezes + 1) - 1), inicioDe(periodo * vezes - 1), (m) => categorias.get(m)) : relatorioDeVendas(pedidos, new Date(0), inicioDe(-1), (m) => categorias.get(m)));
   const { lugar, atualizar } = comResultado(() => {
