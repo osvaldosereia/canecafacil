@@ -797,5 +797,7 @@ await abrirCarrinho();
 if (modelos.length) precificar(); // a lista pode ter chegado antes do carrinho
 renderSacola();
 // favoritos de quando a ferramenta de artes ficava neste endereço
+// na volta do pagamento, o Mercado Pago pode pendurar dados no fim do endereço
+if (/^#pedido\/[0-9a-f]{48}[?&]/.test(location.hash)) location.replace(location.hash.slice(0, 56));
 if (/^#(criar|vitrine|ajustes)$/.test(location.hash)) location.replace(`admin/artes/${location.hash}`);
 else navegar();

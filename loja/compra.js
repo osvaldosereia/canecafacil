@@ -37,6 +37,7 @@ export function telaFinalizar(tela) {
   const valorFrete = el("span", {}), rotuloTotal = [el("span", {}), el("small", {})], valorTotal = [el("span", {}), el("strong", {})];
   let escolha = null, cotado = "";
   const comoPagar = el("p", {}, "Entra quando a loja abrir.");
+  const aviso = el("p", { class: "alerta" }, "A loja está em teste: nada é cobrado e nenhuma caneca é enviada. Use dados inventados.");
   const mostrarTotal = () => {
     const valor = escolha ? escolha.valor : falta ? null : 0;
     valorFrete.textContent = frete(valor);
@@ -53,7 +54,8 @@ export function telaFinalizar(tela) {
     if (numeros.length !== 8) return;
     const r = await pedir({ acao: "frete", cep: numeros, quantas }).catch(() => ({ opcoes: [] }));
     if (numeros !== cotado) return;
-    if (r.pagamento) comoPagar.textContent = "Depois de fazer o pedido, você paga com Pix ou cartão na página segura do Pagar.me, da Stone.";
+    if (r.pagamento) comoPagar.textContent = "Depois de fazer o pedido, você paga com Pix ou cartão na página segura do Mercado Pago.";
+    if (r.pagamento) aviso.textContent = "A loja está em teste e ainda não envia canecas. Não faça pagamentos de verdade.";
     const opcoes = comFreteGratis(r.opcoes ?? [], !falta);
     escolha = opcoes[0] ?? null;
     fretes.replaceChildren(...opcoes.map((o, i) => el("label", { class: "check opcao-frete" },
@@ -65,7 +67,7 @@ export function telaFinalizar(tela) {
   const form = el("form", { class: "duas", novalidate: true, oninput: (e) => { if (e.target.hasAttribute("aria-invalid")) { e.target.removeAttribute("aria-invalid"); erro.hidden = true; } }, onsubmit: (e) => { e.preventDefault(); enviar(form, itens, erro, botao, () => escolha, () => cotar(form.cep.value, true)); }, onchange: () => lembrarCarrinho(form, itens, total) },
     el("div", {},
       el("h1", { tabindex: "-1" }, "Finalizar compra"),
-      el("p", { class: "alerta" }, "A loja está em teste: nada é cobrado e nenhuma caneca é enviada. Use dados inventados."),
+      aviso,
       el("fieldset", {}, el("legend", {}, "Seus dados"), el("div", { class: "g2" },
         campo("nome", "Nome completo", { autocomplete: "name", maxlength: 100 }), campo("cpf", "CPF", { inputmode: "numeric", placeholder: "000.000.000-00", maxlength: 14 }),
         campo("whatsapp", "WhatsApp", { type: "tel", autocomplete: "tel-national", placeholder: "(00) 00000-0000", maxlength: 20 }),

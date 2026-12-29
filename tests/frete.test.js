@@ -19,25 +19,27 @@ test("frete grátis zera só a opção mais barata", () => {
   assert.deepEqual(comFreteGratis(opcoes, false).map((o) => o.valor), [1990, 2851]);
 });
 
-test("pagamento: só marca como pago o que o Pagar.me confirma, com o mesmo código e valor", async () => {
-  const env = { PAGARME_SECRET_KEY: "sk_test_x", SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "s" };
+test("pagamento: só marca como pago o que o Mercado Pago confirma, com o mesmo código e valor", async () => {
+  const env = { MERCADOPAGO_TOKEN: "TEST-x", SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "s" };
   globalThis.Deno = { env: { get: (k) => env[k] }, serve: () => {} };
-  const pedidos = [], gravados = [];
-  let resposta = { data: [] };
+  const consultas = [], gravados = [];
+  let resposta = { results: [] };
+  const pedido = { id: "a".repeat(48), situacao: "novo", historico: [], extras: { pagamento: { codigo: "cf" + "1".repeat(30), valor: 5230 } } };
   globalThis.fetch = async (url, opcoes = {}) => {
     const u = new URL(url);
-    if (u.host.endsWith("pagar.me")) { pedidos.push(u.host + u.pathname + u.search); return Response.json(resposta); }
+    if (u.host === "api.mercadopago.com") { consultas.push(u.pathname + u.search); return Response.json(resposta); }
     gravados.push(JSON.parse(opcoes.body));
     return Response.json([{ ...pedido, ...gravados.at(-1) }]);
   };
-  const { conferirPagamento } = await import("../supabase/functions/_comum/pagamento.ts");
-  const pedido = { id: "a".repeat(48), situacao: "novo", historico: [], extras: { pagamento: { codigo: "cf" + "1".repeat(30), valor: 5230 } } };
-  for (const data of [[], [{ code: pedido.extras.pagamento.codigo, status: "pending", amount: 5230 }], [{ code: pedido.extras.pagamento.codigo, status: "paid", amount: 100 }], [{ code: "outro", status: "paid", amount: 5230 }]]) {
-    resposta = { data };
+  const { conferirPagamento, pagamentoLigado } = await import("../supabase/functions/_comum/pagamento.ts");
+  assert.equal(pagamentoLigado(), true);
+  const certo = { external_reference: pedido.extras.pagamento.codigo, status: "approved", currency_id: "BRL", transaction_amount: 52.3 };
+  for (const results of [[], [{ ...certo, status: "pending" }], [{ ...certo, transaction_amount: 1 }], [{ ...certo, external_reference: "outro" }]]) {
+    resposta = { results };
     assert.equal((await conferirPagamento(pedido)).situacao, "novo");
   }
   assert.equal(gravados.length, 0);
-  assert.ok(pedidos[0].startsWith("sdx-api.pagar.me/core/v5/orders?code=cf"));
-  resposta = { data: [{ code: pedido.extras.pagamento.codigo, status: "paid", amount: 5230 }] };
+  assert.ok(consultas[0].includes("/v1/payments/search?") && consultas[0].includes("external_reference=cf"));
+  resposta = { results: [certo] };
   assert.equal((await conferirPagamento(pedido)).situacao, "pago");
 });
