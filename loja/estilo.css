@@ -240,3 +240,4 @@ html{scroll-padding-top:16px}
 .pagar{margin:16px 0}.pagar .bt{display:block;text-align:center;max-width:420px}
 
 .pix{display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center}.pix img{background:#fff;border-radius:12px}.pix textarea{width:100%;font-size:12px}
+.cartao{width:100%;display:flex;flex-direction:column;gap:10px}.cartao>button{width:100%}

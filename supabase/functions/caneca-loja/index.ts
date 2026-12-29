@@ -12,7 +12,7 @@ import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, gua
 import { acoesDaConta } from "../_comum/conta.ts";
 import { avisarCliente } from "../_comum/email.ts";
 import { cotar } from "../_comum/frete.ts";
-import { conferirPagamento, criarCobranca, gerarPix, pagamentoLigado } from "../_comum/pagamento.ts";
+import { type Cartao, chaveDoCartao, conferirPagamento, criarCobranca, gerarPix, pagarComCartao, pagamentoLigado } from "../_comum/pagamento.ts";
 import { lerAjustes, lerVendidas } from "../_comum/vitrine.ts";
 import { precoDe } from "../../../site/lib/vitrine.js";
 
@@ -347,7 +347,7 @@ async function acompanhar(pedido: Record<string, unknown>) {
   const [avaliadas, datas] = await Promise.all([banco(`caneca_facil_avaliacoes?select=modelo,nota&pedido=eq.${p.id}`), datasDoPedido(p.id)]);
   const links = await linksDasArtes(p.itens.map((i: { foto: string; arte: string }) => i.foto || i.arte));
   return {
-    avaliadas, datas, extras, pagar, pix, numero: p.numero, situacao: p.situacao, total: p.total, frete: p.frete, rastreio: p.rastreio,
+    avaliadas, datas, extras, pagar, pix, cartao: pix ? chaveDoCartao() : "", numero: p.numero, situacao: p.situacao, total: p.total, frete: p.frete, rastreio: p.rastreio,
     historico: p.historico.map(({ situacao, em }: { situacao: string; em: string }) => ({ situacao, em })),
     nome: p.cliente.nome.split(" ")[0], destino: `${p.endereco.cidade}, ${p.endereco.uf}`,
     itens: p.itens.map((i: { modelo: string; titulo: string; resumo: string[]; qtd: number; foto: string; arte: string }) => ({ modelo: i.modelo, titulo: i.titulo, resumo: i.resumo, qtd: i.qtd, imagem: links[i.foto || i.arte] ?? null })),
@@ -362,6 +362,18 @@ async function verPix(pedido: Record<string, unknown>, req: Request) {
   return { copia: pix.copia, imagem: pix.imagem };
 }
 
+async function verCartao(pedido: Record<string, unknown>, req: Request) {
+  const p = await lerPedido(pedido.id);
+  // limite curto: é o que impede usar a loja para testar cartões roubados
+  if (await contar({ ["cartao:" + await conexao(req)]: 10, ["cartao:" + p.id]: 6 })) throw new Erro(429, "Muitas tentativas com cartão hoje. Pague com Pix ou tente amanhã.");
+  try {
+    return await pagarComCartao(p, (pedido.cartao ?? {}) as Cartao);
+  } catch (erro) {
+    console.error("[pagamento] cartão", (erro as Error).message);
+    throw new Erro(502, "Não consegui cobrar o cartão agora. Confira se não houve cobrança antes de tentar de novo, ou pague com Pix.");
+  }
+}
+
 atender({
   modelos: mostrarLoja,
   restantes: async (pedido) => ({ restantes: await restantes(lerAparelho(pedido.aparelho)) }),
@@ -370,6 +382,7 @@ atender({
   pedir: fazerPedido,
   acompanhar,
   pix: verPix,
+  cartao: verCartao,
   cupom: verCupom,
   orcamento: pedirOrcamento,
   carrinho: guardarCarrinho,

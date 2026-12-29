@@ -171,9 +171,59 @@ function pagamentoDoPedido(tela, id, p) {
       esperarPagamento(tela, id, 120);
     } catch (e) { erro.hidden = false; erro.textContent = e.message; botao.disabled = false; }
   } }, "Pagar com Pix");
-  caixa.append(...[botao, erro, p.pagar && el("a", { class: p.pix ? "bt largo" : "bt forte", href: p.pagar }, p.pix ? "Pagar com cartão" : "Pagar com Pix ou cartão"),
+  caixa.append(...[botao, erro, p.cartao ? cartaoAqui(tela, id, p) : p.pagar && el("a", { class: p.pix ? "bt largo" : "bt forte", href: p.pagar }, p.pix ? "Pagar com cartão" : "Pagar com Pix ou cartão"),
     el("p", { class: "tent" }, "Já pagou? A confirmação pode levar um minuto: atualize a página.")].filter(Boolean));
   return caixa;
+}
+
+let sdk; // o código do Mercado Pago só é baixado quando alguém escolhe cartão
+const carregarSdk = () => (sdk ??= new Promise((ok, falha) => {
+  const s = el("script", { src: "https://sdk.mercadopago.com/js/v2" });
+  s.onload = ok;
+  s.onerror = () => { sdk = null; s.remove(); falha(new Error("sem o formulário")); };
+  document.head.append(s);
+}));
+
+/** O formulário de cartão é do Mercado Pago: o número não passa pela loja, só um código de uso único. */
+function cartaoAqui(tela, id, p) {
+  const area = el("div", { class: "cartao" });
+  const aviso = el("p", { class: "erro", role: "alert", hidden: true });
+  const forma = el("div", { id: "cartao-mp" });
+  const avisar = (t) => { aviso.hidden = false; aviso.textContent = t; };
+  const outro = () => p.pagar && el("a", { class: "bt largo", href: p.pagar }, "Pagar no Mercado Pago");
+  const botao = el("button", { type: "button", class: "largo", onclick: async () => {
+    botao.disabled = true;
+    aviso.hidden = true;
+    let form;
+    const montar = async () => {
+      form?.unmount();
+      form = await new window.MercadoPago(p.cartao, { locale: "pt-BR" }).bricks().create("cardPayment", "cartao-mp", {
+        initialization: { amount: (p.total + p.frete) / 100 },
+        customization: { paymentMethods: { maxInstallments: 1 } },
+        callbacks: {
+          onReady: () => {},
+          onError: (e) => console.error(e),
+          onSubmit: async (dados) => {
+            aviso.hidden = true;
+            try {
+              const r = await pedir({ acao: "cartao", id, cartao: dados });
+              if (r.situacao === "recusado") { avisar(r.aviso); await montar(); return; } // o código do cartão só vale uma vez
+              form.unmount();
+              forma.replaceChildren(el("p", { role: "status" }, r.situacao === "aprovado" ? "Pagamento aprovado! Atualizando…" : "Pagamento em análise. Esta página se atualiza sozinha; não pague de novo."));
+              esperarPagamento(tela, id, 120);
+            } catch (e) { avisar(e.message); await montar(); }
+          },
+        },
+      });
+    };
+    try {
+      await carregarSdk();
+      botao.replaceWith(forma);
+      await montar();
+    } catch { avisar("Não consegui abrir o formulário do cartão."); botao.disabled = false; const link = outro(); if (link) area.append(link); }
+  } }, "Pagar com cartão");
+  area.append(botao, aviso);
+  return area;
 }
 
 /** Confere de 5 em 5 segundos, por até 10 minutos, enquanto a pessoa estiver na página. */

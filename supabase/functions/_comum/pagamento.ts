@@ -99,3 +99,44 @@ export async function gerarPix(p: ComPix & { cliente: { cpf: string } }): Promis
     return null;
   }
 }
+
+/** A chave pública pode ir para o navegador: só serve para o formulário de cartão do Mercado Pago. */
+export const chaveDoCartao = () => pagamentoLigado() ? env("MERCADOPAGO_PUBLIC_KEY") ?? "" : "";
+
+const RECUSAS: Record<string, string> = {
+  cc_rejected_insufficient_amount: "O cartão não tem limite ou saldo suficiente.",
+  cc_rejected_bad_filled_security_code: "Confira o código de segurança do cartão.",
+  cc_rejected_bad_filled_date: "Confira a validade do cartão.",
+  cc_rejected_bad_filled_card_number: "Confira o número do cartão.",
+  cc_rejected_call_for_authorize: "O banco pede que você autorize esta compra. Fale com ele e tente de novo.",
+};
+
+export type Cartao = { token?: unknown; payment_method_id?: unknown; issuer_id?: unknown; payer?: { email?: unknown; identification?: { type?: unknown; number?: unknown } } };
+
+/** Cartão à vista, com o código que o formulário do Mercado Pago gerou no navegador. O número do cartão nunca passa por aqui, e o valor é sempre o do pedido. */
+export async function pagarComCartao(p: ComPix, cartao: Cartao): Promise<{ situacao: "aprovado" | "analise" | "recusado"; aviso?: string }> {
+  const valor = p.total + (p.frete ?? 0);
+  const texto = (v: unknown, forma: RegExp) => (typeof v === "string" || typeof v === "number") && forma.test(String(v)) ? String(v) : "";
+  const token = texto(cartao?.token, /^[A-Za-z0-9]{16,80}$/);
+  const bandeira = texto(cartao?.payment_method_id, /^[a-z_]{2,20}$/);
+  if (!chaveDoCartao() || p.situacao !== "novo" || p.frete === null || valor < 100 || !token || !bandeira) throw new Error("pedido ou cartão inválido");
+  const antes = p.extras?.pagamento;
+  const codigo = antes?.codigo ?? "cf" + sortear().slice(0, 30);
+  // quem já pagou, ou tem um cartão em análise, não paga duas vezes
+  const feitos = await mercadopago(`/v1/payments/search?sort=date_created&criteria=desc&external_reference=${encodeURIComponent(codigo)}`);
+  if ((feitos.results ?? []).some((c: { status: string }) => ["approved", "authorized", "in_process"].includes(c.status))) return { situacao: "analise" };
+  await banco(`caneca_facil_pedidos?id=eq.${p.id}`, { extras: { ...p.extras, pagamento: { ...antes, codigo, valor } } }, "PATCH");
+  const id = cartao.payer?.identification;
+  const documento = texto(id?.number, /^\d{11,14}$/);
+  const email = texto(cartao.payer?.email, /^[^\s@]{1,64}@[^\s@]{1,190}$/);
+  const emissor = texto(cartao.issuer_id, /^\d{1,12}$/);
+  const r = await mercadopago("/v1/payments", {
+    transaction_amount: valor / 100, installments: 1, token, payment_method_id: bandeira, ...(emissor && { issuer_id: Number(emissor) }),
+    description: `Caneca Fácil: pedido ${p.numero}`, statement_descriptor: "CANECA FACIL",
+    external_reference: codigo, notification_url: `${env("SUPABASE_URL")}/functions/v1/caneca-pagamento`,
+    payer: { email: email || p.cliente.email, ...(documento && { identification: { type: documento.length === 14 ? "CNPJ" : "CPF", number: documento } }) },
+  }, `${codigo}-${token}`);
+  if (r.status === "approved") return { situacao: "aprovado" };
+  if (r.status === "in_process" || r.status === "authorized") return { situacao: "analise" };
+  return { situacao: "recusado", aviso: RECUSAS[r.status_detail] ?? "O cartão foi recusado. Tente outro cartão ou pague com Pix." };
+}
