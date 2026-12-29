@@ -259,4 +259,4 @@ body:not([data-tela=inicio]) #categorias button[aria-current]{background:none;co
 .bloco .tent,.conta .tent,.pedido .resumo .tent{text-align:left}.cartao-pedido details{border:0;padding:0}.cartao-pedido summary{font-size:15px;padding:4px 0}
 /* os campos do cartão são do Mercado Pago: o estilo da loja não entra neles */
 [id^=cartao-mp] input,[id^=cartao-mp] select{min-height:0}
-[id^=cartao-mp] input[type=radio]{padding:0;flex:none;width:20px;height:20px;margin:0 4px 0 12px}[id^=cartao-mp] h2{font:600 15px Figtree,sans-serif;margin:14px 0 8px}[id^=cartao-mp] label:has([type=radio])>div{padding-right:14px}
+[id^=cartao-mp] input[type=radio]{padding:0;flex:none;width:20px;height:20px;margin:0 4px 0 12px}[id^=cartao-mp] h2{font:600 15px Figtree,sans-serif;margin:14px 0 8px}[id^=cartao-mp] label:has([type=radio]){padding-inline:12px}
