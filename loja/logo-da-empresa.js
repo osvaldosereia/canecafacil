@@ -79,7 +79,7 @@ export function logoDaEmpresa({ aoMudar, vale }) {
       ctx.putImageData(dados, 0, 0);
       atual = { ...minha, base: nova, ajuste: normalizarAjuste() };
       refazer();
-      recado("Pronto. Confira cada letra da logo: a IA pode errar.");
+      recado("Pronto. Confira cada letra e as cores: a IA pode errar.");
     } catch (falha) { if (vale()) { erroDaIa.textContent = falha.message; erroDaIa.hidden = false; } } finally { comIa.disabled = false; anda.parar(); }
   } }, "Refazer com a IA");
   const voltar = el("button", { type: "button", onclick: () => { atual = { ...atual, base: atual.enviada, ajuste: normalizarAjuste() }; refazer(); } }, "Voltar à logo que enviei");
