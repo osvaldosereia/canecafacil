@@ -2,7 +2,6 @@
 
 import { aviso, el } from "./ui.js";
 import { autorizada, barrasDaChave } from "../nota.js";
-import { emReais } from "../carrinho.js";
 import { NA_OFICINA, lojaCompleta } from "../pedido.js";
 import { lerPedidos } from "./pedidos.js";
 import { abrirJanela, botao, cabeca, cep, cpf, data, dia, endereco, escolha, link, mostrar, pedir, plural, telefone, vazio } from "./base.js";
@@ -11,17 +10,19 @@ const FORMATOS = { rolo: "Etiqueta 10 × 15 cm, com a nota", a4: "Folha A4, só 
 const CHAVE = "caneca-etiqueta";
 const formatoAtual = () => (FORMATOS[localStorage.getItem(CHAVE)] ? localStorage.getItem(CHAVE) : "rolo");
 
+/** Só o necessário para entregar: o telefone do cliente fica no pedido e vai para a transportadora, não para fora da caixa. */
 function etiqueta(p, loja) {
   const quem = (titulo, nome, e, fone) => [el("small", {}, titulo), el("strong", {}, nome),
     el("span", {}, `${e.rua}, ${e.numero}${e.complemento ? `, ${e.complemento}` : ""}`), el("span", {}, `${e.bairro ? `${e.bairro}, ` : ""}${e.cidade}/${e.uf}`), el("b", {}, `CEP ${cep(e.cep)}`), fone && el("span", {}, telefone(fone))];
-  return el("div", { class: "etiqueta" }, el("div", { class: "para" }, quem("Destinatário", p.cliente.nome, p.endereco, p.cliente.whatsapp)),
+  return el("div", { class: "etiqueta" }, el("div", { class: "para" }, quem("Destinatário", p.cliente.nome, p.endereco)),
     el("div", { class: "pedido-n" }, `Pedido ${p.numero}`, el("span", {}, "FRÁGIL: caneca de cerâmica")),
     el("div", { class: "de" }, quem("Remetente", loja.nome, loja, loja.telefone)));
 }
 
 const cnpj = (v) => v.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
 
-/** DANFE Simplificado, no tamanho da etiqueta: substitui a folha da nota dentro da caixa. */
+/** DANFE Simplificado, no tamanho da etiqueta: substitui a folha da nota dentro da caixa.
+ * O valor da nota não é mais exigido aqui (NT 2020.004, versão 1.10) e fica de fora. */
 export function etiquetaDaNota(p) {
   const n = p.nota, linha = (nome, valor) => el("span", {}, el("small", {}, nome), valor);
   return el("div", { class: "etiqueta danfe" }, el("h2", {}, "DANFE SIMPLIFICADO", el("br"), "ETIQUETA"),
@@ -30,7 +31,6 @@ export function etiquetaDaNota(p) {
     el("div", {}, el("small", {}, "Emitente"), el("strong", {}, n.emitente.nome), el("span", {}, `CNPJ ${cnpj(n.emitente.cnpj)}`), el("span", {}, `IE ${n.emitente.ie}, ${n.emitente.uf}`)),
     el("div", { class: "lado" }, linha("Nota", n.numero), linha("Série", n.serie), linha("Emissão", dia(n.emitida_em)), linha("Tipo", n.saida ? "1, saída" : "0, entrada")),
     el("div", {}, el("small", {}, "Destinatário"), el("strong", {}, n.destinatario.nome), el("span", {}, `CPF ${cpf(n.destinatario.cpf)}, ${n.destinatario.uf}`)),
-    el("div", { class: "total" }, el("small", {}, "Valor total da nota"), el("b", {}, emReais(n.valor))),
     el("div", { class: "pedido-n" }, `Pedido ${p.numero}`));
 }
 
