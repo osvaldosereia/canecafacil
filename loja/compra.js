@@ -36,6 +36,7 @@ export function telaFinalizar(tela) {
   const fretes = el("div", { class: "fretes", role: "radiogroup", "aria-label": "Forma de envio", "aria-live": "polite" });
   const valorFrete = el("span", {}), rotuloTotal = [el("span", {}), el("small", {})], valorTotal = [el("span", {}), el("strong", {})];
   let escolha = null, cotado = "";
+  const comoPagar = el("p", {}, "Entra quando a loja abrir.");
   const mostrarTotal = () => {
     const valor = escolha ? escolha.valor : falta ? null : 0;
     valorFrete.textContent = frete(valor);
@@ -52,6 +53,7 @@ export function telaFinalizar(tela) {
     if (numeros.length !== 8) return;
     const r = await pedir({ acao: "frete", cep: numeros, quantas }).catch(() => ({ opcoes: [] }));
     if (numeros !== cotado) return;
+    if (r.pagamento) comoPagar.textContent = "Depois de fazer o pedido, você paga com Pix ou cartão na página segura do Pagar.me, da Stone.";
     const opcoes = comFreteGratis(r.opcoes ?? [], !falta);
     escolha = opcoes[0] ?? null;
     fretes.replaceChildren(...opcoes.map((o, i) => el("label", { class: "check opcao-frete" },
@@ -75,7 +77,7 @@ export function telaFinalizar(tela) {
         campo("complemento", "Complemento (opcional)", { maxlength: 80 }), campo("bairro", "Bairro", { maxlength: 80 }),
         campo("cidade", "Cidade", { autocomplete: "address-level2", maxlength: 80 }),
         el("label", {}, "Estado", el("select", { name: "uf", autocomplete: "address-level1" }, el("option", { value: "" }, "Escolha"), UFS.map((u) => el("option", {}, u))))), fretes),
-      el("fieldset", {}, el("legend", {}, "Pagamento"), el("p", {}, "Entra quando a loja abrir."))),
+      el("fieldset", {}, el("legend", {}, "Pagamento"), comoPagar)),
     el("aside", { class: "resumo" }, el("h2", {}, "Resumo"),
       itens.map((i) => linha(`${i.qtd} × ${i.titulo}`, emReais(resumir([i]).total))),
       c.desconto > 0 && linha(c.motivo, `− ${emReais(c.desconto)}`), presenteAtual() && linha("Embalagem de presente", c.embalagem ? emReais(c.embalagem) : "Grátis"),
@@ -163,6 +165,7 @@ export async function telaPedido(tela, id) {
     el("button", { type: "button", onclick: async () => {
       try { await navigator.clipboard.writeText(location.href); recado("Link copiado."); } catch { recado("Copie o endereço lá em cima, na barra do navegador."); }
     } }, "Copiar link do pedido"),
+    p.pagar && el("div", { class: "pagar" }, el("a", { class: "bt forte", href: p.pagar }, "Pagar com Pix ou cartão"), el("p", { class: "tent" }, "Já pagou? A confirmação pode levar um minuto: atualize a página.")),
     etapas(p),
     p.rastreio && el("p", { class: "alerta" }, "Código de rastreio: ", el("strong", {}, p.rastreio)),
     el("div", { class: "duas" },

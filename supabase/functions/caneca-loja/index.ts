@@ -11,6 +11,7 @@ import { MAX_ARTES, conferirDados, digitos, lojaNoRodape } from "../../../loja/p
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, guardarArte, linksDasArtes, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente } from "../_comum/email.ts";
 import { cotar } from "../_comum/frete.ts";
+import { conferirPagamento, criarCobranca, pagamentoLigado } from "../_comum/pagamento.ts";
 import { comFreteGratis } from "../../../loja/frete.js";
 import { lerAjustes, lerVendidas } from "../_comum/vitrine.ts";
 import { precoDe } from "../../../site/lib/vitrine.js";
@@ -144,7 +145,7 @@ async function verFrete(pedido: Record<string, unknown>, req: Request) {
   if (cep.length !== 8) throw new Erro(400, "Confira o CEP: são 8 números.");
   if (await contar({ ["fip:" + await conexao(req)]: 100 })) throw new Erro(429, "Muitas consultas de frete hoje. Tente de novo amanhã.");
   const { vitrine, loja } = await lerAjustes();
-  return { opcoes: await cotar(cep, ajustarQtd(Number(pedido.quantas)), vitrine.precos.sem, loja) };
+  return { opcoes: await cotar(cep, ajustarQtd(Number(pedido.quantas)), vitrine.precos.sem, loja), pagamento: pagamentoLigado() };
 }
 
 // ---------- pedidos ----------
@@ -214,6 +215,9 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
       historico: [{ situacao: "novo", em: new Date().toISOString() }],
     });
     await banco(`caneca_facil_carrinhos?id=eq.${pedido.aparelho}`, undefined, "DELETE").catch(() => {});
+    // sem o valor do frete não há o que cobrar ainda: a equipe combina
+    const cobranca = linha.frete === null ? null : await criarCobranca(id, linha.numero, linha.total + linha.frete, `https://www.canecafacil.com.br/#pedido/${id}`);
+    if (cobranca) linha.extras = { ...linha.extras, pagamento: cobranca };
     return { id, numero: linha.numero, email: await avisarCliente(linha) === "enviado" };
   } catch (erro) {
     await contar(limites, -1).catch(() => {});
@@ -335,11 +339,14 @@ async function guardarData(pedido: Record<string, unknown>) {
 
 /** O que mostra a página do pedido: nada de CPF, contato nem endereço completo. */
 async function acompanhar(pedido: Record<string, unknown>) {
-  const p = await lerPedido(pedido.id);
+  const p = await conferirPagamento(await lerPedido(pedido.id));
+  const { pagamento, ...extras } = p.extras ?? {};
+  // o link só vale enquanto o pedido espera o pagamento e o valor é o mesmo
+  const pagar = p.situacao === "novo" && pagamento?.valor === p.total + (p.frete ?? 0) ? pagamento.url : null;
   const [avaliadas, datas] = await Promise.all([banco(`caneca_facil_avaliacoes?select=modelo,nota&pedido=eq.${p.id}`), datasDoPedido(p.id)]);
   const links = await linksDasArtes(p.itens.map((i: { foto: string; arte: string }) => i.foto || i.arte));
   return {
-    avaliadas, datas, extras: p.extras ?? {}, numero: p.numero, situacao: p.situacao, total: p.total, frete: p.frete, rastreio: p.rastreio,
+    avaliadas, datas, extras, pagar, numero: p.numero, situacao: p.situacao, total: p.total, frete: p.frete, rastreio: p.rastreio,
     historico: p.historico.map(({ situacao, em }: { situacao: string; em: string }) => ({ situacao, em })),
     nome: p.cliente.nome.split(" ")[0], destino: `${p.endereco.cidade}, ${p.endereco.uf}`,
     itens: p.itens.map((i: { modelo: string; titulo: string; resumo: string[]; qtd: number; foto: string; arte: string }) => ({ modelo: i.modelo, titulo: i.titulo, resumo: i.resumo, qtd: i.qtd, imagem: links[i.foto || i.arte] ?? null })),

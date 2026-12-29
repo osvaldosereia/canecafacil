@@ -28,7 +28,7 @@ Se você preencher os seus dados e não terminar a compra, podemos mandar um lem
 ## Medição
 Contamos quantas vezes cada página é aberta, sem saber quem abriu. Serviços de medição de outras empresas só são ligados se você aceitar.
 ## Com quem dividimos
-Só com quem é preciso para entregar o seu pedido, como a transportadora. Não vendemos os seus dados.
+Só com quem é preciso para entregar o seu pedido, como a transportadora e a empresa de pagamento. Não vendemos os seus dados.
 ## Seus direitos
 Você pode pedir para ver, corrigir ou apagar os seus dados pelo contato no fim desta página.`,
 };
