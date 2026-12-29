@@ -11,7 +11,7 @@ const abertas = new Map(); // id → arte preparada
 const lerMinhas = () => { try { const v = JSON.parse(lembrar("caneca-marca-artes")); return Array.isArray(v) ? v : []; } catch { return []; } };
 /** Pontos de partida: um toque escreve o começo, e a pessoa muda à vontade. */
 const IDEIAS = [["A minha cidade", "Ex.: O nome da minha cidade, Cuiabá, com o rio, a viola de cocho, o caju e as festas de lá"], ["O meu trabalho", "Uma cena bonita do meu trabalho, com os objetos do dia a dia"], ["Flores e o nome", "Uma coroa de flores delicadas em volta, com espaço para o nome no meio"]];
-const PASSOS = [[0, "Pesquisando o que você pediu…"], [12, "Escolhendo o que não pode faltar…"], [22, "Desenhando…"], [45, "Caprichando nos detalhes…"]]; // em segundos
+const PASSOS = [[0, "Pesquisando o que você pediu…"], [5, "Escolhendo o que não pode faltar…"], [9, "Desenhando…"], [22, "Caprichando nos detalhes…"]]; // em segundos
 
 async function abrirArte(id) {
   if (abertas.has(id)) return abertas.get(id);
@@ -74,7 +74,7 @@ export function escolhaDeArte({ d, opcoes, mudar, trocou, virar, vale }) {
     mudar({ ideia: campos.ideia.value });
     campos.ideia.focus();
   } }, nome)));
-  const andamento = el("i"), passo = el("span", {}, ""), progresso = el("div", { class: "criando", hidden: true, role: "status" }, passo, el("div", { class: "barra" }, andamento), el("small", {}, "Leva cerca de um minuto. Você pode continuar preenchendo."));
+  const andamento = el("i"), passo = el("span", {}, ""), progresso = el("div", { class: "criando", hidden: true, role: "status" }, passo, el("div", { class: "barra" }, andamento), el("small", {}, "Leva menos de um minuto. Você pode continuar preenchendo."));
   const erro = el("p", { class: "erro", role: "alert", hidden: true }), situacao = el("p", { class: "tent", role: "status" });
   const tracos = opcoes("Estilo do desenho", "traco", TRACOS, d.traco, (traco) => mudar({ traco }));
 
@@ -89,7 +89,7 @@ export function escolhaDeArte({ d, opcoes, mudar, trocou, virar, vale }) {
     virar(2);
     const inicio = Date.now(), andar = () => { // a barra anda no ritmo de costume; só enche quando a arte chega
       const s = (Date.now() - inicio) / 1000;
-      andamento.style.width = `${95 * (1 - Math.exp(-s / 24))}%`;
+      andamento.style.width = `${95 * (1 - Math.exp(-s / 10))}%`;
       const agora = PASSOS.findLast(([quando]) => s >= quando)[1];
       if (passo.textContent !== agora) passo.textContent = agora;
     }, relogio = setInterval(andar, 300);

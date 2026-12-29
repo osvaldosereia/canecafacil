@@ -17,6 +17,8 @@ async function perguntar(texto: string, esquema: unknown, pesquisar: boolean, es
   });
   const corpo = await r.json();
   if (!r.ok) throw new Error(`${r.status} ${corpo.error?.code} ${corpo.error?.message}`);
+  const buscas = (corpo.output ?? []).filter((o: { type?: string }) => o.type === "web_search_call").length;
+  console.log(`[caneca] tema entendido com ${buscas} busca(s) na internet`);
   const saida = (corpo.output ?? []).flatMap((o: { content?: Array<{ type: string; text?: string }> }) => o.content ?? []).find((c: { type: string }) => c.type === "output_text")?.text;
   return lerTema(JSON.parse(saida));
 }
