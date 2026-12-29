@@ -96,6 +96,27 @@ ${ajuda}
   };
 }
 
+const base64 = (b: Uint8Array) => { let t = ""; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(t); };
+
+/**
+ * Põe as imagens dentro do e-mail. Com endereço de fora, o Outlook não mostra nada na pasta de lixo eletrônico.
+ * A que não baixar continua com o endereço de fora.
+ */
+export async function comImagensDentro(html: string) {
+  const enderecos = [...new Set([...html.matchAll(/<img src="(https:[^"]+)"/g)].map((m) => m[1]))].slice(0, 6);
+  const attachments = (await Promise.all(enderecos.map(async (url, i) => {
+    try {
+      const r = await fetch(url.replaceAll("&#38;", "&"), { signal: AbortSignal.timeout(4000) });
+      const tipo = r.headers.get("content-type")?.split(";")[0] ?? "";
+      const dados = new Uint8Array(await r.arrayBuffer());
+      if (!r.ok || !/^image\/(png|jpeg)$/.test(tipo) || dados.length > 200_000) return null;
+      return { url, filename: `imagem-${i + 1}.${tipo.slice(6).replace("jpeg", "jpg")}`, content: base64(dados), content_type: tipo, content_id: `imagem-${i + 1}` };
+    } catch { return null; }
+  }))).filter((a) => a !== null);
+  for (const a of attachments) html = html.replaceAll(`src="${a.url}"`, `src="cid:${a.content_id}"`);
+  return { html, attachments: attachments.map(({ url: _, ...a }) => a) };
+}
+
 /** Foto do modelo (pública, nunca a arte do cliente), prazo e contato. Se o banco falhar, o e-mail sai sem eles. */
 async function juntar(p: PedidoGravado): Promise<Extra> {
   try {
@@ -103,7 +124,7 @@ async function juntar(p: PedidoGravado): Promise<Extra> {
     const ids = [...new Set(p.itens.map((i) => i.modelo ?? "").filter((m) => /^[0-9a-f-]{36}$/.test(m)))];
     const linhas = ids.length ? await banco(`caneca_facil_artes?select=id,fotos_loja&id=in.(${ids.join(",")})`) : [];
     const fotos = Object.fromEntries((linhas ?? []).filter((l: { fotos_loja?: string[] }) => l.fotos_loja?.[0])
-      .map((l: { id: string; fotos_loja: string[] }) => [l.id, `${env("SUPABASE_URL")}/storage/v1/object/public/caneca-facil/${l.fotos_loja[0]}`]));
+      .map((l: { id: string; fotos_loja: string[] }) => [l.id, `${env("SUPABASE_URL")}/storage/v1/render/image/public/caneca-facil/${l.fotos_loja[0]}?width=168&height=168`])); // sai em PNG: há Outlook que não abre WebP
     return { fotos, prazo: vendas.prazo, loja: lojaNoRodape(loja) };
   } catch { return {}; }
 }
@@ -119,7 +140,8 @@ export async function avisarCliente(p: PedidoGravado): Promise<"enviado" | "falh
   let ok = false;
   try {
     const extra = await juntar(p);
-    const { assunto, texto, html } = montarEmail(p, extra);
+    const { assunto, texto, html: pagina } = montarEmail(p, extra);
+    const { html, attachments } = await comImagensDentro(pagina);
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -127,7 +149,7 @@ export async function avisarCliente(p: PedidoGravado): Promise<"enviado" | "falh
         "Content-Type": "application/json",
         "Idempotency-Key": `${p.id}-${p.situacao}-${rastreio}`.slice(0, 256),
       },
-      body: JSON.stringify({ from: env("EMAIL_REMETENTE") || "Caneca Fácil <onboarding@resend.dev>", to: [p.cliente.email], subject: assunto, text: texto, html, ...(extra.loja?.email && { reply_to: extra.loja.email }) }),
+      body: JSON.stringify({ from: env("EMAIL_REMETENTE") || "Caneca Fácil <onboarding@resend.dev>", to: [p.cliente.email], subject: assunto, text: texto, html, ...(attachments.length && { attachments }), ...(extra.loja?.email && { reply_to: extra.loja.email }) }),
       signal: AbortSignal.timeout(8000),
     });
     ok = r.ok;
@@ -143,7 +165,6 @@ export async function enviarNota(p: PedidoGravado & { nota?: { numero?: string }
   if (!emailLigado()) return "desligado";
   const emails = p.emails ?? [];
   if (!deNovo && emails.some((e) => e.ok && e.situacao === "nota")) return "repetido";
-  const base64 = (b: Uint8Array) => { let t = ""; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(t); };
   const nome = primeiroNome(p.cliente.nome);
   const link = `${LOJA}/#pedido/${p.id}`;
   const frase = `${nome ? `Olá, ${nome}! ` : ""}A nota fiscal do seu pedido ${p.numero} está em anexo: o PDF para você ler e guardar, e o XML, que é o arquivo oficial.`;
@@ -151,14 +172,15 @@ export async function enviarNota(p: PedidoGravado & { nota?: { numero?: string }
   try {
     const { loja } = await lerAjustes().catch(() => ({ loja: null }));
     const contato = loja && lojaNoRodape(loja);
+    const { html, attachments } = await comImagensDentro(`<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f6efea;padding:24px 12px;font:16px/1.5 Arial,sans-serif;color:#2b1509"><div style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden"><div style="background:#2b1509;padding:18px 28px"><img src="${LOJA}/icone-192.png" width="36" height="36" alt="" style="vertical-align:middle;border-radius:9px;margin-right:10px"><span style="vertical-align:middle;color:#fff;font-weight:bold;font-size:20px">Caneca Fácil</span></div><div style="padding:26px 28px"><h1 style="margin:0 0 14px;font-size:25px;line-height:1.25">Sua nota fiscal</h1><p style="margin:0 0 20px">${seguro(frase)}</p><p style="margin:0"><a href="${link}" style="display:inline-block;background:#c2410c;color:#fff;text-decoration:none;font-weight:bold;border-radius:12px;padding:13px 24px">Acompanhar pedido</a></p></div></div></body></html>`);
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: "Bearer " + env("RESEND_API_KEY"), "Content-Type": "application/json" },
       body: JSON.stringify({
         from: env("EMAIL_REMETENTE") || "Caneca Fácil <onboarding@resend.dev>", to: [p.cliente.email], subject: `Nota fiscal do pedido ${p.numero}`, ...(contato?.email && { reply_to: contato.email }),
         text: `${frase}\n\nAcompanhar pedido: ${link}\n\nCaneca Fácil`,
-        html: `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f6efea;padding:24px 12px;font:16px/1.5 Arial,sans-serif;color:#2b1509"><div style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden"><div style="background:#2b1509;padding:18px 28px"><img src="${LOJA}/icone-192.png" width="36" height="36" alt="" style="vertical-align:middle;border-radius:9px;margin-right:10px"><span style="vertical-align:middle;color:#fff;font-weight:bold;font-size:20px">Caneca Fácil</span></div><div style="padding:26px 28px"><h1 style="margin:0 0 14px;font-size:25px;line-height:1.25">Sua nota fiscal</h1><p style="margin:0 0 20px">${seguro(frase)}</p><p style="margin:0"><a href="${link}" style="display:inline-block;background:#c2410c;color:#fff;text-decoration:none;font-weight:bold;border-radius:12px;padding:13px 24px">Acompanhar pedido</a></p></div></div></body></html>`,
-        attachments: [{ filename: `nota-fiscal-pedido-${p.numero}.pdf`, content: base64(pdf) }, { filename: `nota-fiscal-pedido-${p.numero}.xml`, content: base64(xml) }],
+        html,
+        attachments: [...attachments, { filename: `nota-fiscal-pedido-${p.numero}.pdf`, content: base64(pdf) }, { filename: `nota-fiscal-pedido-${p.numero}.xml`, content: base64(xml) }],
       }),
       signal: AbortSignal.timeout(15000),
     });
