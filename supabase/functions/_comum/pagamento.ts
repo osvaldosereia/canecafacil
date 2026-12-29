@@ -140,3 +140,50 @@ export async function pagarComCartao(p: ComPix, cartao: Cartao): Promise<{ situa
   if (r.status === "in_process" || r.status === "authorized") return { situacao: "analise" };
   return { situacao: "recusado", aviso: RECUSAS[r.status_detail] ?? "O cartão foi recusado. Tente outro cartão ou pague com Pix." };
 }
+
+export type Boleto = { url: string; linha: string; valor: number; vence: string };
+type ComBoleto = PedidoGravado & {
+  cliente: { nome: string; email: string; cpf: string };
+  endereco: { cep: string; rua: string; numero: string; bairro: string; cidade: string; uf: string };
+  extras?: { pagamento?: { codigo: string; url?: string; valor: number; boleto?: Boleto } };
+};
+
+/** O boleto já gerado que ainda serve: mesmo valor e não vencido. */
+export const boletoValendo = (p: { total: number; frete: number | null; extras?: { pagamento?: { boleto?: Boleto } } }) => {
+  const b = p.extras?.pagamento?.boleto;
+  return b && b.valor === p.total + (p.frete ?? 0) && new Date(b.vence).getTime() > Date.now() ? b : null;
+};
+
+/** Boleto do pedido, com três dias para pagar. */
+export async function gerarBoleto(p: ComBoleto): Promise<Boleto | null> {
+  const valor = p.total + (p.frete ?? 0);
+  if (!pagamentoLigado() || p.situacao !== "novo" || p.frete === null || valor < 100) return null;
+  const antes = p.extras?.pagamento;
+  const pronto = boletoValendo(p);
+  if (pronto) return pronto;
+  const codigo = antes?.codigo ?? "cf" + sortear().slice(0, 30);
+  // vence no fim do terceiro dia, no horário de Brasília
+  const dia = new Date(Date.now() + 3 * 864e5 - 3 * 36e5).toISOString().slice(0, 10);
+  const vence = `${dia}T23:59:59.000-03:00`;
+  const [nome, ...resto] = p.cliente.nome.split(" ");
+  const e = p.endereco;
+  try {
+    const r = await mercadopago("/v1/payments", {
+      transaction_amount: valor / 100, payment_method_id: "bolbradesco", description: `Caneca Fácil: pedido ${p.numero}`,
+      external_reference: codigo, notification_url: `${env("SUPABASE_URL")}/functions/v1/caneca-pagamento`, date_of_expiration: vence,
+      payer: {
+        email: p.cliente.email, first_name: nome, last_name: resto.join(" ") || nome, identification: { type: "CPF", number: p.cliente.cpf },
+        address: { zip_code: e.cep.replace(/\D/g, ""), street_name: e.rua, street_number: e.numero || "S/N", neighborhood: e.bairro, city: e.cidade, federal_unit: e.uf },
+      },
+    }, `${codigo}-boleto-${valor}-${dia}`);
+    const url = String(r.transaction_details?.external_resource_url ?? "");
+    if (!/^https:\/\/[\w.-]+\.mercado(pago|libre)\.com(\.br)?\//.test(url)) throw new Error("resposta sem o boleto");
+    const linha = String(r.transaction_details?.digitable_line ?? r.barcode?.content ?? "").replace(/[^\d]/g, "");
+    const boleto = { url, linha, valor, vence };
+    await banco(`caneca_facil_pedidos?id=eq.${p.id}`, { extras: { ...p.extras, pagamento: { ...antes, codigo, valor, boleto } } }, "PATCH");
+    return boleto;
+  } catch (erro) {
+    console.error("[pagamento] boleto", (erro as Error).message);
+    return null;
+  }
+}

@@ -54,7 +54,7 @@ export function telaFinalizar(tela) {
     if (numeros.length !== 8) return;
     const r = await pedir({ acao: "frete", cep: numeros, quantas }).catch(() => ({ opcoes: [] }));
     if (numeros !== cotado) return;
-    if (r.pagamento) comoPagar.textContent = "No próximo passo você paga com Pix ou cartão, aqui mesmo no site. O pagamento é processado pelo Mercado Pago.";
+    if (r.pagamento) comoPagar.textContent = "No próximo passo você paga com Pix, cartão ou boleto, aqui mesmo no site. O pagamento é processado pelo Mercado Pago.";
     const opcoes = (r.opcoes ?? []).map((o) => ({ ...o, valor: o.preco }));
     escolha = opcoes[0] ?? null;
     fretes.replaceChildren(...opcoes.map((o, i) => el("label", { class: "check opcao-frete" },
@@ -151,29 +151,86 @@ function etapas(p, propria) {
     SITUACOES[s].cliente, el("small", {}, i <= atual && datas[s] ? quando(datas[s]) : s === "enviado" && i > atual ? (propria ? "entrega nossa" : "com código de rastreio") : ""))));
 }
 
-/** Pix e cartão aqui mesmo; sem a chave pública, o cartão vai para a página do Mercado Pago. */
+const ICONES = {
+  pix: "M12 3l9 9-9 9-9-9zM8 8l4 4 4-4M8 16l4-4 4 4",
+  cartao: "M3 6h18v12H3zM3 10h18M6 15h4",
+  boleto: "M4 6v12M7 6v12M11 6v12M14 6v12M16 6v12M20 6v12",
+};
+const icone = (nome) => {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const traco = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  traco.setAttribute("d", ICONES[nome]);
+  svg.append(traco);
+  return svg;
+};
+const copiar = async (texto, aviso) => {
+  try { await navigator.clipboard.writeText(texto); recado(aviso); } catch { recado("Selecione o código e copie."); }
+};
+
+/** Escolhe a forma e paga aqui mesmo: Pix, cartão ou boleto. */
 function pagamentoDoPedido(tela, id, p) {
   const caixa = el("div", { class: "pagar" });
+  const formas = [
+    p.pix && ["pix", "Pix", "Aprovação na hora", () => painelPix(tela, id)],
+    p.cartao ? ["cartao", "Cartão de crédito ou débito", "À vista", () => cartaoAqui(tela, id, p)]
+      : p.pagar && ["cartao", "Cartão de crédito", "No ambiente do Mercado Pago", () => el("a", { class: "bt forte", href: p.pagar }, "Continuar para o Mercado Pago")],
+    p.boleto && ["boleto", "Boleto bancário", "Confirmação em até 3 dias úteis", () => painelBoleto(id, p.boleto === true ? null : p.boleto)],
+  ].filter(Boolean);
+  const paineis = new Map(); // montado só quando escolhido, e guardado: trocar de forma não perde o código
+  const area = el("div", { class: "painel-pagar" });
+  const escolher = (nome, montar) => {
+    if (!paineis.has(nome)) paineis.set(nome, montar());
+    area.replaceChildren(paineis.get(nome));
+  };
+  const inicial = p.boleto?.url ? formas.findIndex((f) => f[0] === "boleto") : 0;
+  caixa.append(el("fieldset", { class: "formas" }, el("legend", {}, "Como você quer pagar?"), formas.map(([nome, titulo, detalhe, montar], i) =>
+    el("label", { class: "forma" }, el("input", { type: "radio", name: "forma", value: nome, checked: i === inicial, onchange: () => escolher(nome, montar) }),
+      icone(nome), el("span", {}, el("strong", {}, titulo), el("small", {}, detalhe))))), area);
+  if (formas[inicial]) escolher(formas[inicial][0], formas[inicial][3]);
+  if (p.pagar && p.cartao) caixa.append(el("a", { class: "outra", href: p.pagar }, "Pagar com saldo do Mercado Pago"));
+  return caixa;
+}
+
+function painelPix(tela, id) {
+  const painel = el("div", {});
   const erro = el("p", { class: "erro", role: "alert", hidden: true });
-  const botao = p.pix && el("button", { type: "button", class: "forte largo", onclick: async () => {
+  const botao = el("button", { type: "button", class: "forte largo", onclick: async () => {
     botao.disabled = true;
     erro.hidden = true;
     try {
       const pix = await pedir({ acao: "pix", id });
-      botao.replaceWith(el("div", { class: "pix" },
+      painel.replaceChildren(el("div", { class: "pix" },
         el("img", { src: `data:image/png;base64,${pix.imagem}`, alt: "QR code do Pix", width: 220, height: 220 }),
-        el("p", {}, "Abra o app do seu banco, escolha Pix e leia o QR code, ou use o copia e cola."),
-        el("button", { type: "button", class: "forte largo", onclick: async () => {
-          try { await navigator.clipboard.writeText(pix.copia); recado("Código Pix copiado."); } catch { recado("Selecione o código abaixo e copie."); }
-        } }, "Copiar código Pix"),
-        el("textarea", { readonly: true, rows: 3, "aria-label": "Código Pix copia e cola" }, pix.copia),
-        el("p", { class: "tent", role: "status" }, "Depois de pagar, esta página se atualiza sozinha.")));
+        el("ol", {}, el("li", {}, "Abra o app do seu banco e escolha Pix."), el("li", {}, "Leia o QR code ou use o copia e cola."), el("li", {}, "Pronto: esta página se atualiza sozinha.")),
+        el("button", { type: "button", class: "forte largo", onclick: () => copiar(pix.copia, "Código Pix copiado.") }, "Copiar código Pix"),
+        el("textarea", { readonly: true, rows: 3, "aria-label": "Código Pix copia e cola" }, pix.copia)));
       esperarPagamento(tela, id, 120);
     } catch (e) { erro.hidden = false; erro.textContent = e.message; botao.disabled = false; }
-  } }, "Pagar com Pix");
-  caixa.append(...[botao, erro, p.cartao ? cartaoAqui(tela, id, p) : p.pagar && el("a", { class: p.pix ? "bt largo" : "bt forte", href: p.pagar }, p.pix ? "Pagar com cartão" : "Pagar com Pix ou cartão"),
-    el("p", { class: "tent" }, "Já pagou? A confirmação pode levar um minuto: atualize a página.")].filter(Boolean));
-  return caixa;
+  } }, "Gerar código Pix");
+  painel.append(botao, erro);
+  return painel;
+}
+
+function painelBoleto(id, pronto) {
+  const painel = el("div", { class: "boleto" });
+  const mostrar = (b) => painel.replaceChildren(...[
+    el("p", { role: "status" }, `Boleto gerado. Pague até ${new Date(b.vence).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}, no app do banco ou na lotérica.`),
+    el("a", { class: "bt forte", href: b.url, target: "_blank", rel: "noopener" }, "Abrir o boleto"),
+    b.linha && el("button", { type: "button", onclick: () => copiar(b.linha, "Código do boleto copiado.") }, "Copiar código de barras"),
+    b.linha && el("textarea", { readonly: true, rows: 2, "aria-label": "Código de barras do boleto" }, b.linha),
+    el("p", { class: "tent" }, "A produção começa quando o banco confirmar o pagamento.")].filter(Boolean));
+  if (pronto) { mostrar(pronto); return painel; }
+  const erro = el("p", { class: "erro", role: "alert", hidden: true });
+  const botao = el("button", { type: "button", class: "forte largo", onclick: async () => {
+    botao.disabled = true;
+    erro.hidden = true;
+    try { mostrar(await pedir({ acao: "boleto", id })); }
+    catch (e) { erro.hidden = false; erro.textContent = e.message; botao.disabled = false; }
+  } }, "Gerar boleto");
+  painel.append(botao, erro);
+  return painel;
 }
 
 let sdk; // o código do Mercado Pago só é baixado quando alguém escolhe cartão
@@ -191,9 +248,8 @@ function cartaoAqui(tela, id, p) {
   const forma = el("div", { id: "cartao-mp" });
   const avisar = (t) => { aviso.hidden = false; aviso.textContent = t; };
   const outro = () => p.pagar && el("a", { class: "bt largo", href: p.pagar }, "Pagar no Mercado Pago");
-  const botao = el("button", { type: "button", class: "largo", onclick: async () => {
-    botao.disabled = true;
-    aviso.hidden = true;
+  const carregando = el("p", { class: "tent", role: "status" }, "Abrindo o formulário seguro…");
+  const abrir = async () => {
     let form;
     const montar = async () => {
       form?.unmount();
@@ -218,11 +274,12 @@ function cartaoAqui(tela, id, p) {
     };
     try {
       await carregarSdk();
-      botao.replaceWith(forma);
       await montar();
-    } catch { avisar("Não consegui abrir o formulário do cartão."); botao.disabled = false; const link = outro(); if (link) area.append(link); }
-  } }, "Pagar com cartão");
-  area.append(botao, aviso);
+      carregando.remove();
+    } catch { carregando.remove(); avisar("Não consegui abrir o formulário do cartão."); const link = outro(); if (link) area.append(link); }
+  };
+  area.append(carregando, forma, aviso);
+  setTimeout(abrir); // o formulário precisa que a caixa já esteja na página
   return area;
 }
 

@@ -96,3 +96,21 @@ test("cartão: valor do pedido, à vista, sem cobrar duas vezes", async () => {
   assert.equal(cobrados.length, 2);
   await assert.rejects(pagarComCartao({ ...p, situacao: "pago" }, cartao));
 });
+
+test("boleto: endereço vai junto, vale três dias e é reaproveitado", async () => {
+  const env = { MERCADOPAGO_TOKEN: "x", SUPABASE_URL: "https://x.test", SUPABASE_SERVICE_ROLE_KEY: "s" };
+  globalThis.Deno = { env: { get: (k) => env[k] }, serve: () => {} };
+  const enviados = [], gravados = [];
+  globalThis.fetch = async (url, opcoes = {}) => {
+    if (new URL(url).host !== "api.mercadopago.com") { gravados.push(JSON.parse(opcoes.body)); return Response.json([{}]); }
+    enviados.push(JSON.parse(opcoes.body));
+    return Response.json({ transaction_details: { external_resource_url: "https://www.mercadopago.com.br/payments/1/ticket", digitable_line: "23790 12345" } });
+  };
+  const { gerarBoleto } = await import("../supabase/functions/_comum/pagamento.ts");
+  const p = { id: "a".repeat(48), numero: 1, situacao: "novo", total: 1990, frete: 700, cliente: { nome: "Ana Teste", email: "a@exemplo.com", cpf: "52998224725" }, endereco: { cep: "01001-000", rua: "Praça", numero: "1", bairro: "Sé", cidade: "São Paulo", uf: "SP" }, extras: {} };
+  const b = await gerarBoleto(p);
+  assert.equal(b.linha, "2379012345");
+  assert.deepEqual([enviados[0].payment_method_id, enviados[0].payer.address.zip_code], ["bolbradesco", "01001000"]);
+  await gerarBoleto({ ...p, extras: gravados[0].extras });
+  assert.equal(enviados.length, 1);
+});

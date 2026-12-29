@@ -247,3 +247,7 @@ html{scroll-padding-top:16px}
 .confianca{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:32px}.confianca>div{background:var(--pele);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.confianca h2{margin:0;font-size:18px}.confianca p{margin:0;font-size:15px}
 .guardar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:24px}.guardar p{flex-basis:100%;margin:0;color:var(--suave)}
 @media(max-width:700px){.pedido .etapas{margin:20px 0}.pedido .etapas li{padding-bottom:10px}}
+.formas{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}.formas legend{font-weight:700;margin-bottom:8px;padding:0}
+.formas .forma{display:flex;flex-direction:row;align-items:center;gap:12px;border:2px solid var(--linha);border-radius:14px;padding:12px 14px;margin:0;cursor:pointer}.forma:has(input:checked){border-color:var(--cor);background:var(--pele)}
+.forma input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--cor)}.forma svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--cor);stroke-width:1.8}.forma span{display:flex;flex-direction:column;text-align:left}.forma small{font-weight:400;color:var(--suave)}
+.painel-pagar>*{display:flex;flex-direction:column;gap:10px}.painel-pagar button,.painel-pagar .bt{width:100%;max-width:none;text-align:center}.painel-pagar p{margin:0}.boleto textarea{width:100%;font-size:13px}.pix ol{text-align:left;margin:0;padding-left:20px}.pagar .outra{text-align:center;font-size:14px}
