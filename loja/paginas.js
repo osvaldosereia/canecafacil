@@ -23,6 +23,7 @@ Confira o endereço antes de finalizar. Se errou algum dado, avise antes do envi
 Para fazer e entregar o pedido, guardamos nome, CPF, WhatsApp, e-mail, endereço e a arte aprovada. Pedidos de orçamento e avaliações também ficam guardados. Se você entrar na sua conta, guardamos os dados que salvar lá. Não guardamos dados de cartão.
 ## Fotos e inteligência artificial
 A foto que você envia para personalizar vai para a OpenAI, empresa dos Estados Unidos que desenha a arte. Nós não guardamos essa foto. A arte pronta, que pode mostrar o rosto desenhado, fica guardada junto do pedido.
+Na caneca para empresas, a OpenAI recebe só o pedido do desenho, como a cidade ou a ideia que você escreveu. A sua logo, o seu contato e a lista de nomes não vão para ela: ficam só no pedido.
 ## Lembretes
 Se você preencher os seus dados e não terminar a compra, podemos mandar um lembrete. Dá para recusar na própria página. Esses dados são apagados em até 30 dias.
 ## Medição
