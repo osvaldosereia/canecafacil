@@ -33,12 +33,14 @@ function lerValor(entrada, comZero = false) {
 const numero = (entrada) => (entrada.value.trim() ? Number(entrada.value) : null);
 const hoje = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
+const linkDoCupom = (c) => `https://www.canecafacil.com.br/?cupom=${c.codigo}`;
+
 function linhaDoCupom(c) {
   const venceu = c.vence && c.vence < hoje();
   const esgotou = c.limite && c.usos >= c.limite;
   const [classe, estado] = !c.ativo ? ["cancelado", "Desligado"] : venceu ? ["cancelado", "Vencido"] : esgotou ? ["cancelado", "Esgotado"] : ["entregue", "Valendo"];
   return el("div", { class: "linha-oferta" }, el("div", { class: "quem" }, el("strong", {}, c.codigo),
-    el("span", { class: "mini" }, [descreverCupom(c), `${c.usos}${c.limite ? ` de ${c.limite}` : ""} ${c.usos === 1 && !c.limite ? "uso" : "usos"}`, c.vence && `vale até ${c.vence.split("-").reverse().join("/")}`, c.por_cliente && `${plural(c.por_cliente, "vez", "vezes")} por cliente`].filter(Boolean).join(", "))),
+    el("span", { class: "mini" }, [descreverCupom(c), `${c.usos}${c.limite ? ` de ${c.limite}` : ""} ${c.usos === 1 && !c.limite ? "uso" : "usos"}`, c.vendido && `${emReais(c.vendido)} vendidos`, c.vence && `vale até ${c.vence.split("-").reverse().join("/")}`, c.por_cliente && `${plural(c.por_cliente, "vez", "vezes")} por cliente`].filter(Boolean).join(", "))),
   el("span", { class: `st ${classe}` }, estado), botao("Editar", () => editarCupom(c)));
 }
 
@@ -49,10 +51,11 @@ function editarCupom(c) {
   const tipo = escolha("Tipo", Object.entries(TIPOS_DE_CUPOM), c?.tipo ?? "porcento", { name: "tipo", onchange: () => ajustar() });
   const ajustar = () => { const t = tipo.querySelector("select").value; linhaValor.firstChild.textContent = t === "porcento" ? "Quantos por cento" : "Valor em reais"; };
   const ativo = el("input", { type: "checkbox", checked: c?.ativo ?? true });
+  const soNovo = el("input", { type: "checkbox", checked: c?.novo ?? false });
   const form = el("form", { onsubmit: (e) => { e.preventDefault(); comBotao(e.submitter, async () => {
     const t = form.tipo.value;
     ({ cupons } = await pedir({ acao: "cupom_salvar", novo, cupom: { codigo: novo ? form.codigo.value : c.codigo, tipo: t, valor: t === "porcento" ? Number(valor.value.replace(",", ".")) : lerValor(valor),
-      minimo: lerValor(form.minimo) ?? 0, limite: numero(form.limite), por_cliente: numero(form.por_cliente), vence: form.vence.value || null, ativo: ativo.checked } }));
+      minimo: lerValor(form.minimo) ?? 0, limite: numero(form.limite), por_cliente: numero(form.por_cliente), vence: form.vence.value || null, novo: soNovo.checked, ativo: ativo.checked } }));
     fechar(); render(); aviso("Cupom salvo.");
   }); } }, el("div", { class: "grade-campos" },
     campo("Código que o cliente digita", { name: "codigo", value: c?.codigo ?? "", maxlength: 20, disabled: !novo, placeholder: "Ex.: BEMVINDO10", autocapitalize: "characters" }), tipo, linhaValor,
@@ -60,8 +63,10 @@ function editarCupom(c) {
     campo("Vale até", { name: "vence", type: "date", value: c?.vence ?? "", required: false }),
     campo("Limite de pedidos", { name: "limite", type: "number", min: 1, value: c?.limite ?? "", required: false, placeholder: "Sem limite" }),
     campo("Vezes por cliente (CPF)", { name: "por_cliente", type: "number", min: 1, value: c ? c.por_cliente ?? "" : 1, required: false, placeholder: "Sem limite" })),
+  el("label", { class: "marcar" }, soNovo, "Só para cliente novo (primeira compra)"),
   el("label", { class: "marcar" }, ativo, "Cupom ligado"),
-  el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar cupom"), !novo && botao("Excluir", async () => {
+  !novo && el("p", { class: "mini" }, `Link que já entra com o desconto: ${linkDoCupom(c)}`),
+  el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar cupom"), !novo && botao("Copiar link", () => navigator.clipboard.writeText(linkDoCupom(c)).then(() => aviso("Link copiado."), () => aviso("Não consegui copiar.", true))), !novo && botao("Excluir", async () => {
     if (!await perguntar({ titulo: `Excluir o cupom ${c.codigo}?`, texto: "Pedidos já feitos com ele não mudam.", ok: "Excluir", perigo: true })) return;
     ({ cupons } = await pedir({ acao: "cupom_excluir", codigo: c.codigo }));
     fechar(); render(); aviso("Cupom excluído.");

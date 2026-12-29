@@ -458,8 +458,11 @@ async function salvarPropaganda(pedido: Pedido) {
 
 async function cupons() {
   const [lista, usados] = await Promise.all([banco("caneca_facil_cupons?select=*&order=criado_em.desc"),
-    bancoTudo("caneca_facil_pedidos?select=cupom:extras->>cupom&extras->>cupom=not.is.null&situacao=neq.cancelado&order=criado_em,id")]);
-  return { cupons: lista.map((c: Pedido) => ({ ...c, usos: usados.filter((u: Pedido) => u.cupom === c.codigo).length })) };
+    bancoTudo("caneca_facil_pedidos?select=total,cupom:extras->>cupom&extras->>cupom=not.is.null&situacao=neq.cancelado&order=criado_em,id")]);
+  return { cupons: lista.map((c: Pedido) => {
+    const pedidos = usados.filter((u: Pedido) => u.cupom === c.codigo);
+    return { ...c, usos: pedidos.length, vendido: pedidos.reduce((s: number, u: Pedido) => s + (Number(u.total) || 0), 0) };
+  }) };
 }
 
 async function salvarCupom(pedido: Pedido) {

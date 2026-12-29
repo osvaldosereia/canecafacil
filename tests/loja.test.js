@@ -8,6 +8,7 @@ const chamadas = [];
 let linhas = [];
 let vitrineGravada = null;
 let vendasGravadas = null;
+let jaComprou = false;
 let usosDoCupom = [];
 const outras = { cupons: [], avaliacoes: [], datas: [], orcamentos: [], carrinhos: [] };
 let cheia = null;
@@ -40,6 +41,7 @@ globalThis.fetch = async (url, opcoes = {}) => {
   if (url.includes("caneca_facil_pedidos")) {
     if (opcoes.method === "PATCH") { Object.assign(gravado, JSON.parse(opcoes.body)); return Response.json([gravado]); }
     if (opcoes.method === "POST") { gravado = { ...JSON.parse(opcoes.body), numero: 1001, situacao: "novo", rastreio: "", teste: true, emails: [] }; return Response.json([gravado]); }
+    if (url.includes("select=id&cliente")) return Response.json(jaComprou ? [{ id: "x" }] : []);
     return Response.json(gravado && url.includes(gravado.id) ? [gravado] : []);
   }
   if (url.includes("caneca_facil_vitrine")) return Response.json(vitrineGravada || vendasGravadas ? [{ dados: vitrineGravada, vendas: vendasGravadas }] : []);
@@ -257,8 +259,13 @@ test("pedido com cupom e presente: o servidor faz a conta e guarda o que valeu",
   usosDoCupom = [{ cpf: "1" }, { cpf: "2" }];
   assert.equal((await pedir(compraDe(2, { cupom: "DEZ" }))).status, 410);
   usosDoCupom = [];
-  assert.deepEqual((await pedir({ acao: "cupom", codigo: "dez" })).dados.cupom, { codigo: "DEZ", tipo: "porcento", valor: 10, minimo: 0 });
+  assert.deepEqual((await pedir({ acao: "cupom", codigo: "dez" })).dados.cupom, { codigo: "DEZ", tipo: "porcento", valor: 10, minimo: 0, novo: false });
   assert.equal((await pedir({ acao: "cupom", codigo: "NADA" })).status, 404);
+  outras.cupons[0].novo = jaComprou = true; // só na primeira compra
+  assert.match((await pedir(compraDe(2, { cupom: "DEZ" }))).dados.erro, /primeira compra/);
+  jaComprou = false;
+  assert.equal((await pedir(compraDe(2, { cupom: "DEZ" }))).status, 200);
+  outras.cupons[0].novo = false;
   outras.cupons[0].vence = "2020-01-01";
   assert.equal((await pedir({ acao: "cupom", codigo: "DEZ" })).status, 410);
   outras.cupons = [];

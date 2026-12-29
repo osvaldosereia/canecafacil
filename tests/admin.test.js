@@ -259,6 +259,7 @@ test("cupons: grava, edita, não duplica, conta os usos dos pedidos que valem e 
   tabelas.caneca_facil_pedidos.at(-2).cupom = "VOLTE10";
   assert.equal((await pedir({ acao: "cupom_salvar", sessao, cupom: { ...cupom, codigo: "VOLTE10", valor: 15 } })).dados.cupons[0].usos, 1);
   assert.equal(tabelas.caneca_facil_cupons[0].valor, 15);
+  assert.equal((await pedir({ acao: "cupom_salvar", sessao, cupom: { ...cupom, codigo: "VOLTE10", novo: true } })).dados.cupons[0].novo, true);
   for (const erro of [{ codigo: "A" }, { tipo: "constructor" }, { valor: 95 }, { tipo: "valor", valor: 5 }]) assert.equal((await pedir({ acao: "cupom_salvar", sessao, novo: true, cupom: { ...cupom, codigo: "OUTRO", ...erro } })).status, 400, JSON.stringify(erro));
   assert.equal((await pedir({ acao: "cupom_excluir", sessao, codigo: "x&codigo=neq.y" })).status, 400);
   assert.deepEqual((await pedir({ acao: "cupom_excluir", sessao, codigo: "VOLTE10" })).dados.cupons, []);

@@ -41,10 +41,10 @@ export function normalizarCupom(c) {
   const vence = /^\d{4}-\d\d-\d\d$/.test(c?.vence ?? "") && !Number.isNaN(Date.parse(c.vence)) ? c.vence : null;
   const erro = codigo.length < 3 ? "Escreva um código com 3 letras ou números, no mínimo." : !tipo ? "Escolha o tipo do cupom."
     : valor === null ? (tipo === "porcento" ? `O desconto vai de 1% a ${MAX_DESCONTO}%.` : "O desconto vai de R$ 1,00 a R$ 1.000,00.") : "";
-  return { erro, cupom: { codigo, tipo, valor, minimo: inteiro(c?.minimo, 0, 10_000_000) ?? 0, limite: inteiro(c?.limite, 1, 100000), por_cliente: inteiro(c?.por_cliente, 1, 1000), vence, ativo: c?.ativo !== false } };
+  return { erro, cupom: { codigo, tipo, valor, minimo: inteiro(c?.minimo, 0, 10_000_000) ?? 0, limite: inteiro(c?.limite, 1, 100000), por_cliente: inteiro(c?.por_cliente, 1, 1000), vence, novo: c?.novo === true, ativo: c?.ativo !== false } };
 }
 export const descreverCupom = (c) => (c.tipo === "porcento" ? `${c.valor}% de desconto` : `${emReais(c.valor)} de desconto`)
-  + (c.minimo ? ` em compras a partir de ${emReais(c.minimo)}` : "");
+  + (c.novo ? " na primeira compra" : "") + (c.minimo ? ` em compras a partir de ${emReais(c.minimo)}` : "");
 export const nomeDaFaixa = (f) => `${f.desconto}% a partir de ${f.quantas} canecas`;
 export const nomeDoLeve = (l) => `Leve ${l.leve}, pague ${l.pague}`;
 

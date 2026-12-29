@@ -13,7 +13,10 @@ export function receberDados(r) {
 
 const ler = (chave) => { try { return JSON.parse(lembrar(chave)) || null; } catch { return null; } };
 export const cupomAtual = () => { const c = ler("caneca-cupom"); return c?.codigo ? c : null; };
-export const guardarCupom = (c) => lembrar("caneca-cupom", c ? JSON.stringify(c) : "");
+export function guardarCupom(c) {
+  lembrar("caneca-cupom", c ? JSON.stringify(c) : "");
+  dispatchEvent(new Event("cupom")); // a tarja do topo acompanha
+}
 /** { mensagem } quando o cliente quer embalagem de presente. */
 export const presenteAtual = () => (loja.vendas.presente === null ? null : ler("caneca-presente"));
 export const guardarPresente = (p) => lembrar("caneca-presente", p ? JSON.stringify(p) : "");

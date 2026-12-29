@@ -189,7 +189,7 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
     const m = modelos.find((x) => x.id === i.modelo);
     return { ...i, titulo: m?.titulo ?? i.titulo, preco: m?.preco ?? vitrine.precos.dois };
   });
-  const cupom = pedido.cupom ? await lerCupom(pedido.cupom, cliente.cpf) : null;
+  const cupom = pedido.cupom ? await lerCupom(pedido.cupom, cliente) : null;
   const querPresente = pedido.presente && typeof pedido.presente === "object" && vendas.presente !== null;
   const conta = calcular(prontos, { vendas, cupom, presente: Boolean(querPresente) });
   const { total } = conta;
@@ -228,12 +228,12 @@ async function fazerPedido(pedido: Record<string, unknown>, req: Request) {
 }
 
 // ---------- cupom ----------
-type Cupom = { codigo: string; tipo: string; valor: number; minimo: number; limite: number | null; por_cliente: number | null; vence: string | null; ativo: boolean };
+type Cupom = { codigo: string; tipo: string; valor: number; minimo: number; limite: number | null; por_cliente: number | null; vence: string | null; novo?: boolean; ativo: boolean };
 
 const hojeEmBrasilia = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 /** O cupom, se ainda vale. Os usos são contados nos pedidos: cancelou ou excluiu, o uso volta. */
-async function lerCupom(digitado: unknown, cpf = ""): Promise<Cupom> {
-  const codigo = codigoDeCupom(digitado);
+async function lerCupom(digitado: unknown, cliente?: { cpf: string; email: string; whatsapp: string }): Promise<Cupom> {
+  const codigo = codigoDeCupom(digitado), cpf = cliente?.cpf ?? "";
   const [c]: Cupom[] = codigo.length >= 3 ? await banco(`caneca_facil_cupons?select=*&codigo=eq.${codigo}`) : [];
   if (!c?.ativo) throw new Erro(404, "Este cupom não existe ou não vale mais.");
   if (c.vence && c.vence < hojeEmBrasilia()) throw new Erro(410, "Este cupom venceu.");
@@ -242,13 +242,18 @@ async function lerCupom(digitado: unknown, cpf = ""): Promise<Cupom> {
     if (c.limite && usos.length >= c.limite) throw new Erro(410, "Este cupom já foi usado por todos os clientes que podiam usar.");
     if (c.por_cliente && cpf && usos.filter((u) => u.cpf === cpf).length >= c.por_cliente) throw new Erro(410, "Você já usou este cupom.");
   }
+  if (c.novo && cliente) {
+    const jaComprou = await Promise.all([["cpf", cliente.cpf], ["email", cliente.email], ["whatsapp", cliente.whatsapp]].filter(([, v]) => v)
+      .map(([campo, v]) => banco(`caneca_facil_pedidos?select=id&cliente->>${campo}=eq.${encodeURIComponent(v)}&situacao=neq.cancelado&limit=1`)));
+    if (jaComprou.some((l) => l.length)) throw new Erro(410, `O cupom ${codigo} é só para a primeira compra, e você já tem um pedido aqui.`);
+  }
   return c;
 }
 
 async function verCupom(pedido: Record<string, unknown>, req: Request) {
   if (await contar({ ["cup:" + await conexao(req)]: 60 })) throw new Erro(429, "Muitas tentativas de cupom. Tente de novo amanhã.");
-  const { codigo, tipo, valor, minimo } = await lerCupom(pedido.codigo);
-  return { cupom: { codigo, tipo, valor, minimo } };
+  const { codigo, tipo, valor, minimo, novo } = await lerCupom(pedido.codigo);
+  return { cupom: { codigo, tipo, valor, minimo, novo: Boolean(novo) } };
 }
 
 // ---------- contato, orçamento, carrinho e visitas ----------

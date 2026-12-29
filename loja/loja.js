@@ -201,9 +201,28 @@ function receberLoja(r, original) {
   lojaVista = original;
   renderRodape();
   renderAvaliacoesDoInicio();
-  const ofertas = frasesDasOfertas(loja.vendas);
-  $("#oferta").textContent = ofertas.join(". ");
-  $("#oferta").hidden = !ofertas.length;
+  renderOferta();
+}
+/** A tarja do topo: o cupom ligado, ou as ofertas da loja. */
+function renderOferta() {
+  const cupom = cupomAtual();
+  const frases = cupom ? [`Cupom ${cupom.codigo} ligado: ${descreverCupom(cupom)}`] : frasesDasOfertas(loja.vendas);
+  $("#oferta").textContent = frases.join(". ");
+  $("#oferta").hidden = !frases.length;
+}
+addEventListener("cupom", renderOferta);
+/** Quem chega por um link com ?cupom=CODIGO já entra com o desconto ligado. */
+async function cupomDoEndereco() {
+  const u = new URL(location.href), codigo = codigoDeCupom(u.searchParams.get("cupom") ?? "");
+  if (!codigo) return;
+  u.searchParams.delete("cupom");
+  history.replaceState(history.state, "", u);
+  try {
+    guardarCupom((await pedir({ acao: "cupom", codigo })).cupom);
+    cupomConferido = true;
+    if ($("#resumo")) renderResumo();
+    recado(`Cupom ${codigo} ligado. O desconto entra sozinho no carrinho.`);
+  } catch (e) { if (!cupomAtual()) recado(e.message); }
 }
 const precificar = () => darPrecos((id) => modelos.find((m) => m.id === id)?.preco ?? padrao);
 
@@ -814,4 +833,4 @@ renderSacola();
 // na volta do pagamento, o Mercado Pago pode pendurar dados no fim do endereço
 if (/^#pedido\/[0-9a-f]{48}[?&]/.test(location.hash)) location.replace(location.hash.slice(0, 56));
 if (/^#(criar|vitrine|ajustes)$/.test(location.hash)) location.replace(`admin/artes/${location.hash}`);
-else navegar();
+else { navegar(); cupomDoEndereco(); }
