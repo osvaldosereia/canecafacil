@@ -210,7 +210,7 @@ export async function telaPedido(tela, id) {
       el("aside", { class: "resumo" }, el("h2", {}, "Valores"), linha("Canecas", emReais(p.extras.subtotal ?? p.total)),
         p.extras.desconto > 0 && linha(p.extras.motivo, `− ${emReais(p.extras.desconto)}`), p.extras.presente && linha("Embalagem de presente", p.extras.presente.valor ? emReais(p.extras.presente.valor) : "Grátis"), linha(p.extras.frete ? `Frete (${p.extras.frete.nome})` : "Frete", frete(p.frete)),
         linha(p.frete === null ? "Total sem o frete" : "Total", emReais(p.total + (p.frete || 0)), true))),
-    p.situacao === "entregue" && avaliacoes(id, p), p.situacao !== "cancelado" && datas(id, p.datas)));
+    p.situacao === "entregue" && avaliacoes(id, p)));
   $("h1", tela).focus({ preventScroll: true });
 }
 
@@ -241,24 +241,4 @@ function avaliacoes(id, p) {
     el("p", { class: "tent" }, "A sua avaliação, o seu primeiro nome e a foto podem aparecer na loja."), erro, el("button", { class: "forte", type: "submit" }, "Enviar avaliação"));
     return form;
   }));
-}
-
-// ---------- datas para lembrar ----------
-const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-function datas(id, iniciais) {
-  const lista = el("ul", { class: "lista-pedidos" });
-  const erro = el("p", { class: "erro", role: "alert", hidden: true });
-  const mandar = async (corpo) => {
-    erro.hidden = true;
-    try { mostrar((await pedir({ acao: "data", id, ...corpo })).datas); return true; } catch (e) { erro.hidden = false; erro.textContent = e.message; return false; }
-  };
-  const mostrar = (todas) => lista.replaceChildren(...todas.map((d) => el("li", {}, `${d.nome}, ${d.dia} de ${MESES[d.mes - 1]} `, el("button", { type: "button", class: "simples", "aria-label": `Tirar ${d.nome}`, onclick: () => mandar({ tirar: d.id }) }, "Tirar"))));
-  mostrar(iniciais);
-  const form = el("form", { class: "nova-data", onsubmit: async (e) => {
-    e.preventDefault();
-    const d = Object.fromEntries(new FormData(form));
-    if (await mandar({ nome: d.nome, dia: Number(d.dia), mes: Number(d.mes) })) form.reset();
-  } }, el("label", {}, "De quem é a data", el("input", { name: "nome", required: true, maxlength: 60, placeholder: "Ex.: aniversário da Lia" })), el("label", {}, "Dia", el("input", { name: "dia", type: "number", min: 1, max: 31, required: true })),
-  el("label", {}, "Mês", el("select", { name: "mes" }, MESES.map((m, i) => el("option", { value: i + 1 }, m)))), el("button", { type: "submit" }, "Lembrar"));
-  return el("section", { class: "depois" }, el("h2", {}, "Não esqueça a próxima data"), el("p", {}, "Diga o aniversário de alguém e nós lembramos você antes, pelo WhatsApp do pedido."), lista, form, erro);
 }

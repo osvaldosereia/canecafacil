@@ -20,7 +20,7 @@ A página do seu pedido mostra cada etapa. Quando a caneca é enviada, o código
 ## Endereço
 Confira o endereço antes de finalizar. Se errou algum dado, avise antes do envio.`,
   privacidade: () => `## O que guardamos
-Para fazer e entregar o pedido, guardamos nome, CPF, WhatsApp, e-mail, endereço e a arte aprovada. Pedidos de orçamento, avaliações e datas que você cadastra também ficam guardados. Se você entrar na sua conta, guardamos os dados que salvar lá. Não guardamos dados de cartão.
+Para fazer e entregar o pedido, guardamos nome, CPF, WhatsApp, e-mail, endereço e a arte aprovada. Pedidos de orçamento e avaliações também ficam guardados. Se você entrar na sua conta, guardamos os dados que salvar lá. Não guardamos dados de cartão.
 ## Fotos e inteligência artificial
 A foto que você envia para personalizar vai para a OpenAI, empresa dos Estados Unidos que desenha a arte. Nós não guardamos essa foto. A arte pronta, que pode mostrar o rosto desenhado, fica guardada junto do pedido.
 ## Lembretes
