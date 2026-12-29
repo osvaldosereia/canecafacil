@@ -138,6 +138,38 @@ export async function avisarCliente(p: PedidoGravado): Promise<"enviado" | "falh
   return ok ? "enviado" : "falhou";
 }
 
+/** Manda ao cliente o PDF e o XML da nota, uma vez só, a não ser que a equipe peça de novo. */
+export async function enviarNota(p: PedidoGravado & { nota?: { numero?: string } | null }, pdf: Uint8Array, xml: Uint8Array, deNovo = false): Promise<"enviado" | "falhou" | "repetido" | "desligado"> {
+  if (!emailLigado()) return "desligado";
+  const emails = p.emails ?? [];
+  if (!deNovo && emails.some((e) => e.ok && e.situacao === "nota")) return "repetido";
+  const base64 = (b: Uint8Array) => { let t = ""; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(t); };
+  const nome = primeiroNome(p.cliente.nome);
+  const link = `${LOJA}/#pedido/${p.id}`;
+  const frase = `${nome ? `Olá, ${nome}! ` : ""}A nota fiscal do seu pedido ${p.numero} está em anexo: o PDF para você ler e guardar, e o XML, que é o arquivo oficial.`;
+  let ok = false;
+  try {
+    const { loja } = await lerAjustes().catch(() => ({ loja: null }));
+    const contato = loja && lojaNoRodape(loja);
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + env("RESEND_API_KEY"), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: env("EMAIL_REMETENTE") || "Caneca Fácil <onboarding@resend.dev>", to: [p.cliente.email], subject: `Nota fiscal do pedido ${p.numero}`, ...(contato?.email && { reply_to: contato.email }),
+        text: `${frase}\n\nAcompanhar pedido: ${link}\n\nCaneca Fácil`,
+        html: `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f6efea;padding:24px 12px;font:16px/1.5 Arial,sans-serif;color:#2b1509"><div style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden"><div style="background:#2b1509;padding:18px 28px"><img src="${LOJA}/icone-192.png" width="36" height="36" alt="" style="vertical-align:middle;border-radius:9px;margin-right:10px"><span style="vertical-align:middle;color:#fff;font-weight:bold;font-size:20px">Caneca Fácil</span></div><div style="padding:26px 28px"><h1 style="margin:0 0 14px;font-size:25px;line-height:1.25">Sua nota fiscal</h1><p style="margin:0 0 20px">${seguro(frase)}</p><p style="margin:0"><a href="${link}" style="display:inline-block;background:#c2410c;color:#fff;text-decoration:none;font-weight:bold;border-radius:12px;padding:13px 24px">Acompanhar pedido</a></p></div></div></body></html>`,
+        attachments: [{ filename: `nota-fiscal-pedido-${p.numero}.pdf`, content: base64(pdf) }, { filename: `nota-fiscal-pedido-${p.numero}.xml`, content: base64(xml) }],
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+    ok = r.ok;
+    if (!ok) console.error("[caneca] email da nota", r.status);
+  } catch (erro) { console.error("[caneca] email da nota", (erro as Error).name); }
+  p.emails = [...emails, { situacao: "nota", rastreio: "", em: new Date().toISOString(), ok }];
+  await banco(`caneca_facil_pedidos?id=eq.${p.id}`, { emails: p.emails }, "PATCH").catch(() => {});
+  return ok ? "enviado" : "falhou";
+}
+
 /** O código de entrada na área do cliente. */
 export async function enviarCodigo(para: string, codigo: string) {
   const frase = `Seu código para entrar na área do cliente: ${codigo}. Ele vale por 15 minutos. Se não foi você que pediu, ignore este e-mail.`;

@@ -260,3 +260,4 @@ body:not([data-tela=inicio]) #categorias button[aria-current]{background:none;co
 /* os campos do cartão são do Mercado Pago: o estilo da loja não entra neles */
 [id^=cartao-mp] input,[id^=cartao-mp] select{min-height:0}
 [id^=cartao-mp] input[type=radio]{padding:0;flex:none;width:20px;height:20px;margin:0 4px 0 12px}[id^=cartao-mp] h2{font:600 15px Figtree,sans-serif;margin:14px 0 8px}[id^=cartao-mp] label:has([type=radio]){padding-inline:12px}
+.nota-fiscal{display:grid;gap:12px;justify-items:start;max-width:320px}.nota-fiscal[hidden]{display:none}.nota-fiscal label{width:100%}.bloco .botoes a{display:inline-block;padding:10px 0;margin-right:18px;font-weight:600}

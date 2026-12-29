@@ -4,7 +4,8 @@ import { aviso, el } from "./ui.js";
 import { buscarCep } from "../cep.js";
 import { PAGINAS, textoDaPagina } from "../paginas.js";
 import { UFS, lojaCompleta } from "../pedido.js";
-import { cabeca, campo, cep, comBotao, escolha, link, mostrar, pedir } from "./base.js";
+import { cartaoFiscal } from "./fiscal.js";
+import { cabeca, campo, cep, comBotao, escolha, link, mostrar, pedir, uso } from "./base.js";
 
 export async function telaLoja() {
   const [{ loja }, { vendas }] = await Promise.all([pedir({ acao: "loja" }), pedir({ acao: "vendas" })]);
@@ -37,5 +38,5 @@ export async function telaLoja() {
   Object.entries(PAGINAS).map(([n, titulo]) => el("label", { class: "campo" }, titulo, el("textarea", { name: n, rows: 10, maxlength: 8000 }, textoDaPagina(n, vendas)))),
   el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Salvar páginas"), link("Ver na loja", "../#trocas", { desenho: "abrir", fora: true })));
   form.dataset.cep = loja.cep;
-  mostrar("loja", "Dados da loja", cabeca("Dados da loja"), form, paginas);
+  mostrar("loja", "Dados da loja", cabeca("Dados da loja"), form, uso.pessoa.dono && cartaoFiscal(), paginas);
 }

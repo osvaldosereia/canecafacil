@@ -185,6 +185,24 @@ function esperarPagamento(tela, id, vezes = 120) {
   }, 5000);
 }
 
+/** A nota mostra CPF e endereço, por isso não abre só com o link do pedido. */
+function blocoDaNota(id) {
+  const lugar = el("div", {});
+  const form = el("form", { class: "nota-fiscal", onsubmit: async (e) => {
+    e.preventDefault();
+    e.submitter.disabled = true;
+    try {
+      const { pdf, xml } = await pedir({ acao: "nota", id, cpf: form.cpf.value.trim() });
+      const baixar = (href, texto, classe) => el("a", { class: classe, href, target: "_blank", rel: "noopener" }, texto);
+      lugar.replaceChildren(el("p", { class: "botoes" }, baixar(pdf, "Baixar PDF", "botao"), baixar(xml, "Baixar XML", "")));
+      form.hidden = true;
+      $("a", lugar).focus();
+    } catch (erro) { lugar.replaceChildren(el("p", { class: "erro", role: "alert" }, erro.message)); }
+    e.submitter.disabled = false;
+  } }, el("label", {}, "4 últimos números do CPF", el("input", { name: "cpf", inputmode: "numeric", maxlength: 4, pattern: "\\d{4}", required: true, autocomplete: "off" })), el("button", { type: "submit" }, "Abrir nota"));
+  return el("section", { class: "bloco" }, el("h2", {}, "Nota fiscal"), el("p", { class: "tent" }, "Ela também vai para o seu e-mail."), form, lugar);
+}
+
 export async function telaPedido(tela, id) {
   clearTimeout(espera);
   tela.replaceChildren(el("p", { class: "sec" }, "Abrindo o pedido…"));
@@ -215,6 +233,7 @@ export async function telaPedido(tela, id) {
       el("section", { class: "bloco" }, el("h2", {}, "Acompanhe"),
         p.rastreio && el("p", { class: "alerta" }, "Código de rastreio: ", el("strong", {}, p.rastreio), " ", el("a", { href: `https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(p.rastreio)}`, target: "_blank", rel: "noopener" }, "Rastrear o envio")),
         etapas(p, propria)),
+      p.nota && blocoDaNota(id),
       p.situacao === "entregue" && avaliacoes(id, p),
       ajuda(p.numero)),
     resumo)));

@@ -8,10 +8,12 @@ import { ajustarQtd } from "../../../loja/carrinho.js";
 import { dataValida } from "../../../loja/datas.js";
 import { MAX_MENSAGEM, calcular, codigoDeCupom } from "../../../loja/ofertas.js";
 import { MAX_ARTES, conferirDados, digitos, lojaNoRodape } from "../../../loja/pedido.js";
+import { autorizada } from "../../../loja/nota.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, guardarArte, linksDasArtes, sortear, texto } from "../_comum/base.ts";
 import { acoesDaConta } from "../_comum/conta.ts";
 import { avisarCliente } from "../_comum/email.ts";
 import { cotar } from "../_comum/frete.ts";
+import { linksDaNota } from "../_comum/nota.ts";
 import { type Cartao, chaveDoCartao, conferirPagamento, criarCobranca, gerarPix, pagarComCartao, pixValendo, pagamentoLigado } from "../_comum/pagamento.ts";
 import { lerAjustes, lerVendidas } from "../_comum/vitrine.ts";
 import { precoDe } from "../../../site/lib/vitrine.js";
@@ -349,11 +351,20 @@ async function acompanhar(pedido: Record<string, unknown>) {
   const links = await linksDasArtes(p.itens.map((i: { foto: string; arte: string }) => i.foto || i.arte));
   return {
     avaliadas, datas, extras, pagar, pix, emAnalise, cartao: pix ? chaveDoCartao() : "",
+    nota: autorizada(p.nota) && p.nota.arquivos === true,
     numero: p.numero, situacao: p.situacao, total: p.total, frete: p.frete, rastreio: p.rastreio,
     historico: p.historico.map(({ situacao, em }: { situacao: string; em: string }) => ({ situacao, em })),
     nome: p.cliente.nome.split(" ")[0], destino: `${p.endereco.cidade}, ${p.endereco.uf}`,
     itens: p.itens.map((i: { modelo: string; titulo: string; resumo: string[]; qtd: number; foto: string; arte: string }) => ({ modelo: i.modelo, titulo: i.titulo, resumo: i.resumo, qtd: i.qtd, imagem: links[i.foto || i.arte] ?? null })),
   };
+}
+
+/** A nota tem CPF e endereço: além do link do pedido, pede o fim do CPF. */
+async function baixarNota(pedido: Record<string, unknown>, req: Request) {
+  const p = await lerPedido(pedido.id);
+  if (await contar({ ["nota:" + await conexao(req)]: 30, ["nota:" + p.id]: 15 })) throw new Erro(429, "Muitas tentativas hoje. A nota também está no seu e-mail.");
+  if (texto(pedido.cpf, 4) !== p.cliente.cpf.slice(-4)) throw new Erro(403, "Esses números não batem com o CPF da compra.");
+  return linksDaNota(p);
 }
 
 async function verPix(pedido: Record<string, unknown>, req: Request) {
@@ -383,6 +394,7 @@ atender({
   frete: verFrete,
   pedir: fazerPedido,
   acompanhar,
+  nota: baixarNota,
   pix: verPix,
   cartao: verCartao,
   cupom: verCupom,

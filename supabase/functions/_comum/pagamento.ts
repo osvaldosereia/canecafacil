@@ -49,9 +49,10 @@ export async function codigoDoPagamento(numero: string): Promise<string> {
 }
 
 /** O filtro por "novo" deixa só um dos pedidos ao mesmo tempo marcar e avisar. */
-async function marcarPago<T extends PedidoGravado & { historico: unknown[] }>(p: T): Promise<T> {
+async function marcarPago<T extends PedidoGravado & { historico: unknown[] }>(p: T, meio: "pix" | "cartao"): Promise<T> {
   const [linha] = await banco(`caneca_facil_pedidos?id=eq.${p.id}&situacao=eq.novo`, {
     situacao: "pago", historico: [...p.historico, { situacao: "pago", em: new Date().toISOString(), por: "Mercado Pago" }],
+    extras: { ...p.extras, pagamento: { ...(p.extras as { pagamento?: object })?.pagamento, meio } }, // a nota fiscal pede
   }, "PATCH");
   if (!linha) return p;
   await avisarCliente(linha);
@@ -64,9 +65,9 @@ export async function conferirPagamento<T extends PedidoGravado & { historico: u
   if (p.situacao !== "novo" || !pagamento || !pagamentoLigado()) return p;
   try {
     const r = await mercadopago(`/v1/payments/search?sort=date_created&criteria=desc&external_reference=${encodeURIComponent(pagamento.codigo)}`);
-    const pago = (r.results ?? []).some((c: { external_reference: string; status: string; currency_id: string; transaction_amount: number }) =>
+    const pago = (r.results ?? []).find((c: { external_reference: string; status: string; currency_id: string; transaction_amount: number }) =>
       c.external_reference === pagamento.codigo && c.status === "approved" && c.currency_id === "BRL" && Math.round(c.transaction_amount * 100) >= pagamento.valor);
-    if (pago) return await marcarPago(p);
+    if (pago) return await marcarPago(p, pago.payment_method_id === "pix" ? "pix" : "cartao");
     const emAnalise = (r.results ?? []).some((c: { status: string }) => ["in_process", "authorized"].includes(c.status));
     return emAnalise ? { ...p, emAnalise } : p;
   } catch (erro) {
@@ -153,7 +154,7 @@ export async function pagarComCartao(p: ComPix & { historico: unknown[] }, carta
   }, `${codigo}-${token}`);
   if (r.status === "approved" && r.external_reference === codigo) {
     // se a gravação falhar, a conferência da página do pedido marca depois
-    await marcarPago({ ...p, extras: { ...p.extras, pagamento: { ...antes, codigo, valor } } }).catch((erro) => console.error("[pagamento] marcar", (erro as Error).message));
+    await marcarPago({ ...p, extras: { ...p.extras, pagamento: { ...antes, codigo, valor } } }, "cartao").catch((erro) => console.error("[pagamento] marcar", (erro as Error).message));
     return { situacao: "aprovado" };
   }
   if (r.status === "in_process" || r.status === "authorized") return { situacao: "analise" };

@@ -12,6 +12,7 @@ import { emReais } from "../carrinho.js";
 import { buscarCep } from "../cep.js";
 import { SITUACOES, UFS, digitos, emPlanilha, proxima } from "../pedido.js";
 import { imprimirEtiquetas } from "./etiquetas.js";
+import { cartaoDeEnvio } from "./fiscal.js";
 import { abrirJanela, aosPoucos, baixarTexto, botao, cabeca, campo, campoDeBusca, cep, comBotao, comResultado, cpf, data, endereco, escolha, freteEscrito, link, mostrar, pedir, plural, telefone, uso, vazio } from "./base.js";
 
 let pedidos = [];
@@ -129,6 +130,7 @@ function renderPedido(p, config) {
     if (r.email === "falhou") aviso("Salvo, mas o e-mail ao cliente não saiu.", true);
     else aviso(`${texto}${r.email === "enviado" ? " Cliente avisado por e-mail." : ""}`);
   };
+  let envio = null;
   const seguinte = proxima(p.situacao);
   const comRastreio = ["produzido", "enviado"].includes(p.situacao);
   const rastreio = el("input", { value: p.rastreio, maxlength: 60, placeholder: "Opcional" });
@@ -144,6 +146,7 @@ function renderPedido(p, config) {
         el("section", { class: "cartao" }, el("h2", {}, "Produtos"), p.itens.map((i, n) => itemDoPedido(p, i, n, config))),
         p.extras?.presente && el("section", { class: "cartao" }, el("h2", {}, "É presente"), el("p", { class: "mini" }, "Usar a embalagem especial."),
           p.extras.presente.mensagem ? [el("h3", {}, "Mensagem do cartão"), el("p", { class: "linhas" }, p.extras.presente.mensagem)] : el("p", { class: "mini" }, "Sem mensagem no cartão.")),
+        envio = cartaoDeEnvio(p, (novo, texto) => { const i = pedidos.findIndex((x) => x.id === novo.id); if (i >= 0) pedidos[i] = novo; if (location.hash === `#pedido=${p.id}`) renderPedido(novo, config); if (texto) aviso(texto); }),
         el("section", { class: "cartao" }, el("h2", {}, "Andamento"),
           p.situacao === "cancelado" ? el("p", { class: "mini" }, "Este pedido foi cancelado.")
             : seguinte ? el("p", { class: "mini" }, `Agora: ${SITUACOES[p.situacao].equipe.toLowerCase()}.`) : el("p", { class: "mini" }, "Pedido concluído."),
@@ -155,7 +158,7 @@ function renderPedido(p, config) {
           escolha("Mudar para outra situação", Object.entries(SITUACOES).map(([s, { equipe }]) => [s, equipe]), p.situacao, { onchange: (ev) => comBotao(ev.target, () => mudar({ situacao: ev.target.value, avisar: avisar.checked }, "Situação salva.")) }),
           el("h3", {}, "Histórico"),
           el("ul", { class: "historico" }, p.historico.map((h) => el("li", {}, SITUACOES[h.situacao].equipe, el("span", { class: "mini" }, `${data(h.em)}${h.por ? `, ${h.por}` : ""}`))),
-            (p.emails || []).map((m) => el("li", {}, `E-mail: ${SITUACOES[m.situacao].cliente}`, el("span", { class: "mini" }, `${data(m.em)}${m.ok ? "" : ", não saiu"}`))))),
+            (p.emails || []).map((m) => el("li", {}, `E-mail: ${SITUACOES[m.situacao]?.cliente ?? "Nota fiscal"}`, el("span", { class: "mini" }, `${data(m.em)}${m.ok ? "" : ", não saiu"}`))))),
         el("section", { class: "cartao" }, el("h2", {}, "Anotação da equipe"), el("div", { class: "campo" }, observacao),
           el("div", { class: "botoes" }, botao("Salvar anotação", () => mudar({ observacao: observacao.value }, "Anotação salva."))))),
       el("div", {},
@@ -173,7 +176,7 @@ function renderPedido(p, config) {
           el("p", { class: "mini" }, telefone(c.whatsapp)), el("p", { class: "mini" }, c.email), el("p", { class: "mini" }, `CPF ${cpf(c.cpf)}`),
           el("div", { class: "botoes" }, link("Chamar no WhatsApp", conversa(p), { desenho: "conversa", fora: true }))),
         el("section", { class: "cartao" }, el("h2", {}, "Entrega"), el("p", { class: "linhas" }, endereco(e)),
-          el("div", { class: "botoes" }, botao("Imprimir etiqueta", () => imprimirEtiquetas([p]), { desenho: "etiqueta" }),
+          el("div", { class: "botoes" }, !envio && botao("Imprimir etiqueta", () => imprimirEtiquetas([p]), { desenho: "etiqueta" }),
             botao("Copiar", () => navigator.clipboard.writeText(`${c.nome}\n${endereco(e)}`).then(() => aviso("Endereço copiado."), () => aviso("Não consegui copiar.", true))),
             botao("Corrigir dados", () => corrigirDados(p, mudar), { desenho: "corrigir" }))),
         uso.pessoa.dono && el("section", { class: "cartao" }, el("h2", {}, "Excluir pedido"), el("p", { class: "mini" }, "Apaga o pedido, as artes e as fotos do cliente. Não dá para desfazer. Para manter o registro, mude a situação para Cancelado."),

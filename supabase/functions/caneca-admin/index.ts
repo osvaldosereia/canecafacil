@@ -8,6 +8,10 @@ import { normalizarVitrine, precoValido } from "../../../site/lib/vitrine.js";
 import { lerAjustes, lerVendas, lerVendidas, lerVitrine } from "../_comum/vitrine.ts";
 import { Erro, apagarArte, apagarPublico, atender, banco, bancoTudo, conexao, contar, env, guardarArte, guardarPublico, linksDasArtes, resumo, sortear, texto } from "../_comum/base.ts";
 import { avisarCliente, emailLigado } from "../_comum/email.ts";
+import { normalizarFiscal } from "../../../loja/nota.js";
+import { bling } from "../_comum/bling.ts";
+import { type PedidoComNota, arquivosDaNota, conferirNota, emitirNota, lerFiscal, linksDaNota, reenviarNota } from "../_comum/nota.ts";
+import { comprarEnvio, conferirEnvio, imprimirEnvio, opcoesDeEnvio, permissoes, saldo } from "../_comum/frete.ts";
 
 const DIAS_SESSAO = 30;
 const DIAS_CONVITE = 7;
@@ -157,7 +161,7 @@ async function excluirPedido(pedido: Pedido) {
   const avaliacoes: Array<{ id: string; foto: string | null }> = await banco(`caneca_facil_avaliacoes?select=id,foto&pedido=eq.${linha.id}`);
   if (avaliacoes.length) await banco(`caneca_facil_avaliacoes?id=in.(${avaliacoes.map((a) => a.id).join(",")})`, { foto: null, pedido: null }, "PATCH"); // a cópia publicada continua na loja
   await banco(`caneca_facil_pedidos?id=eq.${linha.id}`, undefined, "DELETE");
-  const arquivos = [...linha.itens.flatMap((i) => [i.arte, i.foto]), ...avaliacoes.map((a) => a.foto)].filter((c): c is string => Boolean(c));
+  const arquivos = [...linha.itens.flatMap((i) => [i.arte, i.foto]), ...avaliacoes.map((a) => a.foto), ...arquivosDaNota(linha)].filter((c): c is string => Boolean(c));
   await Promise.all(arquivos.map((c) => apagarArte(c).catch((e) => console.error("[caneca] arquivo do pedido", e))));
   return {};
 }
@@ -362,6 +366,39 @@ async function salvarLoja(pedido: Pedido) {
 }
 
 // ---------- ofertas, cupons e páginas ----------
+// ---------- nota fiscal e etiqueta de envio ----------
+/** Uma ação num pedido: devolve o pedido como ficou, com os links das artes. */
+const noPedido = (fn: (linha: PedidoComNota, pedido: Pedido, pessoa: Pessoa) => Promise<PedidoComNota>) => comLogin(async (pedido, pessoa) =>
+  ({ pedido: (await comLinks([await fn(await lerPedido(idDoPedido(pedido.id)), pedido, pessoa) as unknown as Linha]))[0] }));
+/** Uma pergunta sobre um pedido, com os dados de quem envia. */
+const sobrePedido = (fn: (linha: PedidoComNota, loja: Awaited<ReturnType<typeof lerLoja>>["loja"]) => Promise<unknown>) => comLogin(async (pedido) => {
+  const [linha, { loja }] = await Promise.all([lerPedido(idDoPedido(pedido.id)), lerLoja()]);
+  return fn(linha, loja);
+});
+
+/** As escolhas do dono e o que existe no Bling para escolher. */
+async function fiscal() {
+  const [fiscal, { loja }] = await Promise.all([lerFiscal(), lerLoja()]);
+  const [carteira, listas] = await Promise.all([saldo(loja), listasDoBling().catch((e) => { if (e instanceof Erro) return e.message; return "O Bling não respondeu. Tente de novo em um minuto."; })]);
+  return { fiscal, envio: { saldo: carteira, permissoes: permissoes() }, ...(typeof listas === "string" ? { recado: listas } : { listas }) };
+}
+async function listasDoBling() {
+  type Coisa = { id: number; nome?: string; codigo?: string; descricao?: string; situacao?: number | string };
+  const nomes = (r: { data?: Coisa[] }) => (r?.data ?? []).map((c) => ({ id: String(c.id), nome: [c.nome ?? c.descricao, c.codigo].filter(Boolean).join(", ") }));
+  return { // um por vez, no ritmo do Bling
+    produtos: nomes(await bling("/produtos?limite=100&criterio=2&nome=caneca")),
+    naturezas: nomes(await bling("/naturezas-operacoes?limite=100&situacao=1")),
+    formas: nomes(await bling("/formas-pagamentos?limite=100&situacao=1")),
+  };
+}
+async function salvarFiscal(pedido: Pedido) {
+  const novo = normalizarFiscal(pedido.fiscal);
+  if ((pedido.fiscal as Pedido)?.ligado === true && !novo.ligado) throw new Erro(400, "Para ligar, escolha o produto, a natureza e as duas formas de pagamento.");
+  const linhas = await banco("caneca_facil_vitrine?id=eq.1", { fiscal: novo }, "PATCH");
+  if (!linhas.length) await banco("caneca_facil_vitrine", { id: 1, fiscal: novo });
+  return { fiscal: novo };
+}
+
 async function vendas() {
   const [{ vendas, vitrine }, canecas] = await Promise.all([lerAjustes(), bancoTudo("caneca_facil_artes?select=id,titulo,categoria,outras_categorias,tags,personalizar,preco_proprio:preco&modelo=eq.true&excluida_em=is.null&order=criado_em.desc,id")]);
   return { vendas, vitrine, canecas };
@@ -508,6 +545,19 @@ atender({
   produtos_excluir: comLogin((pedido) => mudarProdutos(pedido.ids, { excluida_em: new Date().toISOString() })),
   loja: comLogin(lerLoja),
   loja_salvar: soDono(salvarLoja),
+  fiscal: soDono(fiscal),
+  fiscal_salvar: soDono(salvarFiscal),
+  nota_emitir: noPedido((p, _, pessoa) => emitirNota(p, pessoa.nome)),
+  nota_conferir: noPedido((p) => conferirNota(p)),
+  nota_baixar: sobrePedido((p) => linksDaNota(p)),
+  nota_email: sobrePedido(async (p) => ({ email: await reenviarNota(p) })),
+  envio_opcoes: sobrePedido(opcoesDeEnvio),
+  envio_comprar: noPedido(async (p, { servico, preco }, pessoa) => {
+    if (!Number.isInteger(servico) || !Number.isInteger(preco)) throw new Erro(400, "Escolha o serviço de envio.");
+    return comprarEnvio(p, (await lerLoja()).loja, servico as number, preco as number, pessoa.nome);
+  }),
+  envio_conferir: noPedido(async (p) => conferirEnvio(p, (await lerLoja()).loja)),
+  envio_imprimir: sobrePedido(imprimirEnvio),
   vendas: comLogin(vendas),
   vendas_salvar: soDono(salvarVendas),
   cupons: soDono(cupons),
