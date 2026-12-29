@@ -241,3 +241,9 @@ html{scroll-padding-top:16px}
 
 .pix{display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center}.pix img{background:#fff;border-radius:12px}.pix textarea{width:100%;font-size:12px}
 .cartao{width:100%;display:flex;flex-direction:column;gap:10px}.cartao>button{width:100%}
+.topo-pedido .numero{margin:0;font-weight:600;color:var(--suave)}.topo-pedido h1{margin:4px 0 8px}.topo-pedido:not(.novo):not(.cancelado) h1{color:#166534}.topo-pedido p{max-width:60ch}
+.cartao-pagar{border:2px solid var(--viva);border-radius:20px;padding:20px;max-width:520px;margin-top:20px;background:#fff}.cartao-pagar .pagar{margin:12px 0;display:flex;flex-direction:column;gap:10px}.cartao-pagar .pagar>*{width:100%;max-width:none;margin:0}
+.a-pagar{display:flex;justify-content:space-between;align-items:baseline;margin:0;font-size:18px}.a-pagar strong{font-size:28px}.seguro{margin:0;font-size:14px;color:var(--suave)}.destino{color:var(--suave)}
+.confianca{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:32px}.confianca>div{background:var(--pele);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.confianca h2{margin:0;font-size:18px}.confianca p{margin:0;font-size:15px}
+.guardar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:24px}.guardar p{flex-basis:100%;margin:0;color:var(--suave)}
+@media(max-width:700px){.pedido .etapas{margin:20px 0}.pedido .etapas li{padding-bottom:10px}}

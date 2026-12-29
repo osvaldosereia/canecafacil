@@ -2,12 +2,13 @@
 // Só entram textos nossos, o primeiro nome e o título do modelo: assim ninguém usa a loja para mandar recado a terceiros.
 
 import { emReais } from "../../../loja/carrinho.js";
-import { SITUACOES } from "../../../loja/pedido.js";
+import { lojaNoRodape, SITUACOES } from "../../../loja/pedido.js";
 import { banco, env } from "./base.ts";
+import { lerAjustes } from "./vitrine.ts";
 
 const LOJA = "https://www.canecafacil.com.br";
 
-type Item = { titulo: string; qtd: number };
+type Item = { titulo: string; qtd: number; modelo?: string };
 export type PedidoGravado = {
   id: string; numero: number; situacao: string; total: number; frete: number | null; rastreio: string; teste: boolean;
   cliente: { nome: string; email: string }; endereco: { cidade: string; uf: string }; itens: Item[];
@@ -31,37 +32,80 @@ const seguro = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)}
 /** Só letras, e curto: um "nome" com link ou recado não passa. */
 const primeiroNome = (nome: string) => /^[\p{L}'-]{2,20}/u.exec(nome.trim().split(/\s+/)[0])?.[0] ?? "";
 
-export function montarEmail(p: PedidoGravado) {
+export type Extra = {
+  fotos?: Record<string, string>; prazo?: string;
+  loja?: { nome: string; documento: string; telefone: string; email: string; endereco: string } | null;
+};
+
+const ETAPAS_NO_EMAIL = [["novo", "Recebido"], ["pago", "Pago"], ["produzido", "Pronto"], ["enviado", "Enviado"], ["entregue", "Entregue"]];
+const cnpj = (d: string) => d.length === 14 ? `CNPJ ${d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5")}` : "";
+const whatsapp = (telefone: string, numero: number) => `https://wa.me/55${telefone.replace(/^55(?=\d{10,11}$)/, "")}?text=${encodeURIComponent(`Olá! Quero falar sobre o pedido ${numero}.`)}`;
+
+export function montarEmail(p: PedidoGravado, { fotos = {}, prazo = "", loja = null }: Extra = {}) {
   const [assunto, frase] = TEXTOS[p.situacao];
   const nome = primeiroNome(p.cliente.nome);
   const ola = nome ? `Olá, ${nome}!` : "Olá!";
   const link = `${LOJA}/#pedido/${p.id}`;
   const rastreio = p.situacao === "enviado" ? p.rastreio : "";
   const teste = p.teste ? "Loja em teste: este pedido não é de verdade." : "";
-  const linhas = [
-    ...p.itens.map((i) => `${i.qtd} × ${i.titulo}`),
-    `Canecas: ${emReais(p.extras?.subtotal ?? p.total)}`,
-    ...(p.extras?.desconto ? [`Desconto: ${emReais(p.extras.desconto)}`] : []),
-    ...(p.extras?.presente ? [`Embalagem de presente: ${emReais(p.extras.presente.valor)}`] : []),
-    `Frete: ${p.frete === null ? "a calcular" : p.frete ? emReais(p.frete) : "Grátis"}`,
-    `${p.frete === null ? "Total sem o frete" : "Total"}: ${emReais(p.total + (p.frete ?? 0))}`,
-    `Entrega em ${p.endereco.cidade.slice(0, 40)}, ${p.endereco.uf}`,
+  const producao = prazo && (p.situacao === "novo" || p.situacao === "pago") ? `Prazo de produção: ${prazo}, contados do pagamento.` : "";
+  const botao = p.situacao === "novo" ? "Ver pedido e pagar" : "Acompanhar pedido";
+  const valores: Array<[string, string]> = [
+    ["Canecas", emReais(p.extras?.subtotal ?? p.total)],
+    ...(p.extras?.desconto ? [["Desconto", `− ${emReais(p.extras.desconto)}`] as [string, string]] : []),
+    ...(p.extras?.presente ? [["Embalagem de presente", emReais(p.extras.presente.valor)] as [string, string]] : []),
+    ["Frete", p.frete === null ? "a calcular" : p.frete ? emReais(p.frete) : "Grátis"],
+    [p.frete === null ? "Total sem o frete" : "Total", emReais(p.total + (p.frete ?? 0))],
   ];
+  const destino = `Entrega em ${p.endereco.cidade.slice(0, 40)}, ${p.endereco.uf}`;
+  const quem = loja ? [loja.nome, cnpj(loja.documento), loja.endereco].filter(Boolean).join(" · ") : "";
+  const atual = ETAPAS_NO_EMAIL.findIndex(([s]) => s === p.situacao);
+  const cinza = "font-size:14px;color:#6d5548";
   const paragrafo = (t: string, estilo = "") => `<p style="margin:0 0 14px;${estilo}">${seguro(t)}</p>`;
+  // tabelas, porque é o que os programas de e-mail mostram do mesmo jeito
+  const tabela = (linhas: string, estilo = "") => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;${estilo}">${linhas}</table>`;
+  const barra = atual < 0 ? "" : tabela(`<tr>${ETAPAS_NO_EMAIL.map(([, t], i) => `<td width="20%" style="border-top:5px solid ${i <= atual ? "#f26a2e" : "#eadfd8"};padding:8px 2px 0;font-size:12px;color:${i <= atual ? "#2b1509" : "#9a887d"};${i === atual ? "font-weight:bold" : ""}">${t}</td>`).join("")}</tr>`, "margin:6px 0 22px;table-layout:fixed");
+  const itens = tabela(p.itens.map((i) => {
+    const foto = fotos[i.modelo ?? ""];
+    return `<tr>${foto ? `<td width="84" style="padding:0 14px 12px 0"><img src="${seguro(foto)}" width="84" height="84" alt="" style="display:block;border-radius:12px;background:#ffd25e;object-fit:cover"></td>` : ""}<td${foto ? "" : ' colspan="2"'} style="padding:0 0 12px;font-weight:bold">${seguro(`${i.qtd} × ${i.titulo}`)}</td></tr>`;
+  }).join(""));
+  const conta = tabela(valores.map(([n, v], i) => {
+    const total = i === valores.length - 1 ? "border-top:1px solid #eadfd8;font-weight:bold;font-size:18px;padding-top:10px" : "";
+    return `<tr><td style="padding:3px 0;${total}">${seguro(n)}</td><td align="right" style="padding:3px 0;white-space:nowrap;${total}">${seguro(v)}</td></tr>`;
+  }).join(""));
+  const ajuda = loja && (loja.telefone || loja.email) ? `<div style="background:#fff3ea;border-radius:12px;padding:14px 16px;margin:0 0 4px"><p style="margin:0 0 4px;font-weight:bold">Precisa de ajuda?</p><p style="margin:0;font-size:15px">${[loja.telefone && `<a href="${whatsapp(loja.telefone, p.numero)}" style="color:#c2410c">Fale no WhatsApp</a>`, loja.email && `<a href="mailto:${seguro(loja.email)}" style="color:#c2410c">${seguro(loja.email)}</a>`].filter(Boolean).join(" &nbsp;·&nbsp; ")}</p></div>` : "";
   return {
     assunto: `${assunto}: pedido ${p.numero}`,
-    texto: [ola, frase, rastreio && `Código de rastreio: ${rastreio}\nRastrear: ${linkDoRastreio(rastreio)}`, linhas.join("\n"), `Acompanhe o pedido: ${link}`, teste, "Caneca Fácil"].filter(Boolean).join("\n\n"),
-    html: `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#fff3ea;padding:24px 12px;font:16px/1.5 Arial,sans-serif;color:#2b160b">
-<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:28px">
-<p style="margin:0 0 20px;font-weight:bold;color:#c2410c">Caneca Fácil</p>
-<h1 style="margin:0 0 14px;font-size:24px;line-height:1.25">${seguro(assunto)}</h1>
-${paragrafo(ola)}${paragrafo(frase)}
-${rastreio ? `<p style="margin:0 0 14px;background:#fff3cd;border-radius:10px;padding:12px 14px">Código de rastreio: <strong>${seguro(rastreio)}</strong><br><a href="${linkDoRastreio(rastreio)}">Rastrear o envio</a></p>` : ""}
-<div style="border-top:1px solid #eaded5;border-bottom:1px solid #eaded5;padding:14px 0 0;margin:18px 0"><p style="margin:0 0 8px;font-weight:bold">Pedido ${p.numero}</p>${linhas.map((l) => paragrafo(l, "margin-bottom:8px")).join("")}</div>
-<p style="margin:22px 0"><a href="${link}" style="display:inline-block;background:#c2410c;color:#fff;text-decoration:none;font-weight:bold;border-radius:12px;padding:13px 22px">Acompanhar pedido</a></p>
-${teste ? paragrafo(teste, "font-size:14px;color:#6d5a4e") : ""}<p style="margin:0;font-size:14px;color:#6d5a4e">Você recebeu este e-mail porque um pedido foi feito com este endereço.</p>
+    texto: [ola, frase, producao, rastreio && `Código de rastreio: ${rastreio}\nRastrear: ${linkDoRastreio(rastreio)}`, [...p.itens.map((i) => `${i.qtd} × ${i.titulo}`), ...valores.map(([n, v]) => `${n}: ${v}`), destino].join("\n"), `${botao}: ${link}`,
+      loja?.telefone && `WhatsApp: ${whatsapp(loja.telefone, p.numero)}`, teste, "Caneca Fácil", quem].filter(Boolean).join("\n\n"),
+    html: `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#f6efea;padding:24px 12px;font:16px/1.5 Arial,sans-serif;color:#2b1509">
+<div style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden">
+<div style="background:#2b1509;padding:18px 28px">${`<img src="${LOJA}/icone-192.png" width="36" height="36" alt="" style="vertical-align:middle;border-radius:9px;margin-right:10px"><span style="vertical-align:middle;color:#fff;font-weight:bold;font-size:20px">Caneca Fácil</span>`}</div>
+<div style="padding:26px 28px">
+<p style="margin:0 0 4px;${cinza}">Pedido ${p.numero}</p>
+<h1 style="margin:0 0 14px;font-size:25px;line-height:1.25">${seguro(assunto)}</h1>
+${paragrafo(ola)}${paragrafo(frase)}${producao ? paragrafo(producao) : ""}
+${barra}
+${rastreio ? `<p style="margin:0 0 18px;background:#fff3cd;border-radius:10px;padding:12px 14px">Código de rastreio: <strong>${seguro(rastreio)}</strong><br><a href="${linkDoRastreio(rastreio)}">Rastrear o envio</a></p>` : ""}
+<p style="margin:0 0 22px"><a href="${link}" style="display:inline-block;background:#c2410c;color:#fff;text-decoration:none;font-weight:bold;border-radius:12px;padding:13px 24px">${botao}</a></p>
+<div style="border-top:1px solid #eadfd8;border-bottom:1px solid #eadfd8;padding:16px 0 10px;margin:0 0 18px">${itens}${conta}<p style="margin:10px 0 0;${cinza}">${seguro(destino)}</p></div>
+${ajuda}
+</div>
+<div style="padding:16px 28px 22px;background:#fbf7f4">${teste ? paragrafo(teste, cinza) : ""}${quem ? paragrafo(quem, cinza) : ""}<p style="margin:0;${cinza}">Você recebeu este e-mail porque um pedido foi feito com este endereço em <a href="${LOJA}" style="color:#6d5548">canecafacil.com.br</a>.</p></div>
 </div></body></html>`,
   };
+}
+
+/** Foto do modelo (pública, nunca a arte do cliente), prazo e contato. Se o banco falhar, o e-mail sai sem eles. */
+async function juntar(p: PedidoGravado): Promise<Extra> {
+  try {
+    const { vendas, loja } = await lerAjustes();
+    const ids = [...new Set(p.itens.map((i) => i.modelo ?? "").filter((m) => /^[0-9a-f-]{36}$/.test(m)))];
+    const linhas = ids.length ? await banco(`caneca_facil_artes?select=id,fotos_loja&id=in.(${ids.join(",")})`) : [];
+    const fotos = Object.fromEntries((linhas ?? []).filter((l: { fotos_loja?: string[] }) => l.fotos_loja?.[0])
+      .map((l: { id: string; fotos_loja: string[] }) => [l.id, `${env("SUPABASE_URL")}/storage/v1/object/public/caneca-facil/${l.fotos_loja[0]}`]));
+    return { fotos, prazo: vendas.prazo, loja: lojaNoRodape(loja) };
+  } catch { return {}; }
 }
 
 export const emailLigado = () => Boolean(env("RESEND_API_KEY"));
@@ -74,7 +118,8 @@ export async function avisarCliente(p: PedidoGravado): Promise<"enviado" | "falh
   if (!SITUACOES[p.situacao as keyof typeof SITUACOES] || emails.some((e) => e.ok && e.situacao === p.situacao && e.rastreio === rastreio)) return "repetido";
   let ok = false;
   try {
-    const { assunto, texto, html } = montarEmail(p);
+    const extra = await juntar(p);
+    const { assunto, texto, html } = montarEmail(p, extra);
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -82,7 +127,7 @@ export async function avisarCliente(p: PedidoGravado): Promise<"enviado" | "falh
         "Content-Type": "application/json",
         "Idempotency-Key": `${p.id}-${p.situacao}-${rastreio}`.slice(0, 256),
       },
-      body: JSON.stringify({ from: env("EMAIL_REMETENTE") || "Caneca Fácil <onboarding@resend.dev>", to: [p.cliente.email], subject: assunto, text: texto, html }),
+      body: JSON.stringify({ from: env("EMAIL_REMETENTE") || "Caneca Fácil <onboarding@resend.dev>", to: [p.cliente.email], subject: assunto, text: texto, html, ...(extra.loja?.email && { reply_to: extra.loja.email }) }),
       signal: AbortSignal.timeout(8000),
     });
     ok = r.ok;

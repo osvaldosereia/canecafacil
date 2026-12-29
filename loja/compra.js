@@ -8,7 +8,7 @@ import { preencherComAConta } from "./conta.js";
 import { prazoEscrito } from "./frete.js";
 import { blobParaBase64, prepararInspiracao } from "./lib/imagem.js";
 import { medir } from "./medir.js";
-import { conta, cupomAtual, guardarCupom, guardarPresente, presenteAtual } from "./sacola.js";
+import { conta, cupomAtual, guardarCupom, guardarPresente, loja, presenteAtual } from "./sacola.js";
 import { ETAPAS, MAX_ARTES, SITUACOES, UFS, conferirDados } from "./pedido.js";
 
 const linha = (nome, valor, total) => el("div", { class: total ? "l tot" : "l" }, el("span", {}, nome), el("span", {}, valor));
@@ -54,7 +54,7 @@ export function telaFinalizar(tela) {
     if (numeros.length !== 8) return;
     const r = await pedir({ acao: "frete", cep: numeros, quantas }).catch(() => ({ opcoes: [] }));
     if (numeros !== cotado) return;
-    if (r.pagamento) comoPagar.textContent = "Depois de fazer o pedido, você paga com Pix ou cartão na página segura do Mercado Pago.";
+    if (r.pagamento) comoPagar.textContent = "No próximo passo você paga com Pix ou cartão, aqui mesmo no site. O pagamento é processado pelo Mercado Pago.";
     const opcoes = (r.opcoes ?? []).map((o) => ({ ...o, valor: o.preco }));
     escolha = opcoes[0] ?? null;
     fretes.replaceChildren(...opcoes.map((o, i) => el("label", { class: "check opcao-frete" },
@@ -143,15 +143,15 @@ async function enviar(form, itens, erro, botao, freteEscolhido, cotarDeNovo) {
 // ---------- acompanhar ----------
 const quando = (iso) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-function etapas(p) {
+function etapas(p, propria) {
   const datas = Object.fromEntries(p.historico.map((h) => [h.situacao, h.em]));
   const lista = p.situacao === "cancelado" ? ["novo", "cancelado"] : ETAPAS;
   const atual = lista.indexOf(p.situacao);
   return el("ol", { class: "etapas" }, lista.map((s, i) => el("li", { class: i <= atual ? "feito" : null, "aria-current": i === atual ? "step" : null },
-    SITUACOES[s].cliente, el("small", {}, i <= atual && datas[s] ? quando(datas[s]) : s === "enviado" && i > atual ? "com código de rastreio" : ""))));
+    SITUACOES[s].cliente, el("small", {}, i <= atual && datas[s] ? quando(datas[s]) : s === "enviado" && i > atual ? (propria ? "entrega nossa" : "com código de rastreio") : ""))));
 }
 
-/** Pix aqui mesmo, pelo banco do cliente; cartão na página do Mercado Pago. */
+/** Pix e cartão aqui mesmo; sem a chave pública, o cartão vai para a página do Mercado Pago. */
 function pagamentoDoPedido(tela, id, p) {
   const caixa = el("div", { class: "pagar" });
   const erro = el("p", { class: "erro", role: "alert", hidden: true });
@@ -245,23 +245,61 @@ export async function telaPedido(tela, id) {
     return;
   }
   if (location.hash !== `#pedido/${id}`) return;
+  const pode = p.pix || p.pagar;
+  const total = emReais(p.total + (p.frete || 0));
+  const propria = p.extras.frete?.id === 9001;
+  const [titulo, frase] = situacaoEscrita(p, pode, propria);
   tela.replaceChildren(el("div", { class: "sec pedido" },
-    el("h1", { tabindex: "-1" }, `Pedido ${p.numero}`),
-    el("p", {}, `${p.nome}, guarde o link desta página para acompanhar. Entrega em ${p.destino}.`),
-    el("button", { type: "button", onclick: async () => {
-      try { await navigator.clipboard.writeText(location.href); recado("Link copiado."); } catch { recado("Copie o endereço lá em cima, na barra do navegador."); }
-    } }, "Copiar link do pedido"),
-    (p.pix || p.pagar) && pagamentoDoPedido(tela, id, p),
-    etapas(p),
+    el("div", { class: `topo-pedido ${p.situacao}` },
+      el("p", { class: "numero" }, `Pedido ${p.numero}`),
+      el("h1", { tabindex: "-1" }, titulo),
+      el("p", {}, `${p.nome}, ${frase}`)),
+    pode && el("section", { class: "cartao-pagar", "aria-label": "Pagamento" },
+      el("p", { class: "a-pagar" }, el("span", {}, "Total a pagar"), el("strong", {}, total)),
+      pagamentoDoPedido(tela, id, p),
+      el("p", { class: "seguro" }, "Pagamento processado pelo Mercado Pago. A Caneca Fácil não vê nem guarda os dados do seu cartão.")),
+    etapas(p, propria),
     p.rastreio && el("p", { class: "alerta" }, "Código de rastreio: ", el("strong", {}, p.rastreio), " ", el("a", { href: `https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(p.rastreio)}`, target: "_blank", rel: "noopener" }, "Rastrear o envio")),
     el("div", { class: "duas" },
-      el("ul", { class: "itens" }, p.itens.map((i) => el("li", { class: "item" }, el("img", { src: i.imagem, alt: "" }),
+      el("div", {}, el("ul", { class: "itens" }, p.itens.map((i) => el("li", { class: "item" }, el("img", { src: i.imagem, alt: "" }),
         el("div", {}, el("h2", {}, `${i.qtd} × ${i.titulo}`), i.resumo.map((r) => el("p", {}, r)))))),
+        el("p", { class: "destino" }, `Entrega em ${p.destino}`)),
       el("aside", { class: "resumo" }, el("h2", {}, "Valores"), linha("Canecas", emReais(p.extras.subtotal ?? p.total)),
         p.extras.desconto > 0 && linha(p.extras.motivo, `− ${emReais(p.extras.desconto)}`), p.extras.presente && linha("Embalagem de presente", p.extras.presente.valor ? emReais(p.extras.presente.valor) : "Grátis"), linha(p.extras.frete ? `Frete (${p.extras.frete.nome})` : "Frete", frete(p.frete)),
-        linha(p.frete === null ? "Total sem o frete" : "Total", emReais(p.total + (p.frete || 0)), true))),
-    p.situacao === "entregue" && avaliacoes(id, p)));
+        linha(p.frete === null ? "Total sem o frete" : "Total", total, true))),
+    p.situacao === "entregue" && avaliacoes(id, p),
+    confianca(p.numero),
+    el("div", { class: "guardar" }, el("p", {}, "Guarde o link desta página para acompanhar o pedido."),
+      el("button", { type: "button", onclick: async () => {
+        try { await navigator.clipboard.writeText(location.href); recado("Link copiado."); } catch { recado("Copie o endereço lá em cima, na barra do navegador."); }
+      } }, "Copiar link do pedido"), el("a", { class: "bt", href: "#pedidos" }, "Meus pedidos"))));
   $("h1", tela).focus({ preventScroll: true });
+}
+
+/** Em uma olhada: em que pé está e o que acontece agora. */
+function situacaoEscrita(p, pode, propria) {
+  const prazo = loja.vendas.prazo ? ` Prazo de produção: ${loja.vendas.prazo}.` : "";
+  return {
+    novo: pode ? ["Falta só o pagamento", `recebemos o seu pedido. Assim que o pagamento for confirmado, começamos a produzir.${prazo}`]
+      : ["Recebemos o seu pedido", "vamos combinar o pagamento com você pelo WhatsApp."],
+    pago: ["Pagamento confirmado", `está tudo certo. A sua caneca entra em produção.${prazo} Avisamos você por e-mail.`],
+    produzido: ["Sua caneca está pronta", propria ? "o próximo passo é a entrega." : "o próximo passo é o envio."],
+    enviado: ["Seu pedido está a caminho", propria ? "a sua caneca saiu para entrega." : "acompanhe a entrega pelo código de rastreio."],
+    entregue: ["Pedido entregue", "esperamos que você goste. Bom café!"],
+    cancelado: ["Pedido cancelado", "se você já tinha pago, fale com a gente."],
+  }[p.situacao];
+}
+
+/** Quem vende, o que garante e como falar: só o que a loja cumpre. */
+function confianca(numero) {
+  const c = loja.contato;
+  const cnpj = c?.documento?.length === 14 ? `CNPJ ${c.documento.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5")}` : "";
+  const zap = c?.telefone && `https://wa.me/55${c.telefone.replace(/^55(?=\d{10,11}$)/, "")}?text=${encodeURIComponent(`Olá! Quero falar sobre o pedido ${numero}.`)}`;
+  return el("section", { class: "confianca", "aria-label": "Compra com segurança" },
+    el("div", {}, el("h2", {}, "Garantia"), el("p", {}, "Chegou quebrada, com defeito ou diferente da arte aprovada? Fazemos outra sem custo ou devolvemos o dinheiro."), el("a", { href: "#trocas" }, "Trocas e devoluções")),
+    c && el("div", {}, el("h2", {}, "Fale com a gente"), el("p", {}, "Dúvida sobre o pedido? É só chamar."),
+      zap && el("a", { class: "bt", href: zap, target: "_blank", rel: "noopener" }, "Chamar no WhatsApp"), c.email && el("a", { href: `mailto:${c.email}` }, c.email)),
+    c && el("div", {}, el("h2", {}, "Quem vende"), el("p", {}, c.nome), cnpj && el("p", {}, cnpj), el("p", {}, c.endereco)));
 }
 
 // ---------- avaliar ----------

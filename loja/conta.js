@@ -77,7 +77,7 @@ function meusDados(d = {}) {
       await pedir({ acao: "conta_salvar", sessao: sessao(), dados });
       recado("Dados salvos. Eles já vêm preenchidos na próxima compra.");
     }),
-    el("p", { class: "tent" }, "Não guardamos cartão: o pagamento é feito na página do Mercado Pago."));
+    el("p", { class: "tent" }, "Não guardamos cartão: o pagamento é processado pelo Mercado Pago."));
 }
 
 export async function telaConta(tela) {
