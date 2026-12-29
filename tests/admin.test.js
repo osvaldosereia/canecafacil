@@ -118,6 +118,27 @@ test("e-mail: avisa uma vez por situação, só quando a equipe pede, e de novo 
   assert.equal(cartas.length, 2);
 });
 
+test("etapas da produção: despachar não avisa o cliente, e a caneca com defeito volta sem mexer no pedido", async () => {
+  const p = tabelas.caneca_facil_pedidos[0], antes = cartas.length;
+  const acao = (a) => pedir({ sessao, id: PEDIDO, ...a });
+  p.itens[0].qtd = 2;
+  await acao({ acao: "mudar", situacao: "pago" });
+  assert.equal((await acao({ acao: "refazer", item: 0, qtd: 1 })).status, 400);
+  assert.equal((await acao({ acao: "mudar", situacao: "producao", avisar: true })).dados.email, "enviado");
+  assert.match(cartas.at(-1).subject, /em produção/);
+  assert.equal((await acao({ acao: "refazer", item: 0, qtd: 1, motivo: "mancha" })).dados.pedido.refazer.length, 1);
+  await acao({ acao: "mudar", situacao: "produzido" });
+  assert.ok(p.refazer[0].feita_em); // terminou a produção, fechou a pendência
+  await acao({ acao: "mudar", situacao: "embalado", avisar: true });
+  assert.equal(cartas.length, antes + 1);
+  for (const ruim of [{ item: 9, qtd: 1 }, { item: 0, qtd: 3 }, { item: 0, qtd: 0 }, { item: "constructor", qtd: 1 }]) assert.equal((await acao({ acao: "refazer", ...ruim })).status, 400);
+  assert.equal((await acao({ acao: "refazer", item: 0, qtd: 2 })).dados.pedido.situacao, "embalado");
+  assert.equal((await acao({ acao: "refazer", feita: 1 })).status, 200);
+  assert.equal((await acao({ acao: "refazer", feita: 1 })).status, 409);
+  assert.equal((await pedir({ acao: "refazer", id: PEDIDO, item: 0, qtd: 1 })).status, 401);
+  assert.equal((await acao({ acao: "pedidos" })).dados.prazo, null);
+});
+
 test("robô: o dono liga, desliga e muda os ajustes, que são conferidos", async () => {
   const mudar = async (m) => (await pedir({ acao: "robo_mudar", sessao, ...m }));
   assert.equal((await mudar({ ligado: true })).dados.ajustes.ligado, true);

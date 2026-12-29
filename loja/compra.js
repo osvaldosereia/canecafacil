@@ -166,7 +166,7 @@ const quando = (iso) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", 
 
 function etapas(p, propria) {
   const datas = Object.fromEntries(p.historico.map((h) => [h.situacao, h.em]));
-  const lista = p.situacao === "cancelado" ? ["novo", "cancelado"] : ETAPAS;
+  const lista = p.situacao === "cancelado" ? ["novo", "cancelado"] : ETAPAS.filter((s) => !SITUACOES[s].interna);
   const atual = lista.indexOf(p.situacao);
   return el("ol", { class: "etapas" }, lista.map((s, i) => el("li", { class: i <= atual ? "feito" : null, "aria-current": i === atual ? "step" : null },
     SITUACOES[s].cliente, el("small", {}, i <= atual && datas[s] ? quando(datas[s]) : s === "enviado" && i > atual ? (propria ? "entrega nossa" : "com código de rastreio") : ""))));
@@ -248,7 +248,8 @@ function situacaoEscrita(p, pagar, propria) {
   return {
     novo: pagar ? ["Falta só o pagamento", `Começamos a produzir assim que o pagamento for confirmado.${prazo}`]
       : ["Recebemos o seu pedido", "Vamos combinar o pagamento com você pelo WhatsApp."],
-    pago: ["Pagamento confirmado", `A sua caneca entrou em produção.${prazo}`],
+    pago: ["Pagamento confirmado", `Logo começamos a produzir a sua caneca.${prazo}`],
+    producao: ["Sua caneca está em produção", "Avisamos por e-mail quando ela ficar pronta."],
     produzido: ["Sua caneca está pronta", propria ? "O próximo passo é a entrega." : "O próximo passo é o envio."],
     enviado: ["Seu pedido está a caminho", propria ? "A sua caneca saiu para entrega." : "Acompanhe pelo código de rastreio."],
     entregue: ["Pedido entregue", "Esperamos que você goste. Bom café!"],

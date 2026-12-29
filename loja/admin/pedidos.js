@@ -1,6 +1,6 @@
 // Pedidos: a lista e a página de cada um.
 
-import { abrirImpressao } from "./impressao.js";
+import { abrirImpressao, imprimirLote } from "./impressao.js";
 import { aviso, el, icone, perguntar } from "./ui.js";
 import { contarNoMenu } from "./menu.js";
 import { normalizarConfig } from "../lib/acervo.js";
@@ -10,7 +10,7 @@ import { semAcento } from "../lib/texto.js";
 import { lerPreco } from "../lib/vitrine.js";
 import { emReais } from "../carrinho.js";
 import { buscarCep } from "../cep.js";
-import { SITUACOES, UFS, digitos, emPlanilha, proxima } from "../pedido.js";
+import { NA_OFICINA, SITUACOES, UFS, aRefazer, diasQueFaltam, digitos, emPlanilha, pagoEm, prazoEscrito, proxima } from "../pedido.js";
 import { imprimirEtiquetas } from "./etiquetas.js";
 import { cartaoDeEnvio } from "./fiscal.js";
 import { abrirJanela, aosPoucos, baixarTexto, botao, cabeca, campo, campoDeBusca, cep, comBotao, comResultado, cpf, data, endereco, escolha, freteEscrito, link, mostrar, pedir, plural, telefone, uso, vazio } from "./base.js";
@@ -19,12 +19,14 @@ let pedidos = [];
 let filtro = "";
 let busca = "";
 let emailLigado = false;
+let prazo = null; // dias úteis para produzir, escrito em Preços e promoção
+let marcados = new Set(); // na etapa aberta
 
 /** Lê todos os pedidos, do mais novo para o mais antigo, e atualiza o número no menu. */
 export async function lerPedidos() {
   const r = await pedir({ acao: "pedidos" });
-  ({ pedidos, emailLigado } = r);
-  contarNoMenu("pedidos", pedidos.filter((p) => ["novo", "pago", "produzido"].includes(p.situacao)).length);
+  ({ pedidos, emailLigado, prazo = null } = r);
+  contarNoMenu("pedidos", pedidos.filter((p) => p.situacao === "novo" || NA_OFICINA.includes(p.situacao) || aRefazer(p).length).length);
   return pedidos;
 }
 
@@ -32,10 +34,19 @@ const canecas = (p) => p.itens.reduce((n, i) => n + i.qtd, 0);
 export const selo = (p) => el("span", { class: `st ${p.situacao}` }, SITUACOES[p.situacao].equipe);
 const foto = (i) => el("img", { src: urlArquivo(`${i.modelo}/miniatura.webp`), alt: "", loading: "lazy", onerror: (e) => { e.target.style.visibility = "hidden"; } });
 
+const propria = (p) => p.extras?.frete?.id === 9001; // Cuiabá e Várzea Grande
+const faltam = (p) => diasQueFaltam(p, prazo);
+/** Atrasado, vence hoje, e canecas a refazer: o que precisa de atenção no pedido. */
+function sinais(p) {
+  const n = faltam(p), refazer = aRefazer(p).reduce((s, r) => s + r.qtd, 0);
+  return [n !== null && el("span", { class: `prazo ${n < 0 ? "atrasado" : n < 2 ? "perto" : ""}` }, prazoEscrito(n)), refazer > 0 && el("span", { class: "prazo atrasado" }, `Refazer ${plural(refazer, "caneca", "canecas")}`)].filter(Boolean);
+}
+export const atrasados = (lista) => lista.filter((p) => faltam(p) < 0 && faltam(p) !== null).length;
+
 /** Uma linha que abre o pedido. */
 export const linhaDoPedido = (p) => el("a", { class: "linha-pedido", href: `#pedido=${p.id}` },
   el("span", { class: "fotos-pedido" }, p.itens.slice(0, 3).map(foto)),
-  el("span", { class: "quem" }, el("strong", {}, `${p.numero}: ${p.cliente.nome}`), el("span", { class: "mini" }, `${data(p.criado_em)}, ${plural(canecas(p), "caneca", "canecas")}, ${p.endereco.cidade}/${p.endereco.uf}${p.teste ? ", teste" : ""}`)),
+  el("span", { class: "quem" }, el("strong", {}, `${p.numero}: ${p.cliente.nome}`), el("span", { class: "mini" }, `${data(p.criado_em)}, ${plural(canecas(p), "caneca", "canecas")}, ${p.endereco.cidade}/${p.endereco.uf}${p.teste ? ", teste" : ""}`), sinais(p)),
   el("span", { class: "valor" }, emReais(p.total + (p.frete || 0))), selo(p));
 
 const acha = (p, texto) => {
@@ -53,40 +64,126 @@ function baixarPedidos(lista) {
 }
 
 /** No computador, o próximo passo do pedido fica na própria lista. */
-function linhaComAcao(p) {
+function linhaComAcao(p, aoMarcar) {
   const seguinte = proxima(p.situacao);
-  return el("div", { class: "pedido-rapido" }, linhaDoPedido(p), seguinte && botao(SITUACOES[p.situacao].acao, () => avancar(p, seguinte), { nome: `${SITUACOES[p.situacao].acao}: pedido ${p.numero}` }));
+  const naFila = filtro && p.situacao !== filtro; // está aqui só por causa da caneca a refazer
+  return el("div", { class: `pedido-rapido${aoMarcar ? " com-marca" : ""}` },
+    aoMarcar && el("input", { type: "checkbox", checked: marcados.has(p.id), "aria-label": `Marcar o pedido ${p.numero}`, onchange: (e) => { if (e.target.checked) marcados.add(p.id); else marcados.delete(p.id); aoMarcar(); } }),
+    linhaDoPedido(p),
+    naFila ? botao("Já refiz", () => fecharRefazer(p), { nome: `Já refiz: pedido ${p.numero}` })
+      : seguinte && botao(SITUACOES[p.situacao].acao, () => avancar([p]), { nome: `${SITUACOES[p.situacao].acao}: pedido ${p.numero}` }));
 }
 
-async function avancar(p, seguinte) {
-  const envio = seguinte === "enviado";
+const recarregar = async () => { const altura = scrollY; await telaPedidos(); scrollTo(0, altura); };
+
+async function fecharRefazer(p) {
+  for (const { i } of aRefazer(p)) await pedir({ acao: "refazer", id: p.id, feita: i });
+  await recarregar();
+  aviso(`Pedido ${p.numero}: caneca refeita.`);
+}
+
+/** Leva um ou vários pedidos da mesma etapa para a seguinte. */
+async function avancar(lista) {
+  const { situacao } = lista[0], seguinte = proxima(situacao), { acao } = SITUACOES[situacao];
+  const um = lista.length === 1 && lista[0];
+  const avisa = emailLigado && !SITUACOES[seguinte].interna;
+  const comCodigo = um && seguinte === "enviado" && !propria(um);
+  const semCodigo = seguinte === "enviado" && !um ? lista.filter((p) => !propria(p) && !p.rastreio).length : 0;
   const resposta = await perguntar({
-    titulo: `${SITUACOES[p.situacao].acao}: pedido ${p.numero}?`, ok: SITUACOES[p.situacao].acao,
-    texto: `${p.cliente.nome}.${emailLigado ? " O cliente é avisado por e-mail." : ""}${envio ? " Escreva o código de rastreio, se tiver." : ""}`,
-    ...(envio && { campo: p.rastreio, maximo: 60 }),
+    titulo: um ? `${acao}: pedido ${um.numero}?` : `${acao}: ${lista.length} pedidos?`, ok: acao,
+    texto: `${um ? um.cliente.nome : lista.map((p) => p.numero).join(", ")}.${avisa ? ` ${um ? "O cliente é avisado" : "Os clientes são avisados"} por e-mail.` : ""}${comCodigo ? " Escreva o código de rastreio, se tiver." : ""}${semCodigo ? ` ${plural(semCodigo, "pedido está", "pedidos estão")} sem código de rastreio.` : ""}`,
+    ...(comCodigo && { campo: um.rastreio, maximo: 60 }),
   });
   if (resposta === false || resposta === null) return;
-  const r = await pedir({ acao: "mudar", id: p.id, situacao: seguinte, avisar: emailLigado, ...(envio && { rastreio: resposta }) });
-  const altura = scrollY;
-  await telaPedidos();
-  scrollTo(0, altura);
-  if (r.email === "falhou") aviso("Salvo, mas o e-mail ao cliente não saiu.", true);
-  else aviso(`Pedido ${p.numero} agora está em "${SITUACOES[seguinte].equipe}".`);
+  let semEmail = 0;
+  const falhas = [];
+  for (const p of lista) {
+    try { if ((await pedir({ acao: "mudar", id: p.id, situacao: seguinte, avisar: avisa, ...(comCodigo && { rastreio: resposta }) })).email === "falhou") semEmail++; } catch (e) { falhas.push(`${p.numero}: ${e.message}`); }
+    marcados.delete(p.id);
+  }
+  await recarregar();
+  const feitos = lista.length - falhas.length;
+  if (falhas.length) aviso(`${feitos} de ${lista.length} mudaram. ${falhas[0]}`, true);
+  else if (semEmail) aviso(`Salvo, mas ${semEmail === 1 ? "um e-mail não saiu" : `${semEmail} e-mails não saíram`}.`, true);
+  else aviso(um ? `Pedido ${um.numero} agora está em "${SITUACOES[seguinte].equipe}".` : `${feitos} pedidos agora estão em "${SITUACOES[seguinte].equipe}".`);
 }
+
+/** As artes dos pedidos marcados, uma folha atrás da outra. De pedido com caneca a refazer, só ela. */
+async function imprimirArtes(lista) {
+  const artes = [];
+  let config;
+  for (const p of lista) {
+    const r = await pedir({ acao: "pedido", id: p.id });
+    config = normalizarConfig(r.config);
+    const abertas = aRefazer(r.pedido);
+    const copias = r.pedido.itens.map((i) => (abertas.length ? 0 : i.qtd));
+    for (const x of abertas) copias[x.item] += x.qtd;
+    r.pedido.itens.forEach((i, n) => { if (copias[n]) artes.push({ carregar: carregarArte(i.arte), medidas: i.medidas, copias: copias[n] }); });
+  }
+  const folhas = await imprimirLote(artes, config);
+  aviso(`${plural(artes.reduce((s, a) => s + a.copias, 0), "arte", "artes")} em ${plural(folhas, "folha", "folhas")}.`);
+}
+
+// o que dá para fazer com vários pedidos de uma vez, em cada etapa
+const EM_LOTE = {
+  pago: ["Imprimir artes", imprimirArtes, "imprimir"],
+  producao: ["Imprimir de novo", imprimirArtes, "imprimir"],
+  produzido: ["Imprimir etiquetas", imprimirEtiquetas, "etiqueta"],
+  embalado: ["Imprimir etiquetas", imprimirEtiquetas, "etiqueta"],
+};
+const DICAS = {
+  pago: "Marque os pedidos, imprima as artes e passe todos para produção.",
+  producao: "Prense e confira cada caneca. Se uma sair com defeito, abra o pedido e use Refazer.",
+  produzido: "Abra cada pedido para emitir a nota e comprar a etiqueta. Depois marque todos aqui e imprima as etiquetas.",
+  embalado: "Tudo pronto para sair.",
+};
+
+/** Entrega própria: endereço à vista, com mapa e conversa. */
+const linhaDeEntrega = (p, aoMarcar) => el("div", { class: "entrega" }, linhaComAcao(p, aoMarcar),
+  el("p", { class: "mini" }, endereco(p.endereco).replaceAll("\n", ", ")),
+  el("div", { class: "botoes" }, link("Mapa", `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco(p.endereco).replaceAll("\n", ", "))}`, { fora: true }), link("WhatsApp", conversa(p, "sai para entrega hoje"), { desenho: "conversa", fora: true })));
 
 export async function telaPedidos() {
   await lerPedidos();
-  const chips = el("div", { class: "filtros", role: "group", "aria-label": "Situação" });
-  const achados = () => pedidos.filter((p) => (!filtro || p.situacao === filtro) && acha(p, busca));
+  marcados = new Set([...marcados].filter((id) => pedidos.some((p) => p.id === id)));
+  const chips = el("div", { class: "filtros", role: "group", "aria-label": "Etapa" });
+  const daEtapa = (s) => pedidos.filter((p) => !s || p.situacao === s || (s === "pago" && !["novo", "producao", "cancelado"].includes(p.situacao) && aRefazer(p).length));
+  const achados = () => {
+    const lista = daEtapa(filtro).filter((p) => acha(p, busca));
+    return NA_OFICINA.includes(filtro) ? lista.sort((a, b) => new Date(pagoEm(a)) - new Date(pagoEm(b))) : lista; // na oficina, o mais antigo primeiro
+  };
   const { lugar, atualizar } = comResultado(() => {
     const lista = achados();
-    if (lista.length) return el("div", { class: "cartao lista" }, aosPoucos(lista, linhaComAcao));
-    return pedidos.length ? el("p", { class: "mini" }, "Nenhum pedido encontrado.") : vazio("Nenhum pedido ainda", "Os pedidos feitos na loja aparecem aqui.");
+    if (!lista.length) return pedidos.length ? el("p", { class: "mini" }, filtro && !busca ? "Nenhum pedido nesta etapa." : "Nenhum pedido encontrado.") : vazio("Nenhum pedido ainda", "Os pedidos feitos na loja aparecem aqui.");
+    const seguinte = proxima(filtro);
+    if (!filtro || !seguinte || filtro === "novo") return el("div", { class: "cartao lista" }, aosPoucos(lista, (p) => linhaComAcao(p)));
+    for (const id of marcados) if (!lista.some((p) => p.id === id)) marcados.delete(id);
+    const escolhidos = () => lista.filter((p) => marcados.has(p.id));
+    const [rotulo, agir, desenho] = EM_LOTE[filtro] ?? [];
+    const passar = botao(SITUACOES[filtro].acao, () => { const vao = escolhidos().filter((p) => p.situacao === filtro); if (!vao.length) throw new Error("Estes pedidos estão aqui só para refazer. Use Já refiz."); return avancar(vao); }, { classe: rotulo ? "" : "primario" });
+    const fazer = rotulo && botao(rotulo, () => agir(escolhidos()), { classe: "primario", desenho });
+    const todos = el("input", { type: "checkbox", onchange: () => { marcados = new Set(todos.checked ? lista.map((p) => p.id) : []); for (const c of corpo.querySelectorAll(".com-marca > input")) c.checked = todos.checked; contar(); } });
+    const conta = el("span", {});
+    const contar = () => {
+      const n = escolhidos().length;
+      todos.checked = n === lista.length;
+      todos.indeterminate = n > 0 && n < lista.length;
+      conta.textContent = n ? `${plural(n, "marcado", "marcados")}, ${plural(escolhidos().reduce((s, p) => s + canecas(p), 0), "caneca", "canecas")}` : "Marcar todos";
+      for (const b of [passar, fazer]) if (b) b.disabled = !n;
+    };
+    const grupo = (titulo, itens, linha) => itens.length > 0 && el("section", { class: "cartao lista" }, titulo && el("h2", {}, titulo), aosPoucos(itens, (p) => linha(p, contar), 500));
+    const minhas = filtro === "embalado" ? lista.filter(propria).sort((a, b) => `${a.endereco.cidade} ${a.endereco.bairro}`.localeCompare(`${b.endereco.cidade} ${b.endereco.bairro}`)) : [];
+    const corpo = el("div", {}, grupo(filtro === "embalado" ? "Correios e Jadlog" : "", lista.filter((p) => !minhas.includes(p)), linhaComAcao), grupo("Suas entregas, por bairro", minhas, linhaDeEntrega));
+    contar();
+    return el("div", {}, DICAS[filtro] && el("p", { class: "mini dica-etapa" }, DICAS[filtro]),
+      el("div", { class: "barra-lote" }, el("label", { class: "marcar" }, todos, conta), el("div", { class: "botoes" }, fazer, passar)), corpo);
   });
-  const renderChips = () => chips.replaceChildren(...[["", `Todos (${pedidos.length})`], ...Object.entries(SITUACOES).map(([s, { equipe }]) => [s, `${equipe} (${pedidos.filter((p) => p.situacao === s).length})`])]
-    .map(([s, rotulo]) => el("button", { type: "button", "aria-pressed": String(s === filtro), onclick: (e) => { filtro = s; for (const b of chips.children) b.setAttribute("aria-pressed", String(b === e.currentTarget)); atualizar(); } }, rotulo)));
+  const renderChips = () => chips.replaceChildren(...[["", `Todos (${pedidos.length})`], ...Object.entries(SITUACOES).map(([s, { equipe }]) => [s, `${equipe} (${daEtapa(s).length})`])]
+    .map(([s, rotulo]) => el("button", { type: "button", "aria-pressed": String(s === filtro), onclick: (e) => { filtro = s; marcados.clear(); for (const b of chips.children) b.setAttribute("aria-pressed", String(b === e.currentTarget)); atualizar(); } }, rotulo)));
   renderChips();
+  const tarde = atrasados(pedidos);
   mostrar("pedidos", "Pedidos", cabeca("Pedidos", botao("Baixar planilha", () => baixarPedidos(achados()), { desenho: "baixar" }), botao("Atualizar", telaPedidos)),
+    tarde > 0 && el("div", { class: "aviso alerta" }, el("p", {}, `${plural(tarde, "pedido passou", "pedidos passaram")} do prazo de produção.`)),
     pedidos.length > 0 && el("div", { class: "filtros-lista" }, campoDeBusca("Buscar número, nome, CPF ou telefone", busca, (v) => { busca = v; atualizar(); })),
     pedidos.length > 0 && chips, lugar);
 }
@@ -98,7 +195,7 @@ const carregarArte = (url) => async () => {
   return r.blob();
 };
 
-function itemDoPedido(p, i, n, config) {
+function itemDoPedido(p, i, n, config, refazer) {
   const nome = `pedido-${p.numero}-${n + 1}`;
   return el("div", { class: "ped-item" }, el("a", { href: i.arte, target: "_blank", rel: "noopener" }, el("img", { src: i.arte, alt: `Arte: ${i.titulo}`, loading: "lazy" })),
     el("div", {}, el("h3", {}, `${i.qtd} × ${i.titulo}`), i.resumo.map((r) => el("p", { class: "mini" }, r)), i.preco && el("p", { class: "mini" }, `${emReais(i.preco)} cada`)),
@@ -106,14 +203,28 @@ function itemDoPedido(p, i, n, config) {
       botao("Imprimir", () => {
         if (!abrirImpressao({ arte: { nome, rotulo: `${p.numero}: ${i.titulo}`, carregar: carregarArte(i.arte) }, medidas: i.medidas, papel: config.papel, espelhar: config.espelhar })) aviso("A arte é maior que o papel. Mude o papel em Medidas e categorias.", true);
       }, { classe: p.situacao === "pago" ? "primario" : "", desenho: "imprimir" }),
-      botao("Baixar", async () => baixarJpg(await carregarArte(i.arte)(), nome, i.medidas.largura), { desenho: "baixar" })));
+      botao("Baixar", async () => baixarJpg(await carregarArte(i.arte)(), nome, i.medidas.largura), { desenho: "baixar" }),
+      refazer && botao("Refazer", refazer)));
+}
+
+/** Pergunta quantas e por quê, e devolve a caneca para a produção. */
+function pedirRefazer(p, n, feito) {
+  const i = p.itens[n];
+  const form = el("form", { onsubmit: (e) => { e.preventDefault(); comBotao(e.submitter, async () => {
+    const d = new FormData(form);
+    const { pedido } = await pedir({ acao: "refazer", id: p.id, item: n, qtd: Number(d.get("qtd")), motivo: d.get("motivo") });
+    fechar();
+    feito(pedido, p.situacao === "producao" ? "Anotado: refazer." : "A caneca voltou para Produzir.");
+  }); } }, el("div", { class: "grade-campos" }, escolha("Quantas", Array.from({ length: i.qtd }, (_, k) => [k + 1, k + 1]), 1, { name: "qtd" }), campo("Motivo (opcional)", { name: "motivo", maxlength: 200, required: false, placeholder: "Ex.: mancha na alça" })),
+  el("div", { class: "botoes" }, el("button", { type: "submit", class: "primario" }, "Refazer")));
+  const fechar = abrirJanela(`Refazer: ${i.titulo}`, form);
 }
 
 const RECADOS = {
-  novo: "recebemos o seu pedido", pago: "o pagamento foi aprovado e a sua caneca vai para a produção", produzido: "a sua caneca está pronta",
+  novo: "recebemos o seu pedido", pago: "o pagamento foi aprovado e a sua caneca vai para a produção", producao: "a sua caneca está em produção", produzido: "a sua caneca está pronta", embalado: "a sua caneca está pronta",
   enviado: "a sua caneca foi enviada", entregue: "a sua caneca foi entregue. Gostou?", cancelado: "o pedido foi cancelado",
 };
-const conversa = (p) => `https://wa.me/55${p.cliente.whatsapp}?text=${encodeURIComponent(`Olá, ${p.cliente.nome.split(" ")[0]}! Aqui é da Caneca Fácil. Pedido ${p.numero}: ${RECADOS[p.situacao]}.${
+const conversa = (p, recado) => `https://wa.me/55${p.cliente.whatsapp}?text=${encodeURIComponent(`Olá, ${p.cliente.nome.split(" ")[0]}! Aqui é da Caneca Fácil. Pedido ${p.numero}: ${recado ? `a sua caneca ${recado}` : RECADOS[p.situacao]}.${
   p.situacao === "enviado" && p.rastreio ? ` Código de rastreio: ${p.rastreio}.` : ""} Acompanhe em ${location.origin}/#pedido/${p.id}`)}`;
 
 export async function telaPedido(id) {
@@ -132,26 +243,30 @@ function renderPedido(p, config) {
   };
   let envio = null;
   const seguinte = proxima(p.situacao);
-  const comRastreio = ["produzido", "enviado"].includes(p.situacao);
+  const comRastreio = ["produzido", "embalado", "enviado"].includes(p.situacao);
   const rastreio = el("input", { value: p.rastreio, maxlength: 60, placeholder: "Opcional" });
   const avisar = el("input", { type: "checkbox", checked: emailLigado });
   const observacao = el("textarea", { rows: 3, maxlength: 1000, placeholder: "Só a equipe vê" }, p.observacao);
   const frete = el("input", { inputmode: "decimal", value: p.frete === null ? "" : (p.frete / 100).toFixed(2).replace(".", ","), placeholder: "A calcular", maxlength: 10 });
   const par = (nome, valor, classe) => el("div", { class: `par ${classe ?? ""}` }, el("span", {}, nome), el("span", {}, valor));
+  const trocar = (novo, texto) => { const i = pedidos.findIndex((x) => x.id === novo.id); if (i >= 0) pedidos[i] = novo; if (location.hash === `#pedido=${p.id}`) renderPedido(novo, config); if (texto) aviso(texto); };
+  const abertas = aRefazer(p);
   mostrar("pedidos", `Pedido ${p.numero}`,
     link("Todos os pedidos", "#pedidos", { classe: "volta" }),
-    el("div", { class: "cabeca" }, el("div", {}, el("h1", {}, `Pedido ${p.numero}`), el("p", { class: "mini" }, `${data(p.criado_em)}${p.teste ? ", pedido de teste" : ""}`)), selo(p)),
+    el("div", { class: "cabeca" }, el("div", {}, el("h1", {}, `Pedido ${p.numero}`), el("p", { class: "mini" }, `${data(p.criado_em)}${p.teste ? ", pedido de teste" : ""}`), sinais(p)), selo(p)),
     el("div", { class: "duas-colunas" },
       el("div", {},
-        el("section", { class: "cartao" }, el("h2", {}, "Produtos"), p.itens.map((i, n) => itemDoPedido(p, i, n, config))),
+        el("section", { class: "cartao" }, el("h2", {}, "Produtos"), p.itens.map((i, n) => itemDoPedido(p, i, n, config, !["novo", "pago", "cancelado"].includes(p.situacao) && (() => pedirRefazer(p, n, trocar)))),
+          abertas.map((r) => el("div", { class: "refazer" }, el("p", {}, el("strong", {}, `Refazer ${r.qtd} × ${p.itens[r.item].titulo}`), el("span", { class: "mini" }, `${r.motivo ? `${r.motivo}. ` : ""}${data(r.em)}${r.por ? `, ${r.por}` : ""}`)),
+            botao("Já refiz", async () => trocar((await pedir({ acao: "refazer", id: p.id, feita: r.i })).pedido, "Caneca refeita."))))),
         p.extras?.presente && el("section", { class: "cartao" }, el("h2", {}, "É presente"), el("p", { class: "mini" }, "Usar a embalagem especial."),
           p.extras.presente.mensagem ? [el("h3", {}, "Mensagem do cartão"), el("p", { class: "linhas" }, p.extras.presente.mensagem)] : el("p", { class: "mini" }, "Sem mensagem no cartão.")),
-        envio = cartaoDeEnvio(p, (novo, texto) => { const i = pedidos.findIndex((x) => x.id === novo.id); if (i >= 0) pedidos[i] = novo; if (location.hash === `#pedido=${p.id}`) renderPedido(novo, config); if (texto) aviso(texto); }),
+        envio = cartaoDeEnvio(p, trocar),
         el("section", { class: "cartao" }, el("h2", {}, "Andamento"),
           p.situacao === "cancelado" ? el("p", { class: "mini" }, "Este pedido foi cancelado.")
             : seguinte ? el("p", { class: "mini" }, `Agora: ${SITUACOES[p.situacao].equipe.toLowerCase()}.`) : el("p", { class: "mini" }, "Pedido concluído."),
           comRastreio && el("label", { class: "campo" }, "Código de rastreio", rastreio),
-          emailLigado && el("label", { class: "marcar" }, avisar, "Avisar o cliente por e-mail"),
+          emailLigado && el("label", { class: "marcar" }, avisar, seguinte && SITUACOES[seguinte].interna ? "Avisar o cliente por e-mail (nesta etapa ele não recebe aviso)" : "Avisar o cliente por e-mail"),
           el("div", { class: "botoes" },
             seguinte && botao(SITUACOES[p.situacao].acao, () => mudar({ situacao: seguinte, avisar: avisar.checked, ...(comRastreio && { rastreio: rastreio.value }) }, `Agora está em "${SITUACOES[seguinte].equipe}".`), { classe: "primario acao-fixa" }),
             p.situacao === "enviado" && botao("Salvar rastreio", () => mudar({ rastreio: rastreio.value, avisar: avisar.checked }, "Rastreio salvo."))),

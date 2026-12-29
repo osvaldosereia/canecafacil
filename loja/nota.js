@@ -11,7 +11,7 @@ export function normalizarFiscal(f) {
 
 /** Quando a nota já vale. */
 export const autorizada = (nota) => nota?.estado === "autorizada";
-export const PAGOS = ["pago", "produzido", "enviado", "entregue"];
+export const PAGOS = ["pago", "producao", "produzido", "embalado", "enviado", "entregue"];
 
 const reais = (centavos) => Math.round(centavos) / 100;
 /** Data e hora de Cuiabá (UTC-4, sem horário de verão), como o Bling pede. */

@@ -2,7 +2,7 @@
 // Só entram textos nossos, o primeiro nome e o título do modelo: assim ninguém usa a loja para mandar recado a terceiros.
 
 import { emReais } from "../../../loja/carrinho.js";
-import { lojaNoRodape, SITUACOES } from "../../../loja/pedido.js";
+import { lojaNoRodape } from "../../../loja/pedido.js";
 import { banco, env } from "./base.ts";
 import { lerAjustes } from "./vitrine.ts";
 
@@ -18,7 +18,8 @@ export type PedidoGravado = {
 
 const TEXTOS: Record<string, [assunto: string, frase: string]> = {
   novo: ["Recebemos o seu pedido", "Recebemos o seu pedido. Avisaremos por aqui a cada etapa."],
-  pago: ["Pagamento aprovado", "O pagamento foi aprovado e a produção vai começar."],
+  pago: ["Pagamento aprovado", "O pagamento foi aprovado e logo começamos a produzir."],
+  producao: ["Sua caneca está em produção", "Começamos a produzir a sua caneca. Avisaremos quando ela ficar pronta."],
   produzido: ["Sua caneca está pronta", "A produção terminou. O próximo passo é o envio."],
   enviado: ["Seu pedido foi enviado", "O seu pedido está a caminho."],
   entregue: ["Pedido entregue", "O seu pedido foi entregue. Bom café!"],
@@ -37,7 +38,7 @@ export type Extra = {
   loja?: { nome: string; documento: string; telefone: string; email: string; endereco: string } | null;
 };
 
-const ETAPAS_NO_EMAIL = [["novo", "Recebido"], ["pago", "Pago"], ["produzido", "Pronto"], ["enviado", "Enviado"], ["entregue", "Entregue"]];
+const ETAPAS_NO_EMAIL = [["novo", "Recebido"], ["pago", "Pago"], ["producao", "Produção"], ["produzido", "Pronto"], ["enviado", "Enviado"], ["entregue", "Entregue"]];
 const cnpj = (d: string) => d.length === 14 ? `CNPJ ${d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5")}` : "";
 const whatsapp = (telefone: string, numero: number) => `https://wa.me/55${telefone.replace(/^55(?=\d{10,11}$)/, "")}?text=${encodeURIComponent(`Olá! Quero falar sobre o pedido ${numero}.`)}`;
 
@@ -64,7 +65,7 @@ export function montarEmail(p: PedidoGravado, { fotos = {}, prazo = "", loja = n
   const paragrafo = (t: string, estilo = "") => `<p style="margin:0 0 14px;${estilo}">${seguro(t)}</p>`;
   // tabelas, porque é o que os programas de e-mail mostram do mesmo jeito
   const tabela = (linhas: string, estilo = "") => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;${estilo}">${linhas}</table>`;
-  const barra = atual < 0 ? "" : tabela(`<tr>${ETAPAS_NO_EMAIL.map(([, t], i) => `<td width="20%" style="border-top:5px solid ${i <= atual ? "#f26a2e" : "#eadfd8"};padding:8px 2px 0;font-size:12px;color:${i <= atual ? "#2b1509" : "#9a887d"};${i === atual ? "font-weight:bold" : ""}">${t}</td>`).join("")}</tr>`, "margin:6px 0 22px;table-layout:fixed");
+  const barra = atual < 0 ? "" : tabela(`<tr>${ETAPAS_NO_EMAIL.map(([, t], i) => `<td width="${Math.floor(100 / ETAPAS_NO_EMAIL.length)}%" style="border-top:5px solid ${i <= atual ? "#f26a2e" : "#eadfd8"};padding:8px 2px 0;font-size:11px;color:${i <= atual ? "#2b1509" : "#9a887d"};${i === atual ? "font-weight:bold" : ""}">${t}</td>`).join("")}</tr>`, "margin:6px 0 22px;table-layout:fixed");
   const itens = tabela(p.itens.map((i) => {
     const foto = fotos[i.modelo ?? ""];
     return `<tr>${foto ? `<td width="84" style="padding:0 14px 12px 0"><img src="${seguro(foto)}" width="84" height="84" alt="" style="display:block;border-radius:12px;background:#ffd25e;object-fit:cover"></td>` : ""}<td${foto ? "" : ' colspan="2"'} style="padding:0 0 12px;font-weight:bold">${seguro(`${i.qtd} × ${i.titulo}`)}</td></tr>`;
@@ -136,7 +137,7 @@ export async function avisarCliente(p: PedidoGravado): Promise<"enviado" | "falh
   if (!emailLigado()) return "desligado";
   const emails = p.emails ?? [];
   const rastreio = p.situacao === "enviado" ? p.rastreio : "";
-  if (!SITUACOES[p.situacao as keyof typeof SITUACOES] || emails.some((e) => e.ok && e.situacao === p.situacao && e.rastreio === rastreio)) return "repetido";
+  if (!TEXTOS[p.situacao] || emails.some((e) => e.ok && e.situacao === p.situacao && e.rastreio === rastreio)) return "repetido";
   let ok = false;
   try {
     const extra = await juntar(p);

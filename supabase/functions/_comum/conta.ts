@@ -1,12 +1,12 @@
 // Área do cliente: entra com um código enviado ao e-mail, vê os pedidos, guarda os dados e corrige o endereço.
 // Nenhum cartão é guardado: o pagamento acontece na página do Mercado Pago.
-import { conferirDados } from "../../../loja/pedido.js";
+import { conferirDados, paraCliente } from "../../../loja/pedido.js";
 import { Erro, banco, conexao, contar, resumo, sortear, texto } from "./base.ts";
 import { emailLigado, enviarCodigo } from "./email.ts";
 
 const SESSAO_DIAS = 30;
 const MAX_TENTATIVAS = 5;
-const PODE_CORRIGIR = ["novo", "pago", "produzido"]; // depois de enviado, o endereço já está na etiqueta
+const PODE_CORRIGIR = ["novo", "pago", "producao", "produzido"]; // depois de embalado, o endereço já está na etiqueta
 
 const lerEmail = (v: unknown) => {
   const e = texto(v, 120).toLowerCase();
@@ -61,7 +61,7 @@ async function ver(pedido: Record<string, unknown>) {
   const pedidos = await pedidosDe(c.email, "id,numero,criado_em,situacao,total,frete,rastreio,endereco,itens");
   // quem nunca salvou os dados vê os do último pedido
   const [ultimo] = c.dados ? [] : await banco(`caneca_facil_pedidos?select=cliente,endereco&cliente->>email=eq.${encodeURIComponent(c.email)}&order=criado_em.desc&limit=1`);
-  return { email: c.email, dados: c.dados ?? (ultimo ? { ...ultimo.cliente, ...ultimo.endereco } : null), pedidos: pedidos.map(({ itens, ...p }: { situacao: string; itens?: Array<{ qtd: number; titulo: string }> }) => ({ ...p, itens: (itens ?? []).map((i) => `${i.qtd} × ${i.titulo}`), podeCorrigir: PODE_CORRIGIR.includes(p.situacao) })) };
+  return { email: c.email, dados: c.dados ?? (ultimo ? { ...ultimo.cliente, ...ultimo.endereco } : null), pedidos: pedidos.map(({ itens, ...p }: { situacao: string; itens?: Array<{ qtd: number; titulo: string }> }) => ({ ...p, situacao: paraCliente(p.situacao), itens: (itens ?? []).map((i) => `${i.qtd} × ${i.titulo}`), podeCorrigir: PODE_CORRIGIR.includes(p.situacao) })) };
 }
 
 async function salvar(pedido: Record<string, unknown>) {
@@ -79,7 +79,7 @@ async function corrigirEndereco(pedido: Record<string, unknown>) {
   const meus = await pedidosDe(c.email, "id,situacao,endereco");
   const p = meus.find((x: { id: string }) => x.id === pedido.id);
   if (!p) throw new Erro(404, "Pedido não encontrado.");
-  if (!PODE_CORRIGIR.includes(p.situacao)) throw new Erro(409, "Este pedido já foi enviado. Fale com a gente.");
+  if (!PODE_CORRIGIR.includes(p.situacao)) throw new Erro(409, "Este pedido já foi embalado. Fale com a gente.");
   const v = (pedido.endereco ?? {}) as Record<string, unknown>;
   const endereco = { ...p.endereco, rua: texto(v.rua, 120), numero: texto(v.numero, 20), complemento: texto(v.complemento, 80), bairro: texto(v.bairro, 80) };
   if (!endereco.rua || !endereco.numero || !endereco.bairro) throw new Erro(400, "Preencha a rua, o número e o bairro.");

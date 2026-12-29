@@ -3,7 +3,7 @@
 import { aviso, el } from "./ui.js";
 import { autorizada, barrasDaChave } from "../nota.js";
 import { emReais } from "../carrinho.js";
-import { lojaCompleta } from "../pedido.js";
+import { NA_OFICINA, lojaCompleta } from "../pedido.js";
 import { lerPedidos } from "./pedidos.js";
 import { abrirJanela, botao, cabeca, cep, cpf, data, dia, endereco, escolha, link, mostrar, pedir, plural, telefone, vazio } from "./base.js";
 
@@ -64,8 +64,8 @@ export async function imprimirEtiquetas(pedidos) {
 
 export async function telaEtiquetas() {
   const [pedidos, { loja }] = await Promise.all([lerPedidos(), pedir({ acao: "loja" })]);
-  const lista = pedidos.filter((p) => ["pago", "produzido"].includes(p.situacao));
-  const marcados = new Set(lista.filter((p) => p.situacao === "produzido").map((p) => p.id));
+  const lista = pedidos.filter((p) => NA_OFICINA.includes(p.situacao));
+  const marcados = new Set(lista.filter((p) => ["produzido", "embalado"].includes(p.situacao)).map((p) => p.id));
   const imprimir = botao("", () => imprimirEtiquetas(lista.filter((p) => marcados.has(p.id))), { classe: "primario", desenho: "imprimir" });
   const contar = () => { imprimir.lastChild.textContent = marcados.size ? `Imprimir ${plural(marcados.size, "etiqueta", "etiquetas")}` : "Imprimir"; imprimir.disabled = !marcados.size; };
   imprimir.append("");
@@ -77,7 +77,7 @@ export async function telaEtiquetas() {
       el("div", { class: "lista" }, lista.map((p) => el("label", { class: "linha-pedido" },
         el("input", { type: "checkbox", checked: marcados.has(p.id), onchange: (e) => { if (e.target.checked) marcados.add(p.id); else marcados.delete(p.id); contar(); } }),
         el("span", { class: "quem" }, el("strong", {}, `${p.numero}: ${p.cliente.nome}`), el("span", { class: "mini" }, `${data(p.criado_em)}. ${endereco(p.endereco).replaceAll("\n", ", ")}`)),
-        el("span", { class: `st ${p.situacao}` }, p.situacao === "pago" ? "Falta produzir" : p.envio?.estado === "pronta" ? "Com etiqueta" : autorizada(p.nota) ? "Com nota" : "Pronto")))),
+        el("span", { class: `st ${p.situacao}` }, ["pago", "producao"].includes(p.situacao) ? "Falta produzir" : p.envio?.estado === "pronta" ? "Com etiqueta" : autorizada(p.nota) ? "Com nota" : "Pronto")))),
       el("div", { class: "filtros-lista pe-etiquetas" }, escolha("Papel", Object.entries(FORMATOS), formatoAtual(), { onchange: (e) => localStorage.setItem(CHAVE, e.target.value) }), imprimir))
       : vazio("Nenhuma etiqueta para imprimir", "Quando um pedido for marcado como pago, ele aparece aqui.", link("Ver pedidos", "#pedidos")),
     el("p", { class: "mini nota" }, "No papel de 10 × 15 cm sai a etiqueta de envio comprada no pedido e, em seguida, a da nota fiscal. Pedido sem etiqueta comprada sai só com o endereço."));

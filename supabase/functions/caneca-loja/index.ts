@@ -7,7 +7,7 @@ import { erroNasRespostas, montarPersonalizacao, normalizarCampos } from "../../
 import { ajustarQtd } from "../../../loja/carrinho.js";
 import { dataValida } from "../../../loja/datas.js";
 import { MAX_MENSAGEM, calcular, codigoDeCupom } from "../../../loja/ofertas.js";
-import { MAX_ARTES, conferirDados, digitos, lojaNoRodape } from "../../../loja/pedido.js";
+import { MAX_ARTES, conferirDados, digitos, lojaNoRodape, paraCliente } from "../../../loja/pedido.js";
 import { autorizada } from "../../../loja/nota.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, guardarArte, linksDasArtes, sortear, texto } from "../_comum/base.ts";
 import { acoesDaConta } from "../_comum/conta.ts";
@@ -352,8 +352,8 @@ async function acompanhar(pedido: Record<string, unknown>) {
   return {
     avaliadas, datas, extras, pagar, pix, emAnalise, cartao: pix ? chaveDoCartao() : "",
     nota: autorizada(p.nota) && p.nota.arquivos === true,
-    numero: p.numero, situacao: p.situacao, total: p.total, frete: p.frete, rastreio: p.rastreio,
-    historico: p.historico.map(({ situacao, em }: { situacao: string; em: string }) => ({ situacao, em })),
+    numero: p.numero, situacao: paraCliente(p.situacao), total: p.total, frete: p.frete, rastreio: p.rastreio,
+    historico: p.historico.filter(({ situacao }: { situacao: string }) => paraCliente(situacao) === situacao).map(({ situacao, em }: { situacao: string; em: string }) => ({ situacao, em })),
     nome: p.cliente.nome.split(" ")[0], destino: `${p.endereco.cidade}, ${p.endereco.uf}`,
     itens: p.itens.map((i: { modelo: string; titulo: string; resumo: string[]; qtd: number; foto: string; arte: string }) => ({ modelo: i.modelo, titulo: i.titulo, resumo: i.resumo, qtd: i.qtd, imagem: links[i.foto || i.arte] ?? null })),
   };

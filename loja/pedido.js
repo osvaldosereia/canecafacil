@@ -2,13 +2,19 @@
 
 export const SITUACOES = {
   novo: { cliente: "Pedido recebido", equipe: "Aguardando pagamento", acao: "Marcar como pago" },
-  pago: { cliente: "Pagamento aprovado", equipe: "Imprimir", acao: "Marcar como produzido" },
-  produzido: { cliente: "Caneca pronta", equipe: "Enviar", acao: "Marcar como enviado" },
+  pago: { cliente: "Pagamento aprovado", equipe: "Produzir", acao: "Passar para produção" },
+  producao: { cliente: "Em produção", equipe: "Em produção", acao: "Marcar como pronto" },
+  produzido: { cliente: "Caneca pronta", equipe: "Embalar", acao: "Marcar como embalado" },
+  embalado: { cliente: "Caneca pronta", equipe: "Despachar", acao: "Marcar como enviado", interna: true }, // o cliente continua vendo "Caneca pronta"
   enviado: { cliente: "Enviado", equipe: "Enviado", acao: "Marcar como entregue" },
   entregue: { cliente: "Entregue", equipe: "Entregue" },
   cancelado: { cliente: "Cancelado", equipe: "Cancelado" },
 };
-export const ETAPAS = ["novo", "pago", "produzido", "enviado", "entregue"];
+export const ETAPAS = ["novo", "pago", "producao", "produzido", "embalado", "enviado", "entregue"];
+/** Pagos que ainda não saíram: é o trabalho da oficina. */
+export const NA_OFICINA = ["pago", "producao", "produzido", "embalado"];
+/** O que o cliente vê: as etapas só da equipe não aparecem para ele. */
+export const paraCliente = (situacao) => (SITUACOES[situacao]?.interna ? "produzido" : situacao);
 export const proxima = (situacao) => ETAPAS[ETAPAS.indexOf(situacao) + 1] && situacao !== "cancelado" ? ETAPAS[ETAPAS.indexOf(situacao) + 1] : null;
 
 export const UFS = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
@@ -51,8 +57,34 @@ export function conferirDados(d = {}) {
 }
 
 // ---------- gestão ----------
-const PAGAS = new Set(["pago", "produzido", "enviado", "entregue"]);
+const PAGAS = new Set([...NA_OFICINA, "enviado", "entregue"]);
 const valor = (p) => p.total + (p.frete || 0);
+
+/** "até 5 dias úteis" vira 5; "3 a 5 dias" também. Sem número, null. */
+export const diasDoPrazo = (escrito) => { const n = String(escrito ?? "").match(/\d+/g); return n ? Number(n.at(-1)) : null; };
+
+// só os feriados nacionais de data fixa: na dúvida, o prazo aperta em vez de folgar
+const FERIADOS = new Set(["1-1", "4-21", "5-1", "9-7", "10-12", "11-2", "11-15", "11-20", "12-25"]);
+const util = (d) => d.getDay() % 6 !== 0 && !FERIADOS.has(`${d.getMonth() + 1}-${d.getDate()}`);
+const meiaNoite = (quando) => { const d = new Date(quando); d.setHours(0, 0, 0, 0); return d; };
+const somarDia = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+export const pagoEm = (p) => p.historico?.find((h) => h.situacao === "pago")?.em ?? p.criado_em;
+
+/** Dias úteis que restam para o pedido ficar dentro do prazo; negativo é atraso. null: não se aplica. */
+export function diasQueFaltam(p, prazo, agora = new Date()) {
+  if (prazo === null || !NA_OFICINA.includes(p.situacao)) return null;
+  let limite = meiaNoite(pagoEm(p));
+  for (let n = prazo; n > 0;) { limite = somarDia(limite, 1); if (util(limite)) n--; }
+  const hoje = meiaNoite(agora);
+  let faltam = 0;
+  for (let d = hoje; d < limite;) { d = somarDia(d, 1); if (util(d)) faltam++; }
+  for (let d = limite; d < hoje;) { d = somarDia(d, 1); if (util(d)) faltam--; }
+  return faltam || (hoje > limite ? -1 : 0); // passou do prazo num fim de semana: já é atraso
+}
+export const prazoEscrito = (n) => (n < 0 ? `Atrasado ${-n} ${n === -1 ? "dia útil" : "dias úteis"}` : n === 0 ? "Vence hoje" : n === 1 ? "Falta 1 dia útil" : `Faltam ${n} dias úteis`);
+
+/** Canecas a refazer que ainda não ficaram prontas, com a posição de cada uma na lista do pedido. */
+export const aRefazer = (p) => (p.refazer ?? []).map((r, i) => ({ ...r, i })).filter((r) => !r.feita_em);
 
 /** Clientes tirados dos pedidos (do mais novo para o mais antigo), um por CPF, com os dados da última compra. */
 export function juntarClientes(pedidos) {

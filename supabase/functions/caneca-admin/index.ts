@@ -1,7 +1,7 @@
 // Admin do Caneca Fácil: login da equipe e pedidos. A equipe é só deste sistema (não usa o auth do Supabase).
 
 import { normalizarCupom, normalizarVendas } from "../../../loja/ofertas.js";
-import { SITUACOES, conferirDados, normalizarLoja } from "../../../loja/pedido.js";
+import { SITUACOES, aRefazer, conferirDados, diasDoPrazo, normalizarLoja } from "../../../loja/pedido.js";
 import { MAX_IDEIAS, MAX_POR_IDEIA, andamento, normalizarDetalhes, normalizarOpcoes, orientacoesDe } from "../../../site/lib/robo.js";
 import { normalizarCampos, normalizarTags } from "../../../site/lib/modelo.js";
 import { normalizarVitrine, precoValido } from "../../../site/lib/vitrine.js";
@@ -135,7 +135,7 @@ async function comLinks(linhas: Linha[]) {
 async function listar() {
   // sem os links das artes, que são muitos e vencem: eles vêm quando o pedido é aberto
   const pedidos = (await bancoTudo("caneca_facil_pedidos?select=*&order=criado_em.desc,id")).map((p: Linha) => ({ ...p, itens: p.itens.map((i) => ({ ...i, arte: null, foto: null })) }));
-  return { pedidos, emailLigado: emailLigado() };
+  return { pedidos, emailLigado: emailLigado(), prazo: diasDoPrazo((await lerAjustes()).vendas.prazo) };
 }
 
 const idDoPedido = (v: unknown) => {
@@ -186,6 +186,8 @@ async function mudar(pedido: Pedido, pessoa: Pessoa) {
     if (!Object.hasOwn(SITUACOES, String(pedido.situacao))) throw new Erro(400, "Situação inválida.");
     mudancas.situacao = pedido.situacao;
     mudancas.historico = [...atual.historico, { situacao: pedido.situacao, em: new Date().toISOString(), por: pessoa.nome }];
+    // produção terminada: o que era para refazer também ficou pronto
+    if (atual.situacao === "producao" && pedido.situacao === "produzido") mudancas.refazer = (atual.refazer ?? []).map((r: { feita_em?: string }) => ({ ...r, feita_em: r.feita_em ?? new Date().toISOString() }));
   }
   if (!Object.keys(mudancas).length) return { pedido: (await comLinks([atual]))[0] };
   // só muda se ninguém mudou a situação enquanto isso
@@ -195,6 +197,24 @@ async function mudar(pedido: Pedido, pessoa: Pessoa) {
   const novidade = mudancas.situacao || (atual.situacao === "enviado" && linhas[0].rastreio && linhas[0].rastreio !== atual.rastreio);
   const email = novidade && pedido.avisar === true ? await avisarCliente(linhas[0]) : null;
   return { pedido: (await comLinks(linhas))[0], email };
+}
+
+/** Caneca que saiu com defeito: volta para a produção sem mexer no resto do pedido. Com `feita`, fecha a que ficou pronta. */
+async function refazer(p: PedidoComNota, pedido: Pedido, pessoa: Pessoa) {
+  const linha = p as PedidoComNota & { itens: Item[]; refazer?: Array<Record<string, unknown>> };
+  const lista = linha.refazer ?? [];
+  let nova;
+  if (pedido.feita !== undefined) {
+    if (!aRefazer(linha).some((r: { i: number }) => r.i === pedido.feita)) throw new Erro(409, "Essa caneca já foi refeita. Atualize a página.");
+    nova = lista.map((r, i) => (i === pedido.feita ? { ...r, feita_em: new Date().toISOString() } : r));
+  } else {
+    const qtd = Number(pedido.qtd), item = Number.isInteger(pedido.item) ? linha.itens[pedido.item as number] : null;
+    if (["novo", "pago", "cancelado"].includes(p.situacao)) throw new Erro(400, "Só dá para refazer caneca que já entrou em produção.");
+    if (!item || !Number.isInteger(qtd) || qtd < 1 || qtd > item.qtd) throw new Erro(400, "Confira quantas canecas precisam ser refeitas.");
+    if (lista.length >= 30) throw new Erro(400, "Este pedido já tem refações demais.");
+    nova = [...lista, { item: pedido.item, qtd, motivo: texto(pedido.motivo, 200), em: new Date().toISOString(), por: pessoa.nome }];
+  }
+  return (await banco(`caneca_facil_pedidos?id=eq.${p.id}`, { refazer: nova }, "PATCH"))[0];
 }
 
 // ---------- robô que cria artes ----------
@@ -539,6 +559,7 @@ atender({
   pedidos: comLogin(listar),
   pedido: comLogin(abrirPedido),
   mudar: comLogin(mudar),
+  refazer: noPedido(refazer),
   pedido_excluir: soDono(excluirPedido),
   produtos: comLogin(produtos),
   produtos_mudar: comLogin(async (pedido, pessoa) => editarProdutos(pedido, pessoa)),

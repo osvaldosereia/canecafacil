@@ -39,5 +39,5 @@ test("conta: só entra com o código do e-mail, e só mexe nos próprios pedidos
   await conta.conta_endereco({ sessao, id: pedidos[0].id, endereco: { rua: "Nova", numero: "2", bairro: "C", cep: "01310100" } });
   assert.deepEqual([pedidos[0].endereco.rua, pedidos[0].endereco.cep], ["Nova", "78005000"]);
   pedidos[0].situacao = "enviado";
-  await assert.rejects(conta.conta_endereco({ sessao, id: pedidos[0].id, endereco: { rua: "R", numero: "3", bairro: "C" } }), /já foi enviado/);
+  await assert.rejects(conta.conta_endereco({ sessao, id: pedidos[0].id, endereco: { rua: "R", numero: "3", bairro: "C" } }), /já foi embalado/);
 });

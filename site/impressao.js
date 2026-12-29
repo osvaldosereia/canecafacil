@@ -121,6 +121,45 @@ async function imprimirFolha(blob, papel) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** Imprime várias artes de uma vez, já no tamanho e com o espelhamento de sempre. lista: [{ carregar, medidas, copias }]. Devolve quantas folhas saíram. */
+export async function imprimirLote(lista, { papel, espelhar }) {
+  const grupos = new Map(); // artes do mesmo tamanho dividem a folha
+  for (const a of lista) {
+    const chave = `${a.medidas.largura}x${a.medidas.altura}`;
+    if (!grupos.has(chave)) grupos.set(chave, []);
+    grupos.get(chave).push(...Array(a.copias).fill(a));
+  }
+  const folhas = [];
+  for (const artes of grupos.values()) {
+    const { cabe, maximo } = planoFolha(papel, artes[0].medidas);
+    if (!cabe) throw new Error("Uma das artes é maior que o papel. Mude o papel em Medidas e categorias.");
+    for (let i = 0; i < artes.length; i += maximo) folhas.push(artes.slice(i, i + maximo));
+  }
+  const prontas = new Map(); // folhas iguais são desenhadas uma vez só
+  const urls = [];
+  for (const folha of folhas) {
+    const chave = folha.map((a) => lista.indexOf(a)).join();
+    if (!prontas.has(chave)) {
+      const canvas = montarFolha(await Promise.all(folha.map(bitmap)), { papel, arte: folha[0].medidas, espelhar }, DPI);
+      prontas.set(chave, URL.createObjectURL(await canvasParaPng(canvas)));
+      canvas.width = canvas.height = 0; // devolve a memória antes da próxima
+    }
+    urls.push(prontas.get(chave));
+  }
+  const estilo = document.createElement("style");
+  estilo.textContent = `@page { size: ${papel.largura}mm ${papel.altura}mm; margin: 0; } .folha-impressao img { break-after: page; } .folha-impressao img:last-child { break-after: auto; }`;
+  $("#folha-impressao").replaceChildren(estilo, ...urls.map((url) => {
+    const img = document.createElement("img");
+    img.src = url;
+    img.style.cssText = `width:${papel.largura}mm;height:${papel.altura}mm`;
+    return img;
+  }));
+  await Promise.all([...document.querySelectorAll("#folha-impressao img")].map((i) => i.decode()));
+  window.print();
+  setTimeout(() => prontas.forEach((url) => URL.revokeObjectURL(url)), 60_000);
+  return folhas.length;
+}
+
 export async function imprimirTeste(config) {
   await imprimirFolha(await canvasParaPng(montarFolhaTeste(config, DPI)), config.papel);
 }

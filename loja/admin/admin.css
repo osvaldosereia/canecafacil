@@ -44,11 +44,13 @@ div.lista, section.lista { list-style: none; margin: .4rem 0 0; } .cartao.lista 
 .ped-topo { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; }
 .ped-topo h2 { margin-right: auto; }
 .st { border-radius: 99px; padding: .15rem .7rem; font-size: .875rem; font-weight: 600; background: #fdeeb5; }
-.st.pago, .st.produzido { background: #dbeafe; } .st.enviado, .st.entregue { background: #dcfce7; } .st.cancelado { background: #e5e7eb; }
+.prazo { display: inline-block; margin: .2rem .4rem 0 0; font-size: .8125rem; font-weight: 600; color: var(--suave); } .prazo.perto { color: #92400e; } .prazo.atrasado { color: #b42318; } main .falha { color: #b42318; margin-top: .75rem; }
+.st.pago, .st.producao, .st.produzido, .st.embalado { background: #dbeafe; } .st.enviado, .st.entregue { background: #dcfce7; } .st.cancelado { background: #e5e7eb; }
 .ped-item { display: grid; grid-template-columns: 210px 1fr auto; gap: 1rem; align-items: center; border-top: 1px solid var(--linha); padding-top: 1rem; }
 .ped-item img { width: 100%; border-radius: var(--raio-p); border: 1px solid var(--linha); display: block; }
 .ped-item p, .ped dd { overflow-wrap: anywhere; }
 .ped-item .botoes { margin: 0; }
+@media (min-width: 901px) { .ped-item { grid-template-columns: 210px minmax(0, 1fr); } .ped-item > .botoes { grid-column: 2; } .ped-item > a { grid-row: span 2; } }
 .ped dl { display: grid; grid-template-columns: auto 1fr; gap: .3rem 1rem; margin: .8rem 0 0; } .ped dt { color: var(--suave); } .ped dd { margin: 0; }
 .ped summary { cursor: pointer; font-weight: 600; min-height: var(--toque); align-content: center; }
 .ped-pe { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; border-top: 1px solid var(--linha); padding-top: 1rem; }
@@ -99,3 +101,10 @@ details.cartao { margin-top: .75rem; } details.cartao > summary { cursor: pointe
 /* nota e envio, no pedido */
 .passo { border-top: 1px solid var(--linha); padding: .9rem 0; } .passo:first-of-type { border-top: 0; padding-top: .3rem; } .passo h3 { margin: 0 0 .2rem !important; } .passo .botoes { margin-top: .6rem; } .falha { color: #b42318; margin: .3rem 0 0; } form + h3 { margin-top: 1.5rem; }
 .opcoes-envio { display: grid; margin: .6rem 0; } .opcoes-envio label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .75rem; align-items: center; min-height: var(--toque); border-top: 1px solid var(--linha); padding: .5rem 0; cursor: pointer; }
+/* etapas da produção: marcar vários e agir de uma vez */
+.dica-etapa { margin-bottom: .75rem; } .barra-lote { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 3; background: var(--fundo, #f3f4f6); padding: .5rem 0; margin-bottom: .5rem; } .barra-lote .botoes, .barra-lote .marcar { margin: 0; }
+.pedido-rapido.com-marca { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; align-items: center; border-top: 1px solid var(--linha); } .com-marca > .linha-pedido { border: 0; } .com-marca > input, .barra-lote input { width: 22px; height: 22px; margin: 0; } .aos-poucos > .pedido-rapido:first-child { border-top: 0; }
+@media (min-width: 901px) { .pedido-rapido.com-marca { grid-template-columns: auto minmax(0, 1fr) 11.5rem; } }
+.lista > section + section { margin-top: 1rem; } .cartao.lista + .cartao.lista { margin-top: 1rem; }
+.entrega + .entrega { border-top: 1px solid var(--linha); } .entrega .pedido-rapido { border-top: 0; } .entrega > .mini, .entrega > .botoes { margin: 0 0 .75rem 34px; }
+.refazer { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; align-items: center; background: #fef3f2; border-radius: 10px; padding: .7rem .9rem; margin-top: .75rem; } .refazer p { margin: 0; display: grid; }
