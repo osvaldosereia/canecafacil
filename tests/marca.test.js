@@ -76,5 +76,8 @@ test("acha o vazio no meio da arte para o nome, e avisa quando não tem", () => 
   assert.deepEqual(caixa, { x: 40, y: 40, w: 320, h: 224 });
   assert.ok(meio.w > 0.6 && meio.w < 0.7 && meio.h > 0.55 && Math.abs(meio.x + meio.w / 2 - 0.5) < 0.03, JSON.stringify(meio));
   assert.equal(lerVazio(papel((x, y) => y > 120)).meio, null); // paisagem cheia: o texto vai por cima
-  assert.deepEqual(lerVazio(papel(() => false)), { caixa: null, meio: null });
+  assert.deepEqual(lerVazio(papel(() => false)), { caixa: null, meio: null, alto: null });
+  // desenho só nos cantos: a logo com os dados usa a altura toda, e a frase, a largura
+  const cruz = lerVazio(papel((x, y) => (x < 100 || x >= 300) && (y < 80 || y >= 224)));
+  assert.ok(cruz.alto.h > 0.9 && cruz.meio.h < 0.6 && cruz.meio.w > 0.9, JSON.stringify(cruz));
 });

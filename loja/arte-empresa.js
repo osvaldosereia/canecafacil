@@ -262,7 +262,7 @@ function empilhar(blocos, cx, topo, altura) {
 const CELULA = 8; // pixels
 /**
  * Onde há desenho numa arte de fundo branco: `caixa` em pixels e `meio`, o maior vazio no centro da caixa (em fração dela),
- * ou null se o desenho não deixa lugar para o nome no meio.
+ * ou null se o desenho não deixa lugar para o nome no meio. `alto`: o mesmo, de forma mais quadrada, para a logo com os dados embaixo.
  */
 export function lerVazio({ data, width: w, height: h }) {
   const cw = Math.ceil(w / CELULA), ch = Math.ceil(h / CELULA), tinta = new Uint8Array(cw * ch);
@@ -273,34 +273,38 @@ export function lerVazio({ data, width: w, height: h }) {
   const tem = (x, y) => tinta[y * cw + x] > 2; // um pontinho solto não conta
   let x0 = cw, y0 = ch, x1 = -1, y1 = -1;
   for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) if (tem(x, y)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = y; }
-  if (x1 < 0) return { caixa: null, meio: null };
+  if (x1 < 0) return { caixa: null, meio: null, alto: null };
   const L = x1 - x0 + 1, A = y1 - y0 + 1, centro = x0 + (L >> 1);
   const metade = Array.from({ length: A }, (_, i) => { let n = 0; while (centro - n >= x0 && centro + n <= x1 && !tem(centro - n, y0 + i) && !tem(centro + n, y0 + i)) n++; return n; });
-  let meio = null, nota = 0;
-  for (let a = 0; a < A; a++) for (let b = a; b < A && metade[b]; b++) {
-    // o texto fica no centro: em cima e embaixo o desenho pode entrar um pouco nos cantos
-    const lh = b - a + 1, beira = Math.floor(lh / 4);
-    let lado = Infinity;
-    for (let i = a; i <= b; i++) lado = Math.min(lado, i < a + beira || i > b - beira ? metade[i] / 0.72 : metade[i]);
-    lado = Math.floor(lado);
-    if (!lado) continue;
-    const lw = 2 * lado - 1, vale = Math.min(lw, lh * 2.4) + (lw + lh) / 10; // nome e frase juntos: mais largos que altos
-    if (vale > nota) { nota = vale; meio = { x: (centro - lado + 1 - x0) / L, y: a / A, w: lw / L, h: lh / A }; }
-  }
-  const miolo = meio && meio.y + meio.h / 2;
+  const maior = (forma) => {
+    let meio = null, nota = 0;
+    for (let a = 0; a < A; a++) for (let b = a; b < A && metade[b]; b++) {
+      // o texto fica no centro: em cima e embaixo o desenho pode entrar um pouco nos cantos
+      const lh = b - a + 1, beira = Math.floor(lh / 4);
+      let lado = Infinity;
+      for (let i = a; i <= b; i++) lado = Math.min(lado, i < a + beira || i > b - beira ? metade[i] / 0.72 : metade[i]);
+      lado = Math.floor(lado);
+      if (!lado) continue;
+      const lw = 2 * lado - 1, vale = Math.min(lw, lh * forma) + (lw + lh) / 10;
+      if (vale > nota) { nota = vale; meio = { x: (centro - lado + 1 - x0) / L, y: a / A, w: lw / L, h: lh / A }; }
+    }
+    const miolo = meio && meio.y + meio.h / 2;
+    return meio && meio.w >= 0.42 && meio.h >= 0.26 && miolo > 0.3 && miolo < 0.7 ? meio : null;
+  };
   return {
     caixa: { x: x0 * CELULA, y: y0 * CELULA, w: Math.min(w - x0 * CELULA, L * CELULA), h: Math.min(h - y0 * CELULA, A * CELULA) },
-    meio: meio && meio.w >= 0.42 && meio.h >= 0.26 && miolo > 0.3 && miolo < 0.7 ? meio : null,
+    meio: maior(2.4), // nome e frase são mais largos que altos
+    alto: maior(1),
   };
 }
 
 /** Prepara a arte que chegou, já com o fundo clareado: sem as sobras brancas em volta, com o lugar do nome e a cor mais forte. */
 export function prepararArte(canvas) {
-  const dados = canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height), { caixa, meio } = lerVazio(dados);
+  const dados = canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height), { caixa, meio, alto } = lerVazio(dados);
   if (!caixa) throw new Error("Esta arte veio vazia. Escolha outra.");
   const imagem = tela(caixa.w, caixa.h);
   imagem.getContext("2d").drawImage(canvas, -caixa.x, -caixa.y);
-  return { imagem, meio, cor: corDaLogo(dados, 130) ?? corDaLogo(dados) }; // a cor mais viva fica melhor na letra
+  return { imagem, meio, alto, cor: corDaLogo(dados, 130) ?? corDaLogo(dados) }; // a cor mais viva fica melhor na letra
 }
 
 /** Escreve o nome (ou a frase) no lugar dele: { x, y, w, h, letra, letra2, cor, cor2, frase }. É a mesma conta na loja e na impressão. */
@@ -339,7 +343,7 @@ function porArte(ctx, arte, cx, acima = 0) {
 
 /** A logo e os dados, no lugar que o desenho deixou. Se não couber folgado, tudo diminui junto. */
 function ladoDaMarca(ctx, d, logo, arte, cx, avisos) {
-  let lugar = porArte(ctx, arte, cx);
+  let lugar = porArte(ctx, arte && { ...arte, meio: arte.alto }, cx);
   if (!lugar) { // o desenho invadiu o meio: abre um espaço branco para a logo não ficar por cima dele
     lugar = { x: cx - 34, y: ESPACO.y + ESPACO.h / 2 - 27, w: 68, h: 54, meio: true };
     ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.roundRect(lugar.x, lugar.y, lugar.w, lugar.h, 6); ctx.fill();
