@@ -64,8 +64,6 @@ export function telaMarca(a, ajuda) {
     folha.replaceChildren(pronta.canvas, marcado, vazio);
     t.avisos.replaceChildren(...pronta.avisos.map((x) => el("li", {}, x)));
     vazio.hidden = d.lado2 === "repetir" || Boolean(d[d.lado2]?.arteId);
-    reguas[1].hidden = !lugares.length;
-    reguas[2].hidden = !vazio.hidden;
     vazio.textContent = d.lado2 ? "Preencha e toque em “Gerar a arte”" : "Escolha o que vai deste lado";
     for (const [campo, barra] of Object.entries(barras)) barra.atualizar(lugares.find((l) => l.campo === campo));
     abas[2].querySelector("small").textContent = LADO_2[d.lado2]?.[0] ?? "Escolha a arte";
@@ -143,8 +141,7 @@ export function telaMarca(a, ajuda) {
   const comLogo = el("div", { class: "campos", hidden: d.modo !== "logo" }, daEmpresa.caixa, tamanho);
   const direito = ladoDireito({ d, mudar, virar, vale });
   /** O tamanho da arte inteira de um lado. */
-  const regua = (lado) => el("label", { class: "regua", hidden: true }, el("span", {}, "Tamanho da arte deste lado"), el("input", { type: "range", min: ESCALA.menor, max: ESCALA.maior, step: 5, value: d.escala[lado], oninput: (e) => { virar(lado); mudar({ escala: { ...d.escala, [lado]: Number(e.target.value) } }); } }));
-  const reguas = { 1: regua(1), 2: regua(2) };
+  const regua = (lado) => el("label", { class: "regua" }, el("span", {}, "Tamanho da arte deste lado"), el("input", { type: "range", min: ESCALA.menor, max: ESCALA.maior, step: 5, value: d.escala[lado], oninput: (e) => { virar(lado); mudar({ escala: { ...d.escala, [lado]: Number(e.target.value) } }); } }));
   Object.assign(campos, direito.campos);
 
   // área
@@ -218,7 +215,7 @@ export function telaMarca(a, ajuda) {
   t.sozinha = ajuda.botaoGirarSozinha(a);
   t.sozinha.hidden = true;
   const contato = loja.contato?.telefone?.replace(/^55(?=\d{10,11}$)/, "");
-  paineis[1].append(reguas[1],
+  paineis[1].append(regua(1),
     opcoes("", "modo", { logo: "Tenho a logo", nome: "Ainda não tenho" }, d.modo, (modo) => { comLogo.hidden = modo !== "logo"; mudar({ modo }); }), comLogo,
     el("div", { class: "campo" }, el("h2", {}, "Textos embaixo da logo"), el("small", {}, "Escreva só o que quiser. Cada linha tem a sua letra, tamanho e cor. Toque em uma linha na caneca para mexer nela.")),
     campo("nome", "Nome da empresa ou o seu (opcional, se já está na logo)", { maxlength: 50, placeholder: "Ex.: Clínica Bem Cuidar", autocomplete: "organization" }),
@@ -228,7 +225,7 @@ export function telaMarca(a, ajuda) {
     campo("instagram", "Instagram (opcional)", { maxlength: 40, autocapitalize: "none", placeholder: "@suaempresa" }),
     el("label", {}, "Qual é a sua área?", el("small", {}, "Ajuda nas sugestões."), escolherArea), aviso,
     el("button", { type: "button", class: "escuro", onclick: () => abrirLado(2, true) }, "Continuar: escolher o lado direito"));
-  paineis[2].append(reguas[2], direito.caixa);
+  paineis[2].append(regua(2), direito.caixa);
   $("#personalizar").replaceChildren(
     el("a", { class: "volta", href: "#modelos" }, "Voltar às canecas"),
     el("div", { class: "prod marca" },
