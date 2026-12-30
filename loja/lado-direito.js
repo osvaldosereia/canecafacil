@@ -57,7 +57,7 @@ export function ladoDireito({ d, ...daTela }) {
     soNome: () => {
       reescrever("soNome", "nome");
       return [escrito("soNome", "nome", "Nome do cliente ou colaborador", { maxlength: 30, placeholder: "Ex.: Ana Paula" }),
-        escolha("soNome", "enfeite", "Decoração", ENFEITES, { classe: "com-figura", figura: (v) => el("img", { src: `img/enfeites/${v}.webp`, alt: "", width: 200, height: 151, loading: "lazy", decoding: "async" }) }),
+        escolha("soNome", "enfeite", "Decoração", ENFEITES, { classe: "com-figura", figura: (v) => el("img", { src: `img/enfeites/${v}.webp`, alt: "", width: 264, height: 200, loading: "lazy", decoding: "async" }) }),
         criador("soNome", () => { const { nome, enfeite } = d.soNome; return !nome.trim() ? { campo: campos.soNome_nome, erro: "Escreva o nome." } : !enfeite ? { campo: campos.soNome_enfeite, erro: "Escolha a decoração." } : { corpo: { nome, enfeite } }; })];
     },
     pessoa: () => {

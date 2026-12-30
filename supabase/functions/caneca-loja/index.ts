@@ -189,7 +189,7 @@ async function criarArteDeEmpresa(pedido: Record<string, unknown>, req: Request)
     const id = crypto.randomUUID();
     await guardarPublico(arquivoDaArte(id), Uint8Array.from(atob(imagem), (c) => c.charCodeAt(0)));
     await banco("caneca_facil_empresas_artes", { id, tipo: p.tipo, chave: null, traco: resposta?.traco ?? p.enfeite });
-    return { arte: { id, escrito: escrito[0] ?? "", frases: resposta && !p.frase ? resposta.frases : [], aviso: certo ? resposta?.aviso ?? "" : "Confira as letras: pode ter saído algum erro. Se precisar, gere outra arte." } };
+    return { arte: { id, escrito: escrito[0] ?? "", frases: resposta && p.tipo === "frase" && !p.frase ? resposta.frases : [], aviso: certo ? resposta?.aviso ?? "" : "Confira as letras: pode ter saído algum erro. Se precisar, gere outra arte." } };
   } catch (erro) {
     await contar(limites, -1).catch(() => {});
     throw erro;

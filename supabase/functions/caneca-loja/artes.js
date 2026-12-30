@@ -30,7 +30,7 @@ export const TRACOS = {
   quadrinhos: "polished modern comic-book illustration: confident black ink outlines of varying weight, vivid flat colors with crisp cel shading and a few halftone dots, expressive face and lively pose; one single drawing, with NO panels, NO speech balloons and NO sound-effect words",
   pintura: "refined digital painting with natural proportions, soft studio light, delicate visible brushwork and rich realistic color",
 };
-const REALISTA = "photorealistic: it looks like a real professional photograph, with natural skin texture, true proportions, soft flattering studio light and sharp focus. NOT a drawing, NOT a painting, NOT 3D, no outlines, no plastic skin. The person and the objects are cut out and stand free on the light background, and the lower part ends in a soft, elegant fade or in a few light brush shapes";
+const REALISTA = "photorealistic. The person and every object must be indistinguishable from a real photograph taken with a full-frame camera and an 85 mm lens: real skin with pores and fine lines, individual hair strands, real fabric with creases, natural eyes, true proportions, soft daylight from a window. Even if Image 1 is stylized, the result is a photograph. NOT a drawing, NOT a digital painting, NOT 3D, no outlines, no brush strokes, no smooth plastic skin. The photographed person and objects are cut out and stand free on the plain white background, with a few discreet flat color shapes behind; only the lettering is graphic design";
 
 /** A decoração do nome, em ENFEITES. */
 const DECORACAO = {
@@ -84,7 +84,7 @@ function letreiro(tipo, [grande, pequeno]) {
       imagem: "Letter it large and integrated with the drawing, in a typeface that suits the subject.",
     }[tipo] ?? "Letter it large and beautiful, integrated with the drawing, above or below the subject, in a typeface that suits the mood. It never covers a face.",
     pequeno && `In much smaller letters, right below it, also write exactly ${aspas(pequeno)}, spelled ${soletrado(pequeno)}.`,
-    "Every letter is complete, solid, dark or strongly colored, with high contrast and nothing crossing it. The text appears only ONCE, and there is no other word, letter, number, signature or fake lettering anywhere, not even on clothes, badges, buildings, books, screens or objects.",
+    "Every letter is complete, solid, dark or strongly colored, with high contrast and nothing crossing it; the drawing opens space for the letters by itself, with no blurred white glow or fog behind them. The text appears only ONCE, and there is no other word, letter, number, signature or fake lettering anywhere, not even on clothes, badges, buildings, books, screens or objects.",
   ].filter(Boolean).join(" ");
 }
 /** O pedido de imagem. `p`: o que `lerPedidoDeArte` devolve; `a`: o que `lerResposta` devolve. */
@@ -127,7 +127,7 @@ const PEDIDOS = {
     p.frase ? `A frase do cliente é ${aspas(p.frase)}. Não mude a frase; deixe “frases” vazio.` : [
       `O cliente quer uma frase${{ outro: ` sobre este tema: ${aspas(p.tema)}`, famosa: " famosa, bonita e que combine com uma empresa" }[p.assunto] ?? ` sobre ${ASSUNTO[p.assunto]}`}.${p.area && p.assunto !== "outro" ? ` A empresa é da área ${aspas(p.area)}: use isso só se ajudar.` : ""} Escolha 4 frases em português, a melhor primeiro. A primeira vai na caneca, e as outras o cliente pode escolher depois.`,
       pesquisa(p) ? `PESQUISE na internet: podem ser frases famosas, provérbios ou ditados. Só ponha o autor se a pesquisa confirmou, em fonte confiável, que a frase é dele, e com as palavras certas: muita frase corre na internet com autor errado. Use só autor já falecido. Nada de letra de música, slogan ou frase de filme.${p.assunto === "famosa" ? "" : " Ao menos 2 das 4 são frases novas, sem autor."}`
-        : "São frases novas, sem autor, curtas, naturais e sem clichê, do jeito que um bom redator brasileiro escreveria.",
+        : "São frases novas, sem autor, de 3 a 8 palavras, concretas, calorosas e com ritmo, sem clichê nem jeito de texto de empresa, como um bom redator brasileiro escreveria numa caneca que dá vontade de ter.",
       p.evitar.length && `Estas ele já viu, não repita: ${p.evitar.map(aspas).join(", ")}.`,
     ].filter(Boolean).join("\n"),
     "Analise o tema e o sentimento da frase (a primeira, se forem quatro) e crie uma ilustração elegante que diga a mesma coisa sem óbvio demais: elementos, cores e clima que combinem com ela.",
