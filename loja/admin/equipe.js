@@ -1,7 +1,32 @@
-// Quem tem acesso ao admin.
+// Quem tem acesso ao admin, e a própria senha.
 
 import { aviso, el } from "./ui.js";
-import { campo, comBotao, mostrar, pedir, uso } from "./base.js";
+import { campo, comBotao, guardarSessao, mostrar, pedir, uso } from "./base.js";
+
+export function telaSenha() {
+  const erro = el("p", { class: "erro", role: "alert", hidden: true });
+  const acao = el("button", { class: "primario", type: "submit" }, "Trocar a senha");
+  const novo = (rotulo, name) => campo(rotulo, { name, type: "password", minlength: 8, maxlength: 200, autocomplete: "new-password" });
+  const enviar = async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget, { atual, nova, outra } = Object.fromEntries(new FormData(form));
+    erro.hidden = true;
+    acao.disabled = true;
+    try {
+      if (nova !== outra) throw new Error("As duas senhas novas estão diferentes.");
+      const r = await pedir({ acao: "trocar_senha", atual, nova });
+      guardarSessao(r.sessao);
+      form.reset();
+      aviso("Senha trocada.");
+    } catch (falha) { erro.textContent = falha.message; erro.hidden = false; } finally { acao.disabled = false; }
+  };
+  mostrar("senha", "Minha senha", el("div", { class: "cabeca" }, el("h1", {}, "Minha senha")),
+    el("form", { class: "cartao porta", onsubmit: enviar },
+      el("p", { class: "mini" }, `${uso.pessoa.email}. Os outros aparelhos saem e este continua. Se esquecer a senha, peça um link novo ao dono da loja.`),
+      el("input", { type: "email", value: uso.pessoa.email, autocomplete: "username", hidden: true, readonly: true }),
+      campo("Senha atual", { name: "atual", type: "password", autocomplete: "current-password" }),
+      novo("Senha nova, com 8 caracteres ou mais", "nova"), novo("Repita a senha nova", "outra"), erro, acao));
+}
 
 export async function telaEquipe(convite) {
   const { equipe } = await pedir({ acao: "equipe" });

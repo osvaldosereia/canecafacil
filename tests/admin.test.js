@@ -65,7 +65,7 @@ const pedir = async (corpo, origem = "https://www.canecafacil.com.br") => {
 let sessao;
 
 test("sem login nada aparece", async () => {
-  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "vitrine", "vitrine_salvar", "pedido", "pedido_excluir", "produtos", "produtos_mudar", "produtos_excluir", "loja", "loja_salvar", "vendas", "vendas_salvar", "cupons", "cupom_salvar", "cupom_excluir", "avaliacoes", "avaliacao_publicar", "avaliacao_excluir", "orcamentos", "orcamento_mudar", "orcamento_excluir", "lembretes", "lembrete_mudar", "visitas", "robo", "robo_mudar", "robo_agora", "robo_mostrar", "robo_ideia_nova", "robo_imagem", "robo_planejar", "robo_ideia", "robo_ideia_apagar"]) {
+  for (const acao of ["pedidos", "mudar", "equipe", "convidar", "remover", "eu", "vitrine", "vitrine_salvar", "pedido", "pedido_excluir", "produtos", "produtos_mudar", "produtos_excluir", "loja", "loja_salvar", "vendas", "vendas_salvar", "cupons", "cupom_salvar", "cupom_excluir", "avaliacoes", "avaliacao_publicar", "avaliacao_excluir", "orcamentos", "orcamento_mudar", "orcamento_excluir", "lembretes", "lembrete_mudar", "visitas", "robo", "robo_mudar", "robo_agora", "robo_mostrar", "robo_ideia_nova", "robo_imagem", "robo_planejar", "robo_ideia", "robo_ideia_apagar", "trocar_senha"]) {
     for (const s of [undefined, "f".repeat(48), "x&vence=gt.0"]) assert.equal((await pedir({ acao, sessao: s, id: PEDIDO })).status, 401, acao);
   }
   assert.equal((await pedir({ acao: "pedidos" }, "https://outro.example")).status, 403);
@@ -88,6 +88,25 @@ test("entrar: senha certa, errada e limite de tentativas", async () => {
   assert.deepEqual([errada.status, errada.dados], [desconhecida.status, desconhecida.dados]);
   for (let i = 0; i < 9; i++) await pedir({ acao: "entrar", email: "ana@exemplo.com", senha: "errada" });
   assert.equal((await pedir({ acao: "entrar", email: "ana@exemplo.com", senha: "canecas azuis 9" })).status, 429);
+});
+
+test("trocar a própria senha: pede a atual, derruba os outros aparelhos e a antiga deixa de valer", async () => {
+  for (const chave of Object.keys(contagem)) delete contagem[chave];
+  const trocar = (m) => pedir({ acao: "trocar_senha", sessao, atual: "canecas azuis 9", nova: "xicaras verdes 7", ...m });
+  assert.equal((await trocar({ atual: "errada" })).status, 400);
+  assert.equal((await trocar({ nova: "curta" })).status, 400);
+  const antiga = sessao;
+  const r = await trocar({});
+  assert.equal(r.status, 200);
+  sessao = r.dados.sessao;
+  assert.equal((await pedir({ acao: "eu", sessao: antiga })).status, 401);
+  assert.equal((await pedir({ acao: "eu", sessao })).status, 200);
+  assert.equal((await pedir({ acao: "entrar", email: "ana@exemplo.com", senha: "canecas azuis 9" })).status, 401);
+  assert.equal((await pedir({ acao: "entrar", email: "ana@exemplo.com", senha: "xicaras verdes 7" })).status, 200);
+  assert.ok(!JSON.stringify(tabelas).includes("xicaras verdes"));
+  for (let i = 0; i < 10; i++) await trocar({ atual: "errada" });
+  assert.equal((await trocar({ atual: "xicaras verdes 7", nova: "outra senha 123" })).status, 429);
+  for (const chave of Object.keys(contagem)) delete contagem[chave];
 });
 
 test("pedidos: lista com links, muda a situação com histórico e recusa situação inventada", async () => {

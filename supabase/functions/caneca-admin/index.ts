@@ -102,6 +102,21 @@ async function criarSenha(pedido: Pedido) {
   return abrirSessao(pessoa);
 }
 
+/** Quem está dentro troca a própria senha. Os outros aparelhos saem; este recebe uma sessão nova. */
+async function trocarSenha(pedido: Pedido, pessoa: Pessoa) {
+  const atual = typeof pedido.atual === "string" ? pedido.atual.slice(0, 200) : "";
+  const nova = typeof pedido.nova === "string" ? pedido.nova : "";
+  if (nova.length < 8 || nova.length > 200) throw new Erro(400, "A senha nova precisa ter pelo menos 8 caracteres.");
+  const limites = { ["ts:" + pessoa.id]: TENTATIVAS.pessoa };
+  if (await contar(limites)) throw new Erro(429, "Muitas tentativas hoje. Tente amanhã ou peça um link novo ao dono da loja.");
+  // 400, não 401: senha atual errada não tira ninguém do painel
+  if (!await senhaConfere(atual, pessoa.senha)) throw new Erro(400, "A senha atual não confere.");
+  await contar(limites, -1);
+  await banco(`caneca_facil_equipe?id=eq.${pessoa.id}`, { senha: await embaralhar(nova), convite: null, convite_vence: null }, "PATCH");
+  await banco(`caneca_facil_sessoes?pessoa=eq.${pessoa.id}`, undefined, "DELETE");
+  return abrirSessao(pessoa);
+}
+
 async function convidar(pedido: Pedido) {
   const email = texto(pedido.email, 120).toLowerCase();
   const nome = texto(pedido.nome, 60);
@@ -585,6 +600,7 @@ atender({
   entrar,
   convite: async (pedido) => publica(await lerConvite(pedido)),
   criar_senha: criarSenha,
+  trocar_senha: comLogin(trocarSenha),
   eu: comLogin(async (_, pessoa) => ({ pessoa: publica(pessoa) })),
   sair: async (pedido) => { await banco(`caneca_facil_sessoes?chave=eq.${await resumo(String(pedido.sessao))}`, undefined, "DELETE"); return {}; },
   pedidos: comLogin(listar),

@@ -8,7 +8,7 @@ const GRUPOS = [
   ["Catálogo", [["produtos", "Produtos", "caneca"], ["precos", "Preços e promoção", "preco", "dono"], ["filtros", "Filtros da loja", "filtro", "dono"]]],
   ["Marketing", [["ofertas", "Cupons e ofertas", "etiqueta", "dono"], ["avaliacoes", "Avaliações", "estrela"], ["propaganda", "Faixa dos e-mails", "imagem", "dono"], ["divulgar", "Google e Instagram", "enviar", "dono"]]],
   ["Artes", [["criar", "Criar arte", "criar"], ["vitrine", "Acervo de artes", "vitrine"], ["robo", "Robô", "robo"]]],
-  ["Configurações", [["loja", "Dados da loja", "loja", "dono"], ["equipe", "Equipe", "chave", "dono"], ["ajustes", "Medidas e categorias", "ajustes"]]],
+  ["Configurações", [["loja", "Dados da loja", "loja", "dono"], ["equipe", "Equipe", "chave", "dono"], ["ajustes", "Medidas e categorias", "ajustes"], ["senha", "Minha senha", "chave"]]],
 ];
 const DAS_ARTES = ["criar", "vitrine", "ajustes"];
 const CHAVE = "caneca-dono"; // a tela de artes não pede login: lembra do último acesso deste aparelho

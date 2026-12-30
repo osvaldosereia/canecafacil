@@ -20,7 +20,7 @@ import { telaRelatorios } from "./relatorios.js";
 import { telaDivulgar } from "./divulgar.js";
 import { telaPropaganda } from "./propaganda.js";
 import { telaLoja } from "./loja.js";
-import { telaEquipe } from "./equipe.js";
+import { telaEquipe, telaSenha } from "./equipe.js";
 
 // ---------- entrar ----------
 function porta({ titulo, texto, campos, botao, enviar }) {
@@ -71,7 +71,7 @@ async function telaConvite(convite) {
 // ---------- telas ----------
 const TELAS = {
   inicio: telaInicio, pedidos: (situacao) => (situacao ? telaPedidosEm(situacao) : telaPedidos()), pedido: telaPedido, clientes: telaClientes, cliente: telaCliente, etiquetas: telaEtiquetas,
-  produtos: telaProdutos, precos: telaPrecos, filtros: telaFiltros, ofertas: telaOfertas, avaliacoes: telaAvaliacoes, orcamentos: telaOrcamentos, lembretes: telaLembretes, relatorios: telaRelatorios, divulgar: telaDivulgar, propaganda: telaPropaganda, robo: telaRobo, loja: telaLoja, equipe: () => telaEquipe(),
+  produtos: telaProdutos, precos: telaPrecos, filtros: telaFiltros, ofertas: telaOfertas, avaliacoes: telaAvaliacoes, orcamentos: telaOrcamentos, lembretes: telaLembretes, relatorios: telaRelatorios, divulgar: telaDivulgar, propaganda: telaPropaganda, robo: telaRobo, loja: telaLoja, equipe: () => telaEquipe(), senha: telaSenha,
 };
 const DO_MENU = { pedido: "pedidos", cliente: "clientes" };
 
