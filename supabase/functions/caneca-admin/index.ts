@@ -55,14 +55,23 @@ async function abrirSessao(pessoa: Pessoa) {
   return { sessao, pessoa: publica(pessoa) };
 }
 
-async function quem(pedido: Pedido): Promise<Pessoa> {
+/** Outro sistema da empresa usando o admin: o pedido vem de um servidor nosso, com a chave de serviço, e diz por quem é. */
+function doServidor(pedido: Pedido, req?: Request): Pessoa | null {
+  const chave = env("SUPABASE_SERVICE_ROLE_KEY");
+  if (!chave || req?.headers.get("x-servico") !== chave) return null;
+  return { id: "00000000-0000-0000-0000-000000000000", nome: texto(pedido.por, 60) || "Servidor", email: "", dono: pedido.dono === true, senha: null, convite_vence: null };
+}
+
+async function quem(pedido: Pedido, req?: Request): Promise<Pessoa> {
+  const interno = doServidor(pedido, req);
+  if (interno) return interno;
   const sessao = typeof pedido.sessao === "string" && /^[0-9a-f]{48}$/.test(pedido.sessao) ? pedido.sessao : "";
   const [linha] = sessao
     ? await banco(`caneca_facil_sessoes?select=pessoa:caneca_facil_equipe(*)&chave=eq.${await resumo(sessao)}&vence=gt.${new Date().toISOString()}`) : [];
   if (!linha?.pessoa) throw new Erro(401, "Entre de novo.");
   return linha.pessoa;
 }
-const comLogin = (fn: (pedido: Pedido, pessoa: Pessoa) => Promise<unknown>) => async (pedido: Pedido) => fn(pedido, await quem(pedido));
+const comLogin = (fn: (pedido: Pedido, pessoa: Pessoa) => Promise<unknown>) => async (pedido: Pedido, req?: Request) => fn(pedido, await quem(pedido, req));
 const soDono = (fn: (pedido: Pedido, pessoa: Pessoa) => Promise<unknown>) => comLogin((pedido, pessoa) => {
   if (!pessoa.dono) throw new Erro(403, "Só o dono da loja pode fazer isso.");
   return fn(pedido, pessoa);

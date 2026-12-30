@@ -344,3 +344,15 @@ test("equipe: só o dono convida; quem é removido perde o acesso na hora", asyn
   await pedir({ acao: "sair", sessao });
   assert.equal((await pedir({ acao: "eu", sessao })).status, 401);
 });
+
+test("outro servidor da empresa: só com a chave de serviço, e com o papel que ele diz", async () => {
+  const chamar = async (chave, corpo) => {
+    const r = await handler(new Request("https://f", { method: "POST", headers: { origin: "https://www.canecafacil.com.br", ...(chave && { "x-servico": chave }) }, body: JSON.stringify(corpo) }));
+    return { status: r.status, dados: await r.json() };
+  };
+  assert.equal((await chamar("outra", { acao: "eu" })).status, 401);
+  assert.equal((await chamar(null, { acao: "eu", dono: true })).status, 401);
+  const r = await chamar("s", { acao: "eu", por: "Balcão" });
+  assert.deepEqual([r.status, r.dados.pessoa.nome, r.dados.pessoa.dono], [200, "Balcão", false]);
+  assert.equal((await chamar("s", { acao: "equipe" })).status, 403);
+});
