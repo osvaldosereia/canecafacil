@@ -315,7 +315,9 @@ test("arte para empresa: entende, pesquisa quando precisa, desenha, e a falha de
   const JPEG = Buffer.from([0xff, 0xd8, 0xff, 1]).toString("base64");
   const nova = { acao: "arte_de_empresa", aparelho, tipo: "cidade", area: "advocacia", cidade: "Cuiabá, MT" };
   let resposta = { recusar: false, traco: "cordel", escrito: "", cena: "The Cuiabá river and a viola de cocho", frases: [], aviso: "" };
-  const ok = (url) => (url.includes("responses") ? Response.json({ output: [{ type: "web_search_call" }, { content: [{ type: "output_text", text: JSON.stringify(resposta) }] }] }) : Response.json({ data: [{ b64_json: "UklGRg==" }] }));
+  const leitura = () => perguntas().at(-1).text.format.schema.required[0] === "textos";
+  let lido = ["Cuiabá"]; // o que a IA lê na arte pronta
+  const ok = (url) => (url.includes("responses") && leitura() ? Response.json({ output: [{ content: [{ type: "output_text", text: JSON.stringify({ textos: lido }) }] }] }) : url.includes("responses") ? Response.json({ output: [{ type: "web_search_call" }, { content: [{ type: "output_text", text: JSON.stringify(resposta) }] }] }) : Response.json({ data: [{ b64_json: "UklGRg==" }] }));
   const perguntas = () => chamadas.filter((c) => c.url.includes("responses")).map((c) => JSON.parse(c.corpo));
   const olhou = () => perguntas()[0].input[0].content.length > 1, desenho = () => chamadas.find((c) => /images\/(generations|edits)/.test(c.url));
   openai = ok;
@@ -328,13 +330,21 @@ test("arte para empresa: entende, pesquisa quando precisa, desenha, e a falha de
   assert.equal(outras.empresas.at(-1).tipo, "cidade");
   assert.equal(outras.cidades.at(-1).chave, "arte:cuiaba-mt");
   await pedir(nova);
-  assert.equal(perguntas().length, 0, "a cidade já pesquisada não pesquisa de novo");
+  assert.equal(perguntas().length, 1, "a cidade já pesquisada não pesquisa de novo: só lê a arte");
 
   // a foto da pessoa vai só para quem desenha; a imagem, para os dois
-  for (const [mais, viu, editou] of [[{ tipo: "pessoa", pedido: "de azul" }, false, true], [{ tipo: "imagem" }, true, true]]) {
+  for (const [mais, viu, editou] of [[{ tipo: "pessoa", nome: "Ana", estilo: "realista", clima: "animada" }, false, true], [{ tipo: "imagem" }, true, true]]) {
     assert.equal((await pedir({ ...nova, ...mais, imagens: [JPEG] })).status, 200);
     assert.deepEqual([olhou(), desenho().url.endsWith("edits")], [viu, editou], mais.tipo);
   }
+  // só o nome com decoração: nem passa pela IA de texto antes. Se a letra sai errada, desenha mais uma vez e avisa
+  const desenhos = () => chamadas.filter((c) => /images\/generations/.test(c.url)).length, soNome = { ...nova, tipo: "soNome", nome: "Ana", enfeite: "floral" };
+  lido = ["Ana"];
+  let feito = await pedir(soNome);
+  assert.deepEqual([feito.dados.arte.escrito, feito.dados.arte.aviso, desenhos(), perguntas().length, outras.empresas.at(-1).traco], ["Ana", "", 1, 1, "floral"]);
+  lido = ["Anna"];
+  feito = await pedir(soNome);
+  assert.deepEqual([desenhos(), /Confira as letras/.test(feito.dados.arte.aviso)], [2, true]);
   // a logo refeita volta direto, sem passar pela IA de texto nem ficar guardada
   const antes = outras.empresas.length, logo = await pedir({ ...nova, tipo: "logo", proporcao: 3, imagens: [JPEG] });
   assert.equal(logo.dados.arte.imagem, "UklGRg==");
@@ -343,12 +353,13 @@ test("arte para empresa: entende, pesquisa quando precisa, desenha, e a falha de
   assert.equal(outras.empresas.length, antes);
   assert.ok(!chamadas.some((c) => c.url.includes("/storage/")));
   resposta = { ...resposta, frases: [{ texto: "Viver é muito perigoso", autor: "Guimarães Rosa" }] };
-  assert.deepEqual((await pedir({ ...nova, tipo: "frase", tema: "coragem" })).dados.arte.frases, resposta.frases);
+  assert.deepEqual((await pedir({ ...nova, tipo: "frase", assunto: "famosa" })).dados.arte.frases, resposta.frases);
   assert.deepEqual((await pedir({ ...nova, tipo: "frase", frase: "A minha" })).dados.arte.frases, []);
 
   openai = (url) => (url.includes("responses") && !perguntas().at(-1).tools ? ok(url) : url.includes("responses") ? Response.json({ error: { code: "x" } }, { status: 500 }) : ok(url));
+  lido = ["Cuiabá"];
   assert.equal((await pedir({ ...nova, pedido: "a festa" })).status, 200, "sem a pesquisa, segue com o que a IA sabe");
-  assert.equal(perguntas().length, 2);
+  assert.equal(perguntas().length, 3);
   for (const ruim of [{ cidade: "" }, { tipo: "x" }, { tipo: "pessoa", pedido: "de azul" }, { tipo: "imagem", imagens: ["x"] }]) assert.equal((await pedir({ ...nova, ...ruim })).status, 400);
   assert.ok(!chamouIA());
   openai = ok;

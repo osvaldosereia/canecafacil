@@ -144,7 +144,7 @@ itens.sort(([a], [b]) => modelos.indexOf(a) - modelos.indexOf(b));
 const { AREAS } = await import(new URL("temas-empresas.js", saida));
 const daMarca = {
   url: `${SITE}empresas/`, foto: `${SITE}img/empresas.jpg`, preco: dados.padrao, titulo: "Canecas personalizadas para empresas e profissionais",
-  descricao: "A sua logo de um lado e, do outro, o desenho de alguém da equipe, uma homenagem à sua cidade, uma frase ou a imagem que você quiser. Monte você mesmo e veja pronta na hora. A partir de 1 caneca, com desconto por quantidade.",
+  descricao: "A sua logo de um lado e, do outro, uma arte criada para você: um nome, alguém da equipe, uma frase, a sua cidade ou a imagem que você quiser. Monte você mesmo e veja pronta na hora. A partir de 1 caneca, com desconto por quantidade.",
 };
 const faixas = (dados.vendas?.faixas ?? []).map((f) => `<li>A partir de ${f.quantas} canecas: ${f.desconto}% de desconto</li>`).join("");
 await mkdir(new URL("empresas/", saida), { recursive: true });
@@ -157,8 +157,8 @@ ${topoDaPagina}
 <div><h1>${daMarca.titulo}</h1><p class="preco">${emReais(daMarca.preco)} <small>caneca de cerâmica, 350 ml</small></p><p class="chamada">${daMarca.descricao}</p>
 <a class="bt forte largo" href="/#empresas">Criar a minha caneca</a><p class="tent">Enviamos para todo o Brasil</p></div></div>
 <section class="texto"><h2>Como funciona</h2><p>Envie a logo e escreva os seus dados: cada linha tem a sua letra, tamanho e cor. Se a logo veio com fundo ou borrada, dá para arrumar ali mesmo. Depois escolha o que vai no outro lado. Você aprova a arte antes de comprar.</p>
-<h2>Um cliente ou colaborador em desenho</h2><p>Envie a foto, escreva o nome e conte como quer a arte. A foto vira um desenho, com o nome da pessoa.</p>
-<h2>A sua cidade, uma frase ou uma imagem</h2><p>Escolha o estado e a cidade, e a inteligência artificial pesquisa os lugares, a cultura e as tradições de lá. Se preferir, escreva uma frase, dê só o tema para ela encontrar uma, ou envie uma imagem e diga como quer a arte. Também dá para repetir a logo dos dois lados.</p>
+<h2>O nome de um cliente ou colaborador</h2><p>Escreva o nome e escolha a decoração, ou envie também uma foto: a pessoa aparece em desenho ou realista, trabalhando, comemorando, pedalando ou no clima que você escolher.</p>
+<h2>A sua cidade, uma frase ou uma imagem</h2><p>Escolha o estado e a cidade, e a inteligência artificial pesquisa os lugares, a cultura e as tradições de lá. Se preferir, escreva uma frase, escolha o tipo para ela criar uma, ou envie uma imagem e diga como quer a arte. Também dá para repetir a logo dos dois lados.</p>
 ${faixas ? `<h2>Desconto por quantidade</h2><ul>${faixas}</ul>` : ""}
 <h2>Para a sua área</h2><p>${AREAS.slice(1).map((a) => seguro(a.nome)).join(", ")}.</p></section>
 </main>

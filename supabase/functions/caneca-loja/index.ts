@@ -9,7 +9,7 @@ import { dataValida } from "../../../loja/datas.js";
 import { MAX_MENSAGEM, calcular, codigoDeCupom } from "../../../loja/ofertas.js";
 import { ARTES_POR_DIA, arquivoDaArte, lerPedidoDeArte } from "../../../loja/artes-prontas.js";
 import { contarNomes, normalizarNomes } from "../../../loja/nomes.js";
-import { pedidoDaLogo, PIXELS, promptDaArte } from "./artes.js";
+import { letrasDaArte, pedidoDaLogo, PIXELS, promptDaArte } from "./artes.js";
 import { MAX_ARTES, conferirDados, digitos, lojaNoRodape, paraCliente } from "../../../loja/pedido.js";
 import { autorizada } from "../../../loja/nota.js";
 import { Erro, atender, banco, bancoTudo, chaveOpenAI, conexao, contar, env, guardarArte, guardarPublico, linksDasArtes, sortear, texto } from "../_comum/base.ts";
@@ -18,7 +18,7 @@ import { avisarCliente, avisarLoja } from "../_comum/email.ts";
 import { cotar } from "../_comum/frete.ts";
 import { linksDaNota } from "../_comum/nota.ts";
 import { type Cartao, chaveDoCartao, conferirPagamento, criarCobranca, gerarPix, pagarComCartao, pixValendo, pagamentoLigado } from "../_comum/pagamento.ts";
-import { entenderPedido } from "../_comum/tema.ts";
+import { entenderPedido, textoSaiuCerto } from "../_comum/tema.ts";
 import { lerAjustes, lerVendidas } from "../_comum/vitrine.ts";
 import { precoDe } from "../../../site/lib/vitrine.js";
 
@@ -172,16 +172,24 @@ async function criarArteDeEmpresa(pedido: Record<string, unknown>, req: Request)
     }
     // a foto de uma pessoa vai só para quem desenha
     const olhar = p.tipo !== "pessoa" && imagens.length ? (pedido.imagens as string[])[0] : null;
-    const resposta = await entenderPedido(p, olhar).catch((erro) => {
+    const comeco = Date.now(), resposta = p.tipo === "soNome" ? null : await entenderPedido(p, olhar).catch((erro) => {
       console.error("[caneca-loja] pedido de arte", (erro as Error).message);
       throw new Erro(502, "Não consegui entender o pedido agora, e a tentativa não foi gasta. Tente de novo.");
     });
-    if (resposta.recusar) throw new Erro(400, "Não podemos desenhar isso. Mude o pedido.");
-    const imagem = await desenhar(promptDaArte(p, resposta), PIXELS.tamanho, imagens, 85_000); // com a pesquisa, fica abaixo dos 150 s que a função pode levar
+    if (resposta?.recusar) throw new Erro(400, "Não podemos desenhar isso. Mude o pedido.");
+    const escrito = letrasDaArte(p, resposta);
+    if (p.tipo === "frase" && !escrito.length) throw new Erro(502, "Não consegui criar a frase agora, e a tentativa não foi gasta. Tente de novo.");
+    const prompt = promptDaArte(p, resposta);
+    let imagem = await desenhar(prompt, PIXELS.tamanho, imagens, 75_000), certo = await textoSaiuCerto(imagem, escrito);
+    if (!certo && Date.now() - comeco < 70_000) { // uma letra saiu errada: tenta mais uma vez, dentro dos 150 s que a função pode levar
+      console.log("[caneca-loja] texto errado na arte, desenhando de novo");
+      const outra = await desenhar(prompt, PIXELS.tamanho, imagens, 50_000).catch(() => null);
+      if (outra) { imagem = outra; certo = await textoSaiuCerto(outra, escrito); }
+    }
     const id = crypto.randomUUID();
     await guardarPublico(arquivoDaArte(id), Uint8Array.from(atob(imagem), (c) => c.charCodeAt(0)));
-    await banco("caneca_facil_empresas_artes", { id, tipo: p.tipo, chave: null, traco: resposta.traco });
-    return { arte: { id, texto: resposta.escrito, frases: p.frase ? [] : resposta.frases, aviso: resposta.aviso } };
+    await banco("caneca_facil_empresas_artes", { id, tipo: p.tipo, chave: null, traco: resposta?.traco ?? p.enfeite });
+    return { arte: { id, escrito: escrito[0] ?? "", frases: resposta && !p.frase ? resposta.frases : [], aviso: certo ? resposta?.aviso ?? "" : "Confira as letras: pode ter saído algum erro. Se precisar, gere outra arte." } };
   } catch (erro) {
     await contar(limites, -1).catch(() => {});
     throw erro;

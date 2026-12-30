@@ -6,7 +6,7 @@ import { $, el, lembrar, recado } from "./base.js";
 import { SUA_MARCA, ajustarQtd, emReais } from "./carrinho.js";
 import { calcular, nomeDaFaixa } from "./ofertas.js";
 import { loja } from "./sacola.js";
-import { LADO_2, LINHAS, MEDIDAS, areaDe, carregarLetra, desenharMarca, letrasDaMarca, normalizarMarca, oQueFalta, resumoDaMarca } from "./arte-empresa.js";
+import { ESCALA, LADO_2, LINHAS, MEDIDAS, areaDe, carregarLetra, desenharMarca, letrasDaMarca, normalizarMarca, oQueFalta, resumoDaMarca } from "./arte-empresa.js";
 import { ladoDireito } from "./lado-direito.js";
 import { barraDeLetra } from "./letra.js";
 import { logoDaEmpresa } from "./logo-da-empresa.js";
@@ -36,8 +36,8 @@ export function telaMarca(a, ajuda) {
     if (e.target === vazio) return;
     const r = folha.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * MEDIDAS.largura, y = ((e.clientY - r.top) / r.height) * MEDIDAS.altura;
     const tocada = lugares.find((l) => x > l.x - 3 && x < l.x + l.w + 3 && y > l.y - 1 && y < l.y + l.h + 1);
-    abrirLado(d.lado2 === "repetir" ? 1 : x < MEDIDAS.largura / 2 ? 1 : 2);
-    if (tocada) irPara(tocada);
+    abrirLado(tocada || x < MEDIDAS.largura / 2 ? 1 : 2);
+    if (tocada) irPara(tocada.campo);
   } });
   t.vivo = el("div", { class: "arte" }, folha);
   t.avisos = el("ul", { class: "avisos-marca", role: "status" });
@@ -63,11 +63,11 @@ export function telaMarca(a, ajuda) {
     ({ lugares } = pronta);
     folha.replaceChildren(pronta.canvas, marcado, vazio);
     t.avisos.replaceChildren(...pronta.avisos.map((x) => el("li", {}, x)));
-    const temArte = Boolean(d[d.lado2]?.arteId);
-    vazio.hidden = d.lado2 === "repetir" || temArte || lugares.some((l) => l.lado === 2);
+    vazio.hidden = d.lado2 === "repetir" || Boolean(d[d.lado2]?.arteId);
+    reguas[1].hidden = !lugares.length;
+    reguas[2].hidden = !vazio.hidden;
     vazio.textContent = d.lado2 ? "Preencha e toque em “Gerar a arte”" : "Escolha o que vai deste lado";
     for (const [campo, barra] of Object.entries(barras)) barra.atualizar(lugares.find((l) => l.campo === campo));
-    direito.atualizar(lugares);
     abas[2].querySelector("small").textContent = LADO_2[d.lado2]?.[0] ?? "Escolha a arte";
     marcarLinha();
     mostrarCaneca();
@@ -117,13 +117,12 @@ export function telaMarca(a, ajuda) {
     if (l) marcado.style.cssText = `left:${((l.x - 1.5) / MEDIDAS.largura) * 100}%;top:${((l.y - 0.5) / MEDIDAS.altura) * 100}%;width:${((l.w + 3) / MEDIDAS.largura) * 100}%;height:${((l.h + 1) / MEDIDAS.altura) * 100}%`;
   }
   const mexendo = (campo) => { linhaAtual = campo; marcarLinha(); };
-  /** Leva até o campo da parte tocada na arte. */
-  function irPara({ lado, campo }) {
-    const doLado = { pessoa: ["pessoa_nome", "pessoa_texto"], cidade: ["cidade_cidade", "cidade_texto"], frase: ["frase_frase", "frase_frase"], imagem: ["imagem_texto", ""] }[d.lado2];
-    const alvo = campo === "logo" ? null : campos[lado === 1 || d.lado2 === "repetir" ? campo : doLado[campo === "grande" ? 0 : 1]];
+  /** Leva até o campo da linha tocada na arte. */
+  function irPara(campo) {
+    const alvo = campos[campo];
     mexendo(campo);
     if (campo === "logo") daEmpresa.caixa.scrollIntoView({ block: "center", behavior: "smooth" });
-    else { alvo.closest(".linha-texto, label").scrollIntoView({ block: "center", behavior: "smooth" }); alvo.focus({ preventScroll: true }); }
+    else { alvo.closest(".linha-texto").scrollIntoView({ block: "center", behavior: "smooth" }); alvo.focus({ preventScroll: true }); }
   }
   const campo = (nome, rotulo, props = {}) => {
     const entrada = (campos[nome] = el("input", { name: nome, value: d[nome], autocomplete: "off", oninput: () => mudar({ [nome]: entrada.value }), ...props }));
@@ -142,7 +141,10 @@ export function telaMarca(a, ajuda) {
   campos.logo = daEmpresa.entrada;
   const tamanho = el("label", { hidden: true }, "Tamanho da logo", el("input", { type: "range", min: 25, max: 100, step: 5, value: d.tamanho, oninput: (e) => mudar({ tamanho: Number(e.target.value) }) }));
   const comLogo = el("div", { class: "campos", hidden: d.modo !== "logo" }, daEmpresa.caixa, tamanho);
-  const direito = ladoDireito({ d, mudar, virar, vale, mudarLetra, corDaLogo: () => logo?.cor });
+  const direito = ladoDireito({ d, mudar, virar, vale });
+  /** O tamanho da arte inteira de um lado. */
+  const regua = (lado) => el("label", { class: "regua", hidden: true }, el("span", {}, "Tamanho da arte deste lado"), el("input", { type: "range", min: ESCALA.menor, max: ESCALA.maior, step: 5, value: d.escala[lado], oninput: (e) => { virar(lado); mudar({ escala: { ...d.escala, [lado]: Number(e.target.value) } }); } }));
+  const reguas = { 1: regua(1), 2: regua(2) };
   Object.assign(campos, direito.campos);
 
   // área
@@ -193,7 +195,7 @@ export function telaMarca(a, ajuda) {
       recado(falta.erro);
       abrirLado(["logo", "nome"].includes(falta.campo) ? 1 : 2);
       campos[falta.campo].setAttribute("aria-invalid", "true");
-      (campos[falta.campo].closest("label") ?? campos[falta.campo]).scrollIntoView({ block: "center" });
+      (campos[falta.campo].closest("label, .campo") ?? campos[falta.campo]).scrollIntoView({ block: "center" });
       campos[falta.campo].focus({ preventScroll: true });
       return;
     }
@@ -216,7 +218,7 @@ export function telaMarca(a, ajuda) {
   t.sozinha = ajuda.botaoGirarSozinha(a);
   t.sozinha.hidden = true;
   const contato = loja.contato?.telefone?.replace(/^55(?=\d{10,11}$)/, "");
-  paineis[1].append(
+  paineis[1].append(reguas[1],
     opcoes("", "modo", { logo: "Tenho a logo", nome: "Ainda não tenho" }, d.modo, (modo) => { comLogo.hidden = modo !== "logo"; mudar({ modo }); }), comLogo,
     el("div", { class: "campo" }, el("h2", {}, "Textos embaixo da logo"), el("small", {}, "Escreva só o que quiser. Cada linha tem a sua letra, tamanho e cor. Toque em uma linha na caneca para mexer nela.")),
     campo("nome", "Nome da empresa ou o seu (opcional, se já está na logo)", { maxlength: 50, placeholder: "Ex.: Clínica Bem Cuidar", autocomplete: "organization" }),
@@ -226,7 +228,7 @@ export function telaMarca(a, ajuda) {
     campo("instagram", "Instagram (opcional)", { maxlength: 40, autocapitalize: "none", placeholder: "@suaempresa" }),
     el("label", {}, "Qual é a sua área?", el("small", {}, "Ajuda nas sugestões."), escolherArea), aviso,
     el("button", { type: "button", class: "escuro", onclick: () => abrirLado(2, true) }, "Continuar: escolher o lado direito"));
-  paineis[2].append(direito.caixa);
+  paineis[2].append(reguas[2], direito.caixa);
   $("#personalizar").replaceChildren(
     el("a", { class: "volta", href: "#modelos" }, "Voltar às canecas"),
     el("div", { class: "prod marca" },
@@ -234,7 +236,7 @@ export function telaMarca(a, ajuda) {
       el("div", {},
         el("h1", { tabindex: "-1", style: "font-size:clamp(30px,4vw,42px)" }, "A sua marca na caneca"),
         el("p", { class: "preco" }, emReais(preco), " ", el("small", {}, "caneca de cerâmica, 350 ml, a partir de 1")),
-        el("p", { class: "chamada" }, "De um lado, a sua logo e os seus dados. Do outro, uma arte do seu jeito: uma pessoa da equipe, a sua cidade, uma frase ou a sua imagem."),
+        el("p", { class: "chamada" }, "De um lado, a sua logo e os seus dados. Do outro, uma arte criada para você: um nome, uma pessoa da equipe, uma frase, a sua cidade ou a sua imagem."),
         el("form", { class: "campos", novalidate: true, onsubmit: (e) => { e.preventDefault(); comprar(); } },
           el("div", { class: "abas-lado", role: "tablist", "aria-label": "Os dois lados da caneca" }, abas[1], abas[2]), paineis[1], paineis[2], t.avisos,
           el("div", { class: "ok" }, el("h2", {}, "Quantas canecas?"), faixas,
